@@ -358,10 +358,10 @@ export const BUILD_IT_CHALLENGE = {
   badge: "BUILD IT",
   title: "Make a second poster, for a different event",
   description:
-    'Go back to the poster above and redesign it for "Launchpad Demo, Sunday 11am". Change the headline, then try at least two layouts and two color sets before you pick one.',
-  starterHeadline: "Launchpad Demo",
+    'Go back to the poster above and redesign it for "Indie Demo, Sunday 11am". Change the headline, then try at least two layouts and two color sets before you pick one.',
+  starterHeadline: "Indie Demo",
   starterSubtitle: "Sunday · 11am · Rooftop Hall",
-  starterDetail: "Live product pitches & UI teardowns. Open entry.",
+  starterDetail: "Live student product demos & UI teardowns. Open entry.",
   starterCtaLabel: "Book Slot",
   steps: [
     "Type the new headline in the poster maker.",

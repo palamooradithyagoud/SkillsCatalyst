@@ -34,7 +34,7 @@ import {
 } from "@/data/roadmaps/unit1CourseData";
 
 const EYE_SCAN_PATH =
-  "M 192 48 C 234 80, 224 134, 174 156 C 118 182, 206 232, 122 268";
+  "M 196 48 C 236 82, 228 134, 196 156 C 154 180, 214 232, 126 268";
 
 interface UnitStudioLearnViewProps {
   roadmapId: string;
@@ -610,7 +610,7 @@ export default function UnitStudioLearnView({
                           </div>
 
                           {/* Zone 2: When & Where (Aligned directly with Badge 2 — zero blank gap!) */}
-                          <div className="relative z-10 pr-10 py-1">
+                          <div className="relative z-10 pr-14 py-1">
                             <motion.span
                               animate={
                                 shouldReduceMotion
@@ -736,9 +736,9 @@ export default function UnitStudioLearnView({
 
                             {/* Checkpoint Anchor Nodes (1 -> 2 -> 3) */}
                             {[
-                              { cx: 192, cy: 48 },
-                              { cx: 174, cy: 156 },
-                              { cx: 122, cy: 268 },
+                              { cx: 196, cy: 48 },
+                              { cx: 196, cy: 156 },
+                              { cx: 126, cy: 268 },
                             ].map((pt, i) => (
                               <circle
                                 key={i}
@@ -754,7 +754,7 @@ export default function UnitStudioLearnView({
                             {/* Gliding Eye Focal Beacon */}
                             {shouldReduceMotion ? (
                               <circle
-                                cx="122"
+                                cx="126"
                                 cy="268"
                                 r="5.5"
                                 fill="#EF4444"

@@ -44,7 +44,7 @@ describe("UI/UX Unit 1 interactive Learn experience and games", () => {
     assert.strictEqual(WORDS_TO_KNOW.length, 5);
     assert.strictEqual(THREE_DESIGN_TESTS.length, 3);
     assert.strictEqual(REAL_WEBSITE_SKETCHES.length, 2);
-    assert.strictEqual(BUILD_IT_CHALLENGE.starterHeadline, "Launchpad Demo");
+    assert.strictEqual(BUILD_IT_CHALLENGE.starterHeadline, "Indie Demo");
     assert.strictEqual(BUILD_IT_CHALLENGE.steps.length, 5);
 
     const correctOption = SQUINT_QUIZ_OPTIONS.find((opt) => opt.isCorrect);
