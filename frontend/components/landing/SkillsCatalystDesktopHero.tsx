@@ -400,7 +400,7 @@ export default function SkillsCatalystDesktopHero() {
                 <span className="whitespace-nowrap">AI-Powered</span> Career
               </span>
               <span
-                className="block mt-1 sm:mt-2 font-black text-[#d5ff38] drop-shadow-[0_0_35px_rgba(213,255,56,0.55)]"
+                className="block mt-1 sm:mt-2 font-black text-[#d5ff38]"
                 style={{ color: "#d5ff38" }}
               >
                 Platform
