@@ -4,7 +4,14 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+  useSpring,
+  useReducedMotion,
+} from "framer-motion";
 import LandingPricingModal, { LandingPricingTier } from "./LandingPricingModal";
 import StructuredCareerPathSection from "./StructuredCareerPathSection";
 import MobileLandingOnboarding from "./MobileLandingOnboarding";
@@ -99,10 +106,27 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function SkillsCatalystDesktopHero() {
   const router = useRouter();
+  const heroRef = React.useRef<HTMLElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
+  const shouldReduceMotion = useReducedMotion();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const smoothHeroProgress = useSpring(heroScrollProgress, {
+    stiffness: 110,
+    damping: 26,
+    mass: 0.25,
+  });
+  const heroVideoScale = useTransform(smoothHeroProgress, [0, 1], [1, 1.07]);
+  const heroVideoOpacity = useTransform(smoothHeroProgress, [0, 0.95], [1, 0.35]);
+  const heroContentY = useTransform(smoothHeroProgress, [0, 1], [0, -44]);
+  const heroContentScale = useTransform(smoothHeroProgress, [0, 0.95], [1, 0.965]);
+  const heroContentOpacity = useTransform(smoothHeroProgress, [0, 0.72], [1, 0.15]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -372,25 +396,33 @@ export default function SkillsCatalystDesktopHero() {
       />
 
       {/* ── Grand Framed Hero Section with Looping Video Background Extending Behind Navbar ── */}
-      <section className="scDesktopHeroCard">
+      <section ref={heroRef} className="scDesktopHeroCard">
           {/* Looping Fullscreen Cinematic Video Background */}
-          <video
-            ref={videoRef}
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
+          <motion.div
+            className="absolute inset-0 w-full h-full z-0 pointer-events-none will-change-transform"
+            style={shouldReduceMotion ? undefined : { scale: heroVideoScale, opacity: heroVideoOpacity }}
           >
-            <source
-              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4"
-              type="video/mp4"
-            />
-          </video>
+            <video
+              ref={videoRef}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              className="w-full h-full object-cover"
+            >
+              <source
+                src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4"
+                type="video/mp4"
+              />
+            </video>
+          </motion.div>
 
           {/* Hero Central Typography & Actions */}
-          <div className="scDesktopHeroContent">
+          <motion.div
+            className="scDesktopHeroContent will-change-transform"
+            style={shouldReduceMotion ? undefined : { y: heroContentY, scale: heroContentScale, opacity: heroContentOpacity }}
+          >
             {/* Giant Bold Headline with Fade-Rise Animation */}
             <h1 className="scHeadline animate-fade-rise">
               <span className="block text-white" style={{ color: "#FFFFFF" }}>
@@ -433,7 +465,7 @@ export default function SkillsCatalystDesktopHero() {
                 <span>Explore pro benefits</span>
               </Link>
             </div>
-          </div>
+          </motion.div>
         </section>
 
       {/* ── Section 4: Animated Structured Career Path ── */}

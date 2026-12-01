@@ -2,8 +2,9 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useInView } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import SkillsCatalystLogo from "@/components/SkillsCatalystLogo";
+import SmoothReveal, { SMOOTH_EASE, SMOOTH_VIEWPORT } from "./SmoothReveal";
 
 // ── Custom Brand SVG Icons (Zero default stock Lucide output) ──
 function ResourceStackIcon({ className = "w-5 h-5 text-slate-300" }: { className?: string }) {
@@ -77,14 +78,19 @@ function BrandArrowRightIcon({ className = "w-3.5 h-3.5" }: { className?: string
 export default function StructuredCareerPathSection() {
   const router = useRouter();
   const sectionRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(sectionRef, { once: false, margin: "-80px" });
+  const shouldReduceMotion = useReducedMotion();
+  const isInView = useInView(sectionRef, { once: true, amount: 0.14 });
 
   const [animPhase, setAnimPhase] = useState<number>(0);
   const [activeCard, setActiveCard] = useState<string | null>(null);
 
   useEffect(() => {
+    if (shouldReduceMotion) {
+      setAnimPhase(4);
+      return;
+    }
+
     if (!isInView) {
-      setAnimPhase(0);
       return;
     }
 
@@ -92,22 +98,22 @@ export default function StructuredCareerPathSection() {
 
     const timer1 = setTimeout(() => {
       setAnimPhase(2);
-    }, 1200);
+    }, 360);
 
     const timer2 = setTimeout(() => {
       setAnimPhase(3);
-    }, 2200);
+    }, 720);
 
     const timer3 = setTimeout(() => {
       setAnimPhase(4);
-    }, 3400);
+    }, 1050);
 
     return () => {
       clearTimeout(timer1);
       clearTimeout(timer2);
       clearTimeout(timer3);
     };
-  }, [isInView]);
+  }, [isInView, shouldReduceMotion]);
 
   const handleExplore = () => {
     router.push("/login");
@@ -134,9 +140,9 @@ export default function StructuredCareerPathSection() {
       <div className="relative z-10 w-full max-w-6xl px-4 sm:px-6 flex flex-col items-center">
         {/* ── Section Header (Human-crafted, confident typography) ── */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 28 }}
+          animate={isInView || shouldReduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
+          transition={{ duration: 0.72, ease: SMOOTH_EASE }}
           className="text-center space-y-2 mb-12 sm:mb-16"
         >
           <h2 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-white">
@@ -158,9 +164,9 @@ export default function StructuredCareerPathSection() {
           <div className="flex flex-col justify-between h-[400px] w-64 shrink-0 z-20 py-2">
             {/* Card 1: Too many resources */}
             <motion.div
-              initial={{ opacity: 0, x: -24 }}
-              animate={animPhase >= 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -24 }}
-              transition={{ duration: 0.45, delay: 0.1 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: -24, y: 12 }}
+              animate={animPhase >= 1 || shouldReduceMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: -24, y: 12 }}
+              transition={{ duration: 0.58, delay: 0.06, ease: SMOOTH_EASE }}
               onMouseEnter={() => setActiveCard("resources")}
               onMouseLeave={() => setActiveCard(null)}
               className={`h-[68px] relative flex items-center gap-3.5 px-3.5 rounded-2xl bg-[#111319]/90 backdrop-blur-md border transition-all duration-300 shadow-lg cursor-default ${
@@ -192,9 +198,9 @@ export default function StructuredCareerPathSection() {
 
             {/* Card 2: Endless YouTube tutorials */}
             <motion.div
-              initial={{ opacity: 0, x: -24 }}
-              animate={animPhase >= 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -24 }}
-              transition={{ duration: 0.45, delay: 0.2 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: -24, y: 12 }}
+              animate={animPhase >= 1 || shouldReduceMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: -24, y: 12 }}
+              transition={{ duration: 0.58, delay: 0.14, ease: SMOOTH_EASE }}
               onMouseEnter={() => setActiveCard("youtube")}
               onMouseLeave={() => setActiveCard(null)}
               className={`h-[68px] relative flex items-center gap-3.5 px-3.5 rounded-2xl bg-[#111319]/90 backdrop-blur-md border transition-all duration-300 shadow-lg cursor-default ${
@@ -226,9 +232,9 @@ export default function StructuredCareerPathSection() {
 
             {/* Card 3: Everyone says something different */}
             <motion.div
-              initial={{ opacity: 0, x: -24 }}
-              animate={animPhase >= 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -24 }}
-              transition={{ duration: 0.45, delay: 0.3 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: -24, y: 12 }}
+              animate={animPhase >= 1 || shouldReduceMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: -24, y: 12 }}
+              transition={{ duration: 0.58, delay: 0.22, ease: SMOOTH_EASE }}
               onMouseEnter={() => setActiveCard("different")}
               onMouseLeave={() => setActiveCard(null)}
               className={`h-[68px] relative flex items-center gap-3.5 px-3.5 rounded-2xl bg-[#111319]/90 backdrop-blur-md border transition-all duration-300 shadow-lg cursor-default ${
@@ -294,8 +300,8 @@ export default function StructuredCareerPathSection() {
                 strokeWidth="2.8"
                 filter="url(#glowLeftMuted)"
                 initial={{ pathLength: 0 }}
-                animate={animPhase >= 1 ? { pathLength: 1 } : { pathLength: 0 }}
-                transition={{ duration: 1.1, ease: "easeInOut" }}
+                animate={animPhase >= 1 || shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                transition={{ duration: 0.72, ease: SMOOTH_EASE }}
               />
               <motion.path
                 d="M 0,200 L 100,200"
@@ -304,8 +310,8 @@ export default function StructuredCareerPathSection() {
                 strokeWidth="2.8"
                 filter="url(#glowLeftMuted)"
                 initial={{ pathLength: 0 }}
-                animate={animPhase >= 1 ? { pathLength: 1 } : { pathLength: 0 }}
-                transition={{ duration: 1.0, ease: "easeInOut" }}
+                animate={animPhase >= 1 || shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                transition={{ duration: 0.66, ease: SMOOTH_EASE }}
               />
               <motion.path
                 d="M 0,364 C 55,364 45,200 100,200"
@@ -314,8 +320,8 @@ export default function StructuredCareerPathSection() {
                 strokeWidth="2.8"
                 filter="url(#glowLeftMuted)"
                 initial={{ pathLength: 0 }}
-                animate={animPhase >= 1 ? { pathLength: 1 } : { pathLength: 0 }}
-                transition={{ duration: 1.1, ease: "easeInOut" }}
+                animate={animPhase >= 1 || shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                transition={{ duration: 0.72, ease: SMOOTH_EASE }}
               />
 
               {/* Refined Signal Pulses */}
@@ -391,21 +397,14 @@ export default function StructuredCareerPathSection() {
 
             {/* Main Central Card */}
             <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 18, scale: 0.94 }}
               animate={
-                animPhase >= 2
-                  ? {
-                      opacity: 1,
-                      scale: animPhase === 2 ? [0.98, 1.02, 1] : 1,
-                      boxShadow: [
-                        "0 4px 20px rgba(0,0,0,0.6)",
-                        "0 8px 30px rgba(213,255,56,0.22)",
-                        "0 4px 20px rgba(0,0,0,0.6)",
-                      ],
-                    }
-                  : { opacity: 0.9, scale: 0.98 }
+                animPhase >= 2 || shouldReduceMotion
+                  ? { opacity: 1, y: 0, scale: 1 }
+                  : { opacity: 0, y: 18, scale: 0.94 }
               }
-              transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
-              className="w-full relative p-6 sm:p-7 rounded-3xl bg-[#0F1117] border border-[#d5ff38]/40 hover:border-[#d5ff38]/70 backdrop-blur-xl flex flex-col items-center text-center overflow-hidden transition-all duration-300"
+              transition={{ duration: 0.64, ease: SMOOTH_EASE }}
+              className="w-full relative p-6 sm:p-7 rounded-3xl bg-[#0F1117] border border-[#d5ff38]/40 hover:border-[#d5ff38]/70 backdrop-blur-xl flex flex-col items-center text-center overflow-hidden shadow-[0_8px_30px_rgba(213,255,56,0.16)] transition-all duration-300"
             >
               {/* Official Brand Logo */}
               <motion.div
@@ -475,8 +474,8 @@ export default function StructuredCareerPathSection() {
                 strokeWidth="2.8"
                 filter="url(#glowRightMuted)"
                 initial={{ pathLength: 0, opacity: 0 }}
-                animate={animPhase >= 3 ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
-                transition={{ duration: 1.1, ease: "easeInOut" }}
+                animate={animPhase >= 3 || shouldReduceMotion ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                transition={{ duration: 0.72, ease: SMOOTH_EASE }}
               />
               <motion.path
                 d="M 0,200 L 100,200"
@@ -485,8 +484,8 @@ export default function StructuredCareerPathSection() {
                 strokeWidth="2.8"
                 filter="url(#glowRightMuted)"
                 initial={{ pathLength: 0, opacity: 0 }}
-                animate={animPhase >= 3 ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
-                transition={{ duration: 1.0, ease: "easeInOut" }}
+                animate={animPhase >= 3 || shouldReduceMotion ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                transition={{ duration: 0.66, ease: SMOOTH_EASE }}
               />
               <motion.path
                 d="M 0,200 C 45,200 55,364 100,364"
@@ -495,8 +494,8 @@ export default function StructuredCareerPathSection() {
                 strokeWidth="2.8"
                 filter="url(#glowRightMuted)"
                 initial={{ pathLength: 0, opacity: 0 }}
-                animate={animPhase >= 3 ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
-                transition={{ duration: 1.1, ease: "easeInOut" }}
+                animate={animPhase >= 3 || shouldReduceMotion ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                transition={{ duration: 0.72, ease: SMOOTH_EASE }}
               />
 
               {/* Refined Signal Pulses */}
@@ -532,9 +531,9 @@ export default function StructuredCareerPathSection() {
           <div className="flex flex-col justify-between h-[400px] w-64 shrink-0 z-20 py-2">
             {/* Card 1: Structured learning */}
             <motion.div
-              initial={{ opacity: 0, x: 24 }}
-              animate={animPhase >= 3 ? { opacity: 1, x: 0 } : { opacity: 0, x: 24 }}
-              transition={{ duration: 0.45, delay: 0.15 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: 24, y: 12 }}
+              animate={animPhase >= 3 || shouldReduceMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: 24, y: 12 }}
+              transition={{ duration: 0.58, delay: 0.06, ease: SMOOTH_EASE }}
               onMouseEnter={() => setActiveCard("learning")}
               onMouseLeave={() => setActiveCard(null)}
               className={`h-[68px] relative flex items-center gap-3.5 px-3.5 rounded-2xl bg-[#111319]/90 backdrop-blur-md border transition-all duration-300 shadow-lg cursor-default ${
@@ -566,9 +565,9 @@ export default function StructuredCareerPathSection() {
 
             {/* Card 2: Career-ready skills */}
             <motion.div
-              initial={{ opacity: 0, x: 24 }}
-              animate={animPhase >= 3 ? { opacity: 1, x: 0 } : { opacity: 0, x: 24 }}
-              transition={{ duration: 0.45, delay: 0.25 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: 24, y: 12 }}
+              animate={animPhase >= 3 || shouldReduceMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: 24, y: 12 }}
+              transition={{ duration: 0.58, delay: 0.14, ease: SMOOTH_EASE }}
               onMouseEnter={() => setActiveCard("skills")}
               onMouseLeave={() => setActiveCard(null)}
               className={`h-[68px] relative flex items-center gap-3.5 px-3.5 rounded-2xl bg-[#111319]/90 backdrop-blur-md border transition-all duration-300 shadow-lg cursor-default ${
@@ -600,9 +599,9 @@ export default function StructuredCareerPathSection() {
 
             {/* Card 3: Build confidence */}
             <motion.div
-              initial={{ opacity: 0, x: 24 }}
-              animate={animPhase >= 3 ? { opacity: 1, x: 0 } : { opacity: 0, x: 24 }}
-              transition={{ duration: 0.45, delay: 0.35 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: 24, y: 12 }}
+              animate={animPhase >= 3 || shouldReduceMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: 24, y: 12 }}
+              transition={{ duration: 0.58, delay: 0.22, ease: SMOOTH_EASE }}
               onMouseEnter={() => setActiveCard("confidence")}
               onMouseLeave={() => setActiveCard(null)}
               className={`h-[68px] relative flex items-center gap-3.5 px-3.5 rounded-2xl bg-[#111319]/90 backdrop-blur-md border transition-all duration-300 shadow-lg cursor-default ${
@@ -636,65 +635,73 @@ export default function StructuredCareerPathSection() {
 
         {/* ── Mobile Layout (Refined vertical stack, zero neon clutter) ── */}
         <div className="flex md:hidden flex-col items-center w-full max-w-sm space-y-4 my-6">
-          {/* Left Cards on Mobile */}
-          <div className="w-full space-y-2.5">
-            <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
-              <ResourceStackIcon className="w-4 h-4 text-slate-300 shrink-0" />
-              <span className="text-xs font-semibold text-slate-200">Too many unfiltered resources</span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
-              <VideoPlayIcon className="w-4 h-4 text-rose-400/90 shrink-0" />
-              <span className="text-xs font-semibold text-slate-200">Endless passive video tutorials</span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
-              <ConflictingVoicesIcon className="w-4 h-4 text-slate-300 shrink-0" />
-              <span className="text-xs font-semibold text-slate-200">Conflicting roadmap advice</span>
-            </div>
-          </div>
-
-          {/* Central Connecting Trace */}
-          <div className="flex flex-col items-center gap-1 my-1">
-            <div className="w-0.5 h-6 bg-gradient-to-b from-slate-600 to-[#d5ff38]" />
-            <div className="w-2 h-2 rounded-full bg-[#d5ff38]" />
-          </div>
-
-          {/* Center Card on Mobile */}
-          <div className="w-full p-5 rounded-2xl bg-[#0F1117] border border-[#d5ff38]/50 text-center shadow-lg flex flex-col items-center">
-            <div className="w-12 h-12 flex items-center justify-center mb-1">
-              <SkillsCatalystLogo size="sm" showText={false} animated={true} theme="dark" />
-            </div>
-            <h4 className="text-lg font-black text-white">SkillsCatalyst</h4>
-            <p className="text-xs text-slate-300 mt-1">Targeted roadmaps, compiler sandboxes, and AI-evaluated readiness scores.</p>
-            <button
-              type="button"
-              onClick={handleExplore}
-              className="mt-4 w-full py-2.5 rounded-full bg-[#d5ff38] hover:bg-[#c4ec32] text-[#0C0D12] font-black text-xs uppercase tracking-wider transition-all"
-            >
-              EXPLORE YOUR CAREER PATH ➔
-            </button>
-          </div>
-
-          {/* Central Connecting Trace */}
-          <div className="flex flex-col items-center gap-1 my-1">
-            <div className="w-2 h-2 rounded-full bg-[#d5ff38]" />
-            <div className="w-0.5 h-6 bg-gradient-to-b from-[#d5ff38] to-slate-600" />
-          </div>
-
-          {/* Right Cards on Mobile */}
-          <div className="w-full space-y-2.5">
-            <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
-              <CurriculumTrackIcon className="w-4 h-4 text-[#d5ff38] shrink-0" />
-              <span className="text-xs font-semibold text-slate-200">Structured step-by-step tracks</span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
-              <CareerReadinessIcon className="w-4 h-4 text-[#d5ff38] shrink-0" />
-              <span className="text-xs font-semibold text-slate-200">Verified placement readiness</span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
-              <ConfidenceBadgeIcon className="w-4 h-4 text-[#d5ff38] shrink-0" />
-              <span className="text-xs font-semibold text-slate-200">Interview proven confidence</span>
-            </div>
-          </div>
+          {[
+            [
+              { icon: <ResourceStackIcon className="w-4 h-4 text-slate-300 shrink-0" />, label: "Too many unfiltered resources" },
+              { icon: <VideoPlayIcon className="w-4 h-4 text-rose-400/90 shrink-0" />, label: "Endless passive video tutorials" },
+              { icon: <ConflictingVoicesIcon className="w-4 h-4 text-slate-300 shrink-0" />, label: "Conflicting roadmap advice" },
+            ],
+            [
+              { icon: <CurriculumTrackIcon className="w-4 h-4 text-[#d5ff38] shrink-0" />, label: "Structured step-by-step tracks" },
+              { icon: <CareerReadinessIcon className="w-4 h-4 text-[#d5ff38] shrink-0" />, label: "Verified placement readiness" },
+              { icon: <ConfidenceBadgeIcon className="w-4 h-4 text-[#d5ff38] shrink-0" />, label: "Interview proven confidence" },
+            ],
+          ].map((group, groupIdx) => (
+            <React.Fragment key={groupIdx}>
+              {groupIdx === 1 && (
+                <>
+                  {(["from-slate-600 to-[#d5ff38]", "from-[#d5ff38] to-slate-600"] as const).map(
+                    (gradient, traceIdx) => (
+                      <React.Fragment key={gradient}>
+                        <motion.div
+                          initial={shouldReduceMotion ? false : { scaleY: 0, opacity: 0 }}
+                          whileInView={{ scaleY: 1, opacity: 1 }}
+                          viewport={SMOOTH_VIEWPORT}
+                          transition={{ duration: 0.45, delay: 0.1, ease: SMOOTH_EASE }}
+                          style={{ originY: 0 }}
+                          className="flex flex-col items-center gap-1 my-1"
+                        >
+                          {traceIdx === 1 && <div className="w-2 h-2 rounded-full bg-[#d5ff38]" />}
+                          <div className={`w-0.5 h-6 bg-gradient-to-b ${gradient}`} />
+                          {traceIdx === 0 && <div className="w-2 h-2 rounded-full bg-[#d5ff38]" />}
+                        </motion.div>
+                        {traceIdx === 0 && (
+                          <SmoothReveal className="w-full" y={22} scale={0.96} delay={0.12} duration={0.62}>
+                            <div className="w-full p-5 rounded-2xl bg-[#0F1117] border border-[#d5ff38]/50 text-center shadow-lg flex flex-col items-center">
+                              <div className="w-12 h-12 flex items-center justify-center mb-1">
+                                <SkillsCatalystLogo size="sm" showText={false} animated={true} theme="dark" />
+                              </div>
+                              <h4 className="text-lg font-black text-white">SkillsCatalyst</h4>
+                              <p className="text-xs text-slate-300 mt-1">
+                                Targeted roadmaps, compiler sandboxes, and AI-evaluated readiness scores.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={handleExplore}
+                                className="mt-4 w-full py-2.5 rounded-full bg-[#d5ff38] hover:bg-[#c4ec32] text-[#0C0D12] font-black text-xs uppercase tracking-wider transition-all"
+                              >
+                                EXPLORE YOUR CAREER PATH ➔
+                              </button>
+                            </div>
+                          </SmoothReveal>
+                        )}
+                      </React.Fragment>
+                    )
+                  )}
+                </>
+              )}
+              <div className="w-full space-y-2.5">
+                {group.map((item, idx) => (
+                  <SmoothReveal key={item.label} y={20} delay={0.04 + idx * 0.07} duration={0.55}>
+                    <div className="p-3.5 rounded-xl bg-[#111319] border border-slate-800 flex items-center gap-3">
+                      {item.icon}
+                      <span className="text-xs font-semibold text-slate-200">{item.label}</span>
+                    </div>
+                  </SmoothReveal>
+                ))}
+              </div>
+            </React.Fragment>
+          ))}
         </div>
       </div>
     </section>

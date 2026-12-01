@@ -555,6 +555,12 @@ const CSS =
   ".ssf-link-pricing{color:#d5ff38 !important;font-weight:900}" +
   ".ssf-link-verify{color:#d5ff38 !important;font-weight:900}" +
   ".ssf-legal-copy{color:rgba(255,255,255,0.5);font-weight:700}" +
+  "@media (prefers-reduced-motion: no-preference){" +
+  ".ssf-extended-wrap:not(.is-ext-in) .ssf-dir-col,.ssf-extended-wrap:not(.is-ext-in) .ssf-legal-bar{opacity:0}" +
+  ".ssf-extended-wrap.is-ext-in .ssf-dir-col{animation:ssf-ext-rise .74s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--d,0) * .07s)}" +
+  ".ssf-extended-wrap.is-ext-in .ssf-legal-bar{animation:ssf-ext-rise .74s cubic-bezier(.22,1,.36,1) .34s both}" +
+  "}" +
+  "@keyframes ssf-ext-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}" +
   "@container (max-width: 960px){.ssf-dir-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}" +
   "@container (max-width: 600px){.ssf-extended-wrap{padding:26px 14px 20px}.ssf-dir-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:20px 14px;margin-bottom:28px}.ssf-legal-bar{flex-direction:column;align-items:flex-start;gap:14px}.ssf-legal-links{gap:10px 16px}}" +
   "@media (max-width: 960px){.ssf-dir-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}" +
@@ -766,9 +772,11 @@ export default function StickerSlapFooter({
   className = "",
 }: StickerSlapFooterProps) {
   const rootRef = React.useRef<HTMLElement>(null)
+  const extRef = React.useRef<HTMLDivElement>(null)
   const stageRef = React.useRef<HTMLDivElement>(null)
   const popRef = React.useRef<HTMLDivElement>(null)
   const [seen, setSeen] = React.useState(false)
+  const [extSeen, setExtSeen] = React.useState(false)
   const [run, setRun] = React.useState(0)
   const [copied, setCopied] = React.useState(0)
   const [open, setOpen] = React.useState(false)
@@ -816,7 +824,7 @@ export default function StickerSlapFooter({
 
   useStrokeLengths(rootRef, wordmark + run)
 
-  // The storyboard plays once, the first time a fifth of it is on screen.
+  // The storyboard plays once, as soon as the footer enters view.
   React.useEffect(() => {
     const el = rootRef.current
     if (!el || typeof IntersectionObserver === "undefined") {
@@ -830,7 +838,27 @@ export default function StickerSlapFooter({
           io.disconnect()
         }
       },
-      { threshold: 0.2 },
+      { threshold: 0.04, rootMargin: "0px 0px -40px 0px" },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // Smooth staggered reveal for the extended 5-column directory and legal bar.
+  React.useEffect(() => {
+    const el = extRef.current
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setExtSeen(true)
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setExtSeen(true)
+          io.disconnect()
+        }
+      },
+      { threshold: 0.04, rootMargin: "0px 0px -24px 0px" },
     )
     io.observe(el)
     return () => io.disconnect()
@@ -848,7 +876,7 @@ export default function StickerSlapFooter({
       const vh = document.documentElement.clientHeight || r.height
       const span = Math.min(r.height, vh) || 1
       const p = clamp((vh - r.top) / span, 0, 1)
-      el.style.setProperty("--ssf-sp", (1 - Math.pow(1 - p, 2)).toFixed(4))
+      el.style.setProperty("--ssf-sp", (1 - Math.pow(1 - p, 3)).toFixed(4))
     }
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update)
@@ -1206,11 +1234,11 @@ export default function StickerSlapFooter({
       </div>
 
       {/* ── Extended Directory & Legal Section (Image 1 & Image 2) ── */}
-      <div className="ssf-extended-wrap">
+      <div ref={extRef} className={"ssf-extended-wrap" + (extSeen ? " is-ext-in" : "")}>
         {/* 5-Column Platform Directory (Image 1) */}
         <div className="ssf-dir-grid">
-          {DIRECTORY_PILLARS.map((pillar) => (
-            <div key={pillar.title} className="ssf-dir-col">
+          {DIRECTORY_PILLARS.map((pillar, colIdx) => (
+            <div key={pillar.title} className="ssf-dir-col" style={{ "--d": colIdx } as React.CSSProperties}>
               <h4 className="ssf-dir-head">{pillar.title}</h4>
               <ul className="ssf-dir-list">
                 {pillar.links.map((link) => (
