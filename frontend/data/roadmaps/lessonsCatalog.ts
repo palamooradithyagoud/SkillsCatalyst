@@ -46,6 +46,7 @@ export interface RoadmapLessonItem {
   subLessons?: RoadmapSubLesson[];
   ctaLabel?: string;
   ctaSubtext?: string;
+  learnBaseHref?: string;
   learningQuery?: string;
 }
 
@@ -83,6 +84,7 @@ export const ROADMAP_LESSONS_CATALOG: Record<string, RoadmapLessonGroup[]> = {
             { code: "1.8", title: "Project: Same brief, three tools" },
           ],
           ctaLabel: "Start Unit 1 free",
+          learnBaseHref: "/roadmaps/ui-ux-designer/learn",
           learningQuery: "UI UX design tutorial",
         },
         { number: 2, title: "Seeing like a designer", icon: "eye" },

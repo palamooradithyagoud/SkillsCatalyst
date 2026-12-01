@@ -130,6 +130,43 @@ export default function RoadmapUnitPreviewModal({
                       <div className="space-y-1 md:space-y-1.5">
                         {selectedNode.lesson.subLessons.map((sub, idx) => {
                           const isActive = activeSubIdx === idx;
+                          const lessonHref = selectedNode.lesson.learnBaseHref
+                            ? `${selectedNode.lesson.learnBaseHref}?unit=${selectedNode.lesson.number}&lesson=${encodeURIComponent(sub.code)}`
+                            : null;
+
+                          const badgeEl = (
+                            <span
+                              className={`min-w-[34px] px-1.5 py-0.5 rounded-md border text-[11px] font-extrabold text-center tabular-nums shrink-0 transition-colors ${
+                                isActive
+                                  ? "bg-[#5B4DFF] border-[#5B4DFF] text-white dark:bg-[#D5FF38] dark:border-[#D5FF38] dark:text-[#0D0F12]"
+                                  : "bg-slate-50 dark:bg-white/[0.06] border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-neutral-300"
+                              }`}
+                            >
+                              {sub.code}
+                            </span>
+                          );
+
+                          const labelEl = (
+                            <span className="text-[13px] sm:text-[14px] font-semibold underline decoration-slate-300 dark:decoration-white/25 underline-offset-3 group-hover:text-[#5B4DFF] dark:group-hover:text-[#D5FF38] transition-colors">
+                              {sub.title}
+                            </span>
+                          );
+
+                          if (lessonHref) {
+                            return (
+                              <Link
+                                key={sub.code}
+                                href={lessonHref}
+                                onMouseEnter={() => setActiveSubIdx(idx)}
+                                onMouseLeave={() => setActiveSubIdx(null)}
+                                className="w-full flex items-center gap-2.5 text-left group py-0.5 rounded-lg transition-colors text-slate-800 dark:text-neutral-100"
+                              >
+                                {badgeEl}
+                                {labelEl}
+                              </Link>
+                            );
+                          }
+
                           return (
                             <button
                               key={sub.code}
@@ -143,18 +180,8 @@ export default function RoadmapUnitPreviewModal({
                                   : "text-slate-800 dark:text-neutral-100"
                               }`}
                             >
-                              <span
-                                className={`min-w-[34px] px-1.5 py-0.5 rounded-md border text-[11px] font-extrabold text-center tabular-nums shrink-0 transition-colors ${
-                                  isActive
-                                    ? "bg-[#5B4DFF] border-[#5B4DFF] text-white dark:bg-[#D5FF38] dark:border-[#D5FF38] dark:text-[#0D0F12]"
-                                    : "bg-slate-50 dark:bg-white/[0.06] border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-neutral-300"
-                                }`}
-                              >
-                                {sub.code}
-                              </span>
-                              <span className="text-[13px] sm:text-[14px] font-semibold underline decoration-slate-300 dark:decoration-white/25 underline-offset-3 group-hover:text-[#5B4DFF] dark:group-hover:text-[#D5FF38] transition-colors">
-                                {sub.title}
-                              </span>
+                              {badgeEl}
+                              {labelEl}
                             </button>
                           );
                         })}
@@ -168,9 +195,13 @@ export default function RoadmapUnitPreviewModal({
                   <div className="px-5 md:px-6 py-3 md:py-3.5 border-t border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#14171D] shrink-0">
                     <Link
                       href={
-                        selectedNode.lesson.learningQuery
-                          ? `/learning?q=${encodeURIComponent(selectedNode.lesson.learningQuery)}`
-                          : "/learning"
+                        selectedNode.lesson.learnBaseHref
+                          ? `${selectedNode.lesson.learnBaseHref}?unit=${selectedNode.lesson.number}&lesson=${encodeURIComponent(
+                              selectedNode.lesson.subLessons[activeSubIdx ?? 0]?.code ?? "1.1"
+                            )}`
+                          : selectedNode.lesson.learningQuery
+                            ? `/learning?q=${encodeURIComponent(selectedNode.lesson.learningQuery)}`
+                            : "/learning"
                       }
                       className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c8f232] text-[#0D0F12] font-black text-sm tracking-tight shadow-sm active:scale-[0.98] transition-all cursor-pointer"
                     >

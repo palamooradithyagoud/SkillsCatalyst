@@ -273,15 +273,26 @@ export default function RoadmapDetailHero({ roadmap }: RoadmapDetailHeroProps) {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowUpcomingNote((prev) => !prev)}
-                  style={{ backgroundColor: accentColor }}
-                  className="px-4 py-2.5 rounded-xl text-[#0D0F12] font-bold text-xs tracking-tight inline-flex items-center justify-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer shrink-0"
-                >
-                  <span>{detail.actionLabel}</span>
-                  <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
-                </button>
+                {lessonGroups[0]?.lessons[0]?.learnBaseHref ? (
+                  <Link
+                    href={`${lessonGroups[0].lessons[0].learnBaseHref}?unit=1&lesson=1.1`}
+                    style={{ backgroundColor: accentColor }}
+                    className="px-4 py-2.5 rounded-xl text-[#0D0F12] font-bold text-xs tracking-tight inline-flex items-center justify-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer shrink-0"
+                  >
+                    <span>{detail.actionLabel}</span>
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowUpcomingNote((prev) => !prev)}
+                    style={{ backgroundColor: accentColor }}
+                    className="px-4 py-2.5 rounded-xl text-[#0D0F12] font-bold text-xs tracking-tight inline-flex items-center justify-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer shrink-0"
+                  >
+                    <span>{detail.actionLabel}</span>
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
           </motion.div>
