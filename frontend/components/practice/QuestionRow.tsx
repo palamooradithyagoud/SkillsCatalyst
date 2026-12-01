@@ -5,6 +5,7 @@ import { Check, ExternalLink, Lock } from "lucide-react";
 import { PracticeQuestion } from "@/lib/api";
 import { getLeetCodeUrl } from "@/lib/practice/practiceHelpers";
 import { usePricingModal } from "@/contexts/PricingModalContext";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 
 interface QuestionRowProps {
   q: PracticeQuestion;
@@ -37,6 +38,7 @@ export function QuestionRow({
   const leetCodeUrl = isLocked ? "#" : getLeetCodeUrl(q);
 
   return (
+    <SmoothReveal y={16} delay={(idx % 6) * 0.03} duration={0.44} amount={0.08}>
     <div
       className={`flex items-center justify-between py-3 px-3.5 sm:px-4.5 transition-colors gap-3 group ${
         isLocked
@@ -174,5 +176,6 @@ export function QuestionRow({
         )}
       </div>
     </div>
+    </SmoothReveal>
   );
 }

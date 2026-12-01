@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
 import { Play, Bookmark } from "lucide-react";
 import { Playlist } from "@/lib/api";
 import { extractPlaylistId } from "@/lib/learning/searchValidation";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 
 export function PlaylistCard({
   pl,
@@ -55,11 +55,13 @@ export function PlaylistCard({
       : null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.3, ease: "easeOut" }}
-      className="h-full select-none"
+    <SmoothReveal
+      y={26}
+      scale={0.97}
+      delay={delay}
+      duration={0.62}
+      amount={0.12}
+      className="h-full select-none will-change-transform"
     >
       <div className="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/70 dark:bg-[#121318] border border-slate-200/80 dark:border-[#24271F] flex flex-col justify-between gap-2 sm:gap-3 hover:border-slate-300 dark:hover:border-neutral-600 transition-colors group h-full shadow-none">
         <div className="space-y-1.5 sm:space-y-2">
@@ -159,7 +161,7 @@ export function PlaylistCard({
           </div>
         </div>
       </div>
-    </motion.div>
+    </SmoothReveal>
   );
 }
 

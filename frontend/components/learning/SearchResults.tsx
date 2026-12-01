@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Globe, Search } from "lucide-react";
 import { Playlist, SearchResult } from "@/lib/api";
 import { PlaylistCard } from "./PlaylistCard";
+import { SMOOTH_EASE } from "@/components/landing/SmoothReveal";
 
 export function PlaylistCardSkeleton() {
   return (
@@ -66,6 +67,8 @@ export function SearchResults({
   onWatch: (pl: Playlist) => void;
   onSelectSuggestion: (s: string) => void;
 }) {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
     <AnimatePresence mode="wait">
       {searching && (
@@ -100,17 +103,25 @@ export function SearchResults({
 
       {!searching && results.length > 0 && (
         <motion.div
-          key="results"
+          key={`results-${searchTerm}`}
+          id="learning-search-results"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          className="scroll-mt-20 md:scroll-mt-6"
         >
-          <div className="flex items-center gap-3 mb-5">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.52, ease: SMOOTH_EASE }}
+            className="flex items-center gap-3 mb-5"
+          >
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               {results.length} Playlist{results.length !== 1 ? "s" : ""} for
               <span className="text-[#D5FF38] font-extrabold ml-1.5">{searchTerm}</span>
             </h2>
-          </div>
+          </motion.div>
           <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
             {results.map((pl, i) => (
               <PlaylistCard
@@ -122,7 +133,7 @@ export function SearchResults({
                 onSave={onSave}
                 onUnsave={onUnsave}
                 onWatch={onWatch}
-                delay={i * 0.06}
+                delay={(i % 3) * 0.065}
               />
             ))}
           </div>

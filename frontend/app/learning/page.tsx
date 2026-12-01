@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Loader2,
   CheckCircle,
@@ -32,6 +32,7 @@ import { SearchResults } from "@/components/learning/SearchResults";
 import { FullPlayerView } from "@/components/learning/FullPlayerView";
 import { PopularSkillPills } from "@/components/learning/PopularSkillPills";
 import { LearningSkillsBanner } from "@/components/learning/LearningSkillsBanner";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 import { useLearningSearch } from "@/hooks/useLearningSearch";
 import { useSubscription } from "@/hooks/useSubscription";
 import { usePricingModal } from "@/contexts/PricingModalContext";
@@ -150,6 +151,35 @@ export default function LearningPage() {
   const savedIds = new Set(savedData?.saved?.map((p: Playlist) => p.id) ?? []);
   const savedList: Playlist[] = savedData?.saved ?? [];
   const results: Playlist[] = searchData?.results ?? [];
+
+  // Smoothly bring search results into view on mobile / shorter viewports once results load
+  const shouldReduceMotion = useReducedMotion();
+  const lastRevealedTermRef = useRef<string>("");
+  useEffect(() => {
+    if (
+      activeSection !== "explore" ||
+      searching ||
+      !hasSearched ||
+      !searchTerm ||
+      results.length === 0 ||
+      lastRevealedTermRef.current === searchTerm
+    ) {
+      return;
+    }
+    lastRevealedTermRef.current = searchTerm;
+    const frameId = requestAnimationFrame(() => {
+      const resultsEl = document.getElementById("learning-search-results");
+      if (!resultsEl) return;
+      const rect = resultsEl.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.65) {
+        resultsEl.scrollIntoView({
+          behavior: shouldReduceMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [activeSection, searching, hasSearched, searchTerm, results.length, shouldReduceMotion]);
 
   const completedSavedVideosCount = React.useMemo(() => {
     if (!videoProgressData?.raw || savedList.length === 0) return 0;
@@ -467,7 +497,7 @@ export default function LearningPage() {
 
               {/* Side-by-side cards on mobile (grid-cols-2), 3 cols on desktop */}
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
-                {savedList.map((pl) => {
+                {savedList.map((pl, idx) => {
                   const plId = pl.id || (pl as any).playlist_id;
                   const watchedCount =
                     videoProgressData?.raw?.filter(
@@ -481,9 +511,17 @@ export default function LearningPage() {
                   const pct = Math.min(100, Math.round((watchedCount / totalVideos) * 100));
 
                   return (
-                    <div
+                    <SmoothReveal
                       key={pl.id}
-                      className="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/70 dark:bg-[#121318] border border-slate-200/80 dark:border-[#24271F] flex flex-col justify-between gap-2 sm:gap-3 hover:border-slate-300 dark:hover:border-neutral-600 transition-colors group"
+                      y={24}
+                      scale={0.97}
+                      delay={(idx % 3) * 0.065}
+                      duration={0.62}
+                      amount={0.12}
+                      className="h-full"
+                    >
+                    <div
+                      className="h-full p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/70 dark:bg-[#121318] border border-slate-200/80 dark:border-[#24271F] flex flex-col justify-between gap-2 sm:gap-3 hover:border-slate-300 dark:hover:border-neutral-600 transition-colors group"
                     >
                       <div className="space-y-1.5 sm:space-y-2">
                         {pl.thumbnail && (
@@ -542,6 +580,7 @@ export default function LearningPage() {
                         </div>
                       </div>
                     </div>
+                    </SmoothReveal>
                   );
                 })}
               </div>

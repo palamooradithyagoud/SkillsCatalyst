@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Layers } from "lucide-react";
 import { BEGINNER_TREE_DATA } from "@/data/practice/dsaTreeData";
 import { calculateNodeProgress } from "@/lib/practice/practiceHelpers";
+import { SMOOTH_EASE, SMOOTH_VIEWPORT } from "@/components/landing/SmoothReveal";
 
 interface BeginnerDSATreeProps {
   drawerSolved: Record<number, boolean>;
@@ -16,6 +17,7 @@ export function BeginnerDSATree({
   onSelectTopic,
 }: BeginnerDSATreeProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const shouldReduceMotion = useReducedMotion();
 
   // Filter categories when user selects a specific category tab on mobile
   const displayedCategories = useMemo(() => {
@@ -121,9 +123,14 @@ export function BeginnerDSATree({
           return (
             <motion.div
               key={cat.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: cIdx * 0.08, duration: 0.35 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SMOOTH_VIEWPORT}
+              transition={{
+                delay: shouldReduceMotion ? 0 : cIdx * 0.08,
+                duration: shouldReduceMotion ? 0 : 0.48,
+                ease: SMOOTH_EASE,
+              }}
               className="space-y-3 sm:space-y-4 flex flex-col items-center relative"
             >
               {/* Category Header Node */}

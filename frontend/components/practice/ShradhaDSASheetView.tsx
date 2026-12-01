@@ -28,6 +28,7 @@ import {
 } from "@/data/practice/shradhaDsaSheetData";
 import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import CursorGrid from "@/components/practice/CursorGrid";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 
 const STORAGE_KEY = "shradha_sheet_solved_v1";
 
@@ -633,7 +634,7 @@ export function ShradhaDSASheetView() {
             </button>
           </div>
         ) : (
-          filteredCategories.map((category) => {
+          filteredCategories.map((category, catIdx) => {
             const isExpanded = expandedCategories[category.id] ?? false;
             const categoryPercent =
               category.problems.length > 0
@@ -641,8 +642,8 @@ export function ShradhaDSASheetView() {
                 : 0;
 
             return (
+              <SmoothReveal key={category.id} y={18} delay={(catIdx % 5) * 0.04} duration={0.48} amount={0.08}>
               <div
-                key={category.id}
                 className="bg-white dark:bg-[#18191F] rounded-2xl border border-slate-200/90 dark:border-neutral-800 shadow-sm overflow-hidden transition-all duration-200"
               >
                 {/* Category Header */}
@@ -722,7 +723,7 @@ export function ShradhaDSASheetView() {
 
                       {/* Problems List in Category */}
                       <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
-                        {category.filteredProblems.map((problem) => {
+                        {category.filteredProblems.map((problem, pIdx) => {
                           const isSolved = solvedIds.has(problem.id);
                           const isCompanyExpanded = expandedCompanyIds.has(problem.id);
                           const hasMoreCompanies = problem.companies.length > 2;
@@ -731,8 +732,8 @@ export function ShradhaDSASheetView() {
                             : problem.companies.slice(0, 2);
 
                           return (
+                            <SmoothReveal key={problem.id} y={14} delay={(pIdx % 6) * 0.025} duration={0.4} amount={0.08}>
                             <div
-                              key={problem.id}
                               className={`px-3.5 sm:px-5 py-3 md:py-3.5 flex flex-col md:grid md:grid-cols-12 gap-2 md:gap-3 items-start md:items-center transition-colors ${
                                 isSolved ? "bg-slate-100/60 dark:bg-[#121318]" : "hover:bg-slate-50/60 dark:hover:bg-neutral-800/40"
                               }`}
@@ -862,6 +863,7 @@ export function ShradhaDSASheetView() {
                                 </div>
                               </div>
                             </div>
+                            </SmoothReveal>
                           );
                         })}
                       </div>
@@ -869,6 +871,7 @@ export function ShradhaDSASheetView() {
                   )}
                 </AnimatePresence>
               </div>
+              </SmoothReveal>
             );
           })
         )}

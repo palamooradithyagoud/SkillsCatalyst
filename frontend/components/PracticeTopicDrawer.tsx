@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, ExternalLink, Check, BookOpen, Clock, Zap, ChevronLeft } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { SMOOTH_EASE } from "@/components/landing/SmoothReveal";
 
 export interface LeetCodeProblem {
   id: number;
@@ -301,6 +302,8 @@ export default function PracticeTopicDrawer({
   onToggleSolved,
 }: PracticeTopicDrawerProps) {
   const [mounted, setMounted] = useState(false);
+  const drawerScrollRef = useRef<HTMLDivElement>(null);
+  const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     setMounted(true);
@@ -384,7 +387,7 @@ export default function PracticeTopicDrawer({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 space-y-8 pb-28 sm:pb-8">
+          <div ref={drawerScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 space-y-8 pb-28 sm:pb-8">
             <div className="space-y-4">
               <div>
                 <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -459,11 +462,22 @@ export default function PracticeTopicDrawer({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-[#24271F] bg-white dark:bg-[#18191F]">
-                    {data.problems.map((p: any) => {
+                    {data.problems.map((p: any, pIdx: number) => {
                       const isDone = !!solvedSet[p.id];
 
                       return (
-                        <tr key={p.id} className="hover:bg-slate-50/80 dark:hover:bg-[#121318]/60 transition-colors">
+                        <motion.tr
+                          key={p.id}
+                          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true, amount: 0.08, root: drawerScrollRef }}
+                          transition={{
+                            duration: shouldReduceMotion ? 0 : 0.4,
+                            delay: shouldReduceMotion ? 0 : (pIdx % 6) * 0.028,
+                            ease: SMOOTH_EASE,
+                          }}
+                          className="hover:bg-slate-50/80 dark:hover:bg-[#121318]/60 transition-colors"
+                        >
                           <td className="p-3.5 pl-4 font-mono font-bold text-slate-400 dark:text-neutral-500">{p.number}</td>
                           <td className="p-3.5 font-bold text-slate-900 dark:text-white">
                             <a
@@ -508,7 +522,7 @@ export default function PracticeTopicDrawer({
                               {isDone && <Check className="w-3.5 h-3.5 stroke-[3] text-black" />}
                             </button>
                           </td>
-                        </tr>
+                        </motion.tr>
                       );
                     })}
                   </tbody>

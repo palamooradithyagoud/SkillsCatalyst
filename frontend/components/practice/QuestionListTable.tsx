@@ -135,7 +135,7 @@ export function QuestionListTable({
 
             return (
               <QuestionRow
-                key={`${q.id}-${idx}`}
+                key={`${company}-${periodLabel}-${q.id}-${idx}`}
                 q={q}
                 idx={idx}
                 isDone={isDone}

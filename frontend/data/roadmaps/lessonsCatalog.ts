@@ -29,10 +29,24 @@ export type RoadmapLessonIconKey =
   | "workflow"
   | "terminal";
 
+export interface RoadmapSubLesson {
+  code: string;
+  title: string;
+}
+
+export type RoadmapUnitPreviewKind = "ai-design-studio";
+
 export interface RoadmapLessonItem {
   number: number;
   title: string;
   icon: RoadmapLessonIconKey;
+  partLabel?: string;
+  summary?: string;
+  previewAnimation?: RoadmapUnitPreviewKind;
+  subLessons?: RoadmapSubLesson[];
+  ctaLabel?: string;
+  ctaSubtext?: string;
+  learningQuery?: string;
 }
 
 export interface RoadmapLessonGroup {
@@ -50,7 +64,27 @@ export const ROADMAP_LESSONS_CATALOG: Record<string, RoadmapLessonGroup[]> = {
       rangeLabel: "Units 1–6",
       accentHex: "#5B4DFF",
       lessons: [
-        { number: 1, title: "Your AI design studio", icon: "studio" },
+        {
+          number: 1,
+          title: "Your AI design studio",
+          icon: "studio",
+          partLabel: "PART 1 · UNIT 1",
+          summary:
+            "Set up your tools, learn how AI works, write briefs and start your design journal.",
+          previewAnimation: "ai-design-studio",
+          subLessons: [
+            { code: "1.1", title: "Make something in two minutes" },
+            { code: "1.2", title: "Set up your studio" },
+            { code: "1.3", title: "How AI makes things" },
+            { code: "1.4", title: "Brief AI like an art director" },
+            { code: "1.5", title: "Build your design assistant" },
+            { code: "1.6", title: "Keep a design journal" },
+            { code: "1.7", title: "Use AI responsibly" },
+            { code: "1.8", title: "Project: Same brief, three tools" },
+          ],
+          ctaLabel: "Start Unit 1 free",
+          learningQuery: "UI UX design tutorial",
+        },
         { number: 2, title: "Seeing like a designer", icon: "eye" },
         { number: 3, title: "Typography", icon: "typography" },
         { number: 4, title: "Color", icon: "palette" },

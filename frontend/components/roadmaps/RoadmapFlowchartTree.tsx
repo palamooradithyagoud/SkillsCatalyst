@@ -30,13 +30,13 @@ import {
   Type,
   Users,
   Workflow,
-  X,
 } from "lucide-react";
 import type {
   RoadmapLessonGroup,
   RoadmapLessonIconKey,
   RoadmapLessonItem,
 } from "@/data/roadmaps/lessonsCatalog";
+import RoadmapUnitPreviewModal from "./RoadmapUnitPreviewModal";
 
 export interface RoadmapFlowchartTreeProps {
   groups: RoadmapLessonGroup[];
@@ -769,57 +769,12 @@ export default function RoadmapFlowchartTree({
         })}
       </div>
 
-      {/* ── Lightweight Lesson Preview Modal ── */}
-      {selectedNode && (
-        <div
-          onClick={() => setSelectedNode(null)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="lesson-preview-title"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14171D] border border-slate-200 dark:border-white/[0.1] p-5 sm:p-6 shadow-2xl space-y-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  style={{ backgroundColor: selectedNode.accentHex }}
-                  className={`w-8 h-8 rounded-xl font-black text-sm flex items-center justify-center shrink-0 ${
-                    selectedNode.badgeTextDark ? "text-[#0D0F12]" : "text-white"
-                  }`}
-                >
-                  {selectedNode.lesson.number}
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-neutral-400">
-                    {selectedNode.group.rangeLabel}
-                  </span>
-                  <h3
-                    id="lesson-preview-title"
-                    className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight"
-                  >
-                    {selectedNode.lesson.title}
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedNode(null)}
-                aria-label="Close lesson preview"
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-neutral-300 leading-relaxed">
-              {emptyLessonMessage}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* ── Rich Lesson Preview Modal ── */}
+      <RoadmapUnitPreviewModal
+        selectedNode={selectedNode}
+        emptyLessonMessage={emptyLessonMessage}
+        onClose={() => setSelectedNode(null)}
+      />
     </section>
   );
 }

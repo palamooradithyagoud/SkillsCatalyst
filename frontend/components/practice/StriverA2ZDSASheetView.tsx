@@ -23,6 +23,7 @@ import {
   StriverProblem,
 } from "@/data/practice/striverA2ZSheetData";
 import CursorGrid from "@/components/practice/CursorGrid";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 
 const STORAGE_KEY = "striver_a2z_solved_v1";
 const BOOKMARKS_KEY = "striver_a2z_bookmarks_v1";
@@ -532,12 +533,12 @@ export function StriverA2ZDSASheetView() {
           3. ACCORDION LIST: 18 TOPICS & 455 PROBLEMS
           ───────────────────────────────────────────────────────────── */}
       <div className="space-y-2.5 sm:space-y-3">
-        {filteredCategories.map((category) => {
+        {filteredCategories.map((category, catIdx) => {
           const isExpanded = !!expandedCategories[category.id];
 
           return (
+            <SmoothReveal key={category.id} y={18} delay={(catIdx % 5) * 0.04} duration={0.48} amount={0.08}>
             <div
-              key={category.id}
               className="rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-[#18191F] overflow-hidden shadow-2xs transition-all hover:border-slate-300 dark:hover:border-neutral-700"
             >
               {/* Compact Category Header matching reference */}
@@ -590,15 +591,15 @@ export function StriverA2ZDSASheetView() {
 
                     {/* Problem Rows */}
                     <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
-                      {category.filteredProblems.map((problem) => {
+                      {category.filteredProblems.map((problem, pIdx) => {
                         const isSolved = solvedIds.has(problem.id);
                         const isBookmarked = bookmarkedIds.has(problem.id);
                         const hasVideo = !!problem.youtube_url;
                         const startTimestamp = problem.youtube_url ? parseYouTubeTimestamp(problem.youtube_url) : null;
 
                         return (
+                          <SmoothReveal key={problem.id} y={14} delay={(pIdx % 6) * 0.025} duration={0.4} amount={0.08}>
                           <div
-                            key={problem.id}
                             className={`p-3 sm:px-5 sm:py-3.5 transition-colors flex items-center justify-between gap-3 ${
                               isSolved ? "bg-slate-100/60 dark:bg-[#121318]" : "hover:bg-slate-50/60 dark:hover:bg-neutral-800/40"
                             }`}
@@ -661,6 +662,7 @@ export function StriverA2ZDSASheetView() {
                               ) : null}
                             </div>
                           </div>
+                          </SmoothReveal>
                         );
                       })}
                     </div>
@@ -668,6 +670,7 @@ export function StriverA2ZDSASheetView() {
                 )}
               </AnimatePresence>
             </div>
+            </SmoothReveal>
           );
         })}
       </div>

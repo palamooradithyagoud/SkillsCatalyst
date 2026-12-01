@@ -23,6 +23,7 @@ import {
 } from "@/data/practice/penguinDsaSheetData";
 import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import InteractiveCharacter from "@/components/ui/interactive-3d-character";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 
 const STORAGE_KEY = "penguin_sheet_solved_v1";
 
@@ -476,8 +477,8 @@ export function PenguinDSASheetView() {
             const catProgress = Math.round((cat.solvedCount / cat.total) * 100);
 
             return (
+              <SmoothReveal key={cat.id} y={18} delay={(catIdx % 5) * 0.04} duration={0.48} amount={0.08}>
               <div
-                key={cat.id}
                 className="bg-white dark:bg-[#18191F] rounded-2xl border border-slate-200/90 dark:border-neutral-800 shadow-sm overflow-hidden transition-all"
               >
                 {/* Accordion Header */}
@@ -534,8 +535,8 @@ export function PenguinDSASheetView() {
                           const isSolved = solvedIds.has(prob.id);
 
                           return (
+                            <SmoothReveal key={prob.id} y={14} delay={(pIdx % 6) * 0.025} duration={0.4} amount={0.08}>
                             <div
-                              key={prob.id}
                               className={`px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition-colors ${
                                 isSolved ? "bg-slate-100/60 dark:bg-[#121318]" : "hover:bg-slate-50/40 dark:hover:bg-neutral-800/40"
                               }`}
@@ -602,6 +603,7 @@ export function PenguinDSASheetView() {
                                 </a>
                               </div>
                             </div>
+                            </SmoothReveal>
                           );
                         })}
                       </div>
@@ -609,6 +611,7 @@ export function PenguinDSASheetView() {
                   )}
                 </AnimatePresence>
               </div>
+              </SmoothReveal>
             );
           })
         )}
