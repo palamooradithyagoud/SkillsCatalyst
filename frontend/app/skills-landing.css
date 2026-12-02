@@ -133,7 +133,20 @@
   pointer-events: none;
   display: flex;
   justify-content: center;
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0.35s linear;
+}
+
+.scNavFixedHeader.scNavFixedHeaderHidden {
+  opacity: 0 !important;
+  transform: translateY(-100%) !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.scNavFixedHeader.scNavFixedHeaderHidden .scDesktopNav {
+  pointer-events: none !important;
 }
 
 .scDesktopNav {

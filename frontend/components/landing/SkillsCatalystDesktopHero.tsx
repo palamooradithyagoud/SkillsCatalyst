@@ -13,6 +13,7 @@ import {
   useReducedMotion,
 } from "framer-motion";
 import LandingPricingModal, { LandingPricingTier } from "./LandingPricingModal";
+import VerticalArcFlowSection from "./VerticalArcFlowSection";
 import MobileLandingOnboarding from "./MobileLandingOnboarding";
 import FeaturesMegaMenu from "./FeaturesMegaMenu";
 
@@ -110,6 +111,7 @@ export default function SkillsCatalystDesktopHero() {
   const shouldReduceMotion = useReducedMotion();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isPastHero, setIsPastHero] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const { scrollYProgress: heroScrollProgress } = useScroll({
@@ -141,11 +143,24 @@ export default function SkillsCatalystDesktopHero() {
       } else if (y < 20) {
         setIsScrolled(false);
       }
+
+      const heroEl = heroRef.current;
+      if (heroEl) {
+        const pastHero = heroEl.getBoundingClientRect().bottom <= 100;
+        setIsPastHero(pastHero);
+        if (pastHero) {
+          setActiveDropdown(null);
+        }
+      }
     };
 
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("resize", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+    };
   }, []);
 
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
@@ -228,8 +243,11 @@ export default function SkillsCatalystDesktopHero() {
 
   return (
     <div className="scDesktopView">
-      {/* ── Precision Top Navigation Bar (Dual-State: 84px Transparent Top, 980x62 Pill on Scroll) ── */}
-      <header className="scNavFixedHeader">
+      {/* ── Precision Top Navigation Bar (Shown within Hero; hides cleanly after leaving Hero) ── */}
+      <header
+        aria-hidden={isPastHero}
+        className={`scNavFixedHeader ${isPastHero ? "scNavFixedHeaderHidden" : ""}`}
+      >
         <nav
           className={`scDesktopNav ${isScrolled ? "scDesktopNavScrolled" : ""}`}
           aria-label="Main Website Navigation"
@@ -467,7 +485,8 @@ export default function SkillsCatalystDesktopHero() {
           </motion.div>
         </section>
 
-      {/* Middle section cleared cleanly — transitions directly from Hero to Footer until new content is added */}
+      {/* ── Rotated 90° Anticlockwise Vertical Arc Flow Carousel (Below Hero) ── */}
+      <VerticalArcFlowSection />
 
       {/* ── Community CTA & Multi-Column Directory ── */}
       <SkillsCatalystFooterSection />

@@ -2,6 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  computeVerticalArcLayout,
+  DEFAULT_ITEMS,
+} from "@/components/landing/VerticalArcFlowSection";
 
 const FRONTEND_DIR = process.cwd();
 
@@ -29,6 +33,14 @@ describe("Landing page smooth scroll reveal system", () => {
     assert.ok(
       !heroSrc.includes("<StructuredCareerPathSection"),
       "Landing page must transition cleanly from Hero to Footer with the middle section removed"
+    );
+    assert.ok(
+      heroSrc.includes("<VerticalArcFlowSection") && heroSrc.includes("isPastHero"),
+      "Landing page must render VerticalArcFlowSection below Hero and hide navbar past Hero"
+    );
+    assert.ok(
+      cssSrc.includes("scNavFixedHeaderHidden"),
+      "skills-landing.css must hide the floating landing navbar once past the Hero section"
     );
     assert.ok(
       cssSrc.includes("cubic-bezier(0.22, 1, 0.36, 1)"),
@@ -59,5 +71,26 @@ describe("Landing page smooth scroll reveal system", () => {
       src.includes("Math.pow(1 - p, 3)"),
       "Footer scroll progress must use cubic ease-out deceleration"
     );
+  });
+
+  it("rotates Hyperiux Arc Flow carousel 90deg anticlockwise along the right edge on a black background", () => {
+    const src = readLandingFile("components/landing/VerticalArcFlowSection.tsx");
+    assert.ok(src.includes('surfaceColor = "#000000"'), "Must use black background surfaceColor");
+    assert.ok(src.includes("gsap.ticker.add"), "Must drive smooth inertia physics via GSAP ticker");
+    assert.ok(src.includes("STAGGER_LAG_STRENGTH = 0.85"), "Must preserve Hyperiux ripple follow lag");
+    assert.ok(src.includes("prefers-reduced-motion: reduce"), "Must honor reduced motion preferences");
+
+    const layout = computeVerticalArcLayout(1440, 900);
+    assert.ok(layout.centerX > 1440, "Off-stage circle center must sit to the right edge so the arc leaves the left empty");
+    assert.strictEqual(layout.centerY, 450, "Vertical arc must be centered along the right edge height");
+    assert.ok(layout.cardLength > layout.cardThickness, "Rotated 90deg card span along X must exceed vertical thickness");
+    assert.ok(layout.radius >= layout.cardThickness * 4.19, "Must preserve 4.2x wheel curvature ratio");
+    assert.ok(src.includes("isolate"), "Must isolate internal card z-index from floating header");
+    assert.strictEqual(DEFAULT_ITEMS.length, 7, "Must render the 7 showcase screenshots");
+    for (const item of DEFAULT_ITEMS) {
+      assert.ok(item.src?.startsWith("/images/arc-showcase/"), "Each item must point to /images/arc-showcase/");
+      const fileOnDisk = path.join(FRONTEND_DIR, "public", (item.src ?? "").replace(/^\//, ""));
+      assert.ok(fs.existsSync(fileOnDisk), `Showcase image must exist on disk: ${fileOnDisk}`);
+    }
   });
 });
