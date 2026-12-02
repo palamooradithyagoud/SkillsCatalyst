@@ -198,12 +198,12 @@ const PLACEMENT_PREP_DATA = {
     {
       category: "Logical Reasoning",
       icon: Brain,
-      color: "from-[#EDE9FE] via-[#F5F3FF] to-[#DDD6FE]/80",
-      borderColor: "border-purple-300/80",
-      iconBg: "bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-xs",
-      itemBorder: "border-purple-200/80 hover:border-purple-500 hover:bg-purple-50/50",
-      badgeColor: "text-purple-700 bg-purple-100/90 border-purple-200/90",
-      footerColor: "text-purple-600 hover:text-purple-800",
+      color: "from-[#F7FCE6] via-[#FBFFF0] to-[#ECF9BE]",
+      borderColor: "border-lime-400 dark:border-[#364119]",
+      iconBg: "bg-[#D5FF38] text-[#121418]",
+      itemBorder: "border-slate-200 hover:border-[#D5FF38] hover:bg-lime-50",
+      badgeColor: "text-[#121418] bg-[#D5FF38] border-[#121418]/20",
+      footerColor: "text-lime-700 hover:text-lime-900 dark:text-[#D5FF38]",
       description: "Analytical reasoning, pattern recognition, and critical deduction assessments.",
       topics: [
         { name: "Number Series", status: "Ready" },
@@ -867,7 +867,7 @@ export default function PlacementPrepModal({
           {!selectedTopic && (
             <button
               onClick={onClose}
-              className="fixed top-4 right-4 sm:top-5 sm:right-6 z-50 px-3.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-black transition-all border border-slate-700/80 shadow-lg backdrop-blur-md cursor-pointer flex items-center gap-1.5 active:scale-95"
+              className="fixed top-4 right-4 sm:top-5 sm:right-6 z-50 px-3.5 py-1.5 rounded-xl bg-[#181B21] hover:bg-[#22262E] text-white text-xs font-black transition-all border border-[#2C313C] cursor-pointer flex items-center gap-1.5 active:scale-95"
               aria-label="Close modal"
             >
               <span>Close</span>
@@ -877,11 +877,11 @@ export default function PlacementPrepModal({
 
           {/* Compact Header Bar (Only visible during active Topic Practice / Quiz Mode) */}
           {selectedTopic && (
-            <div className="px-3 py-2 sm:px-6 sm:py-3.5 border-b border-slate-200 dark:border-neutral-800 bg-white dark:bg-[#18191F] flex items-center justify-between gap-2.5 shrink-0 shadow-2xs">
+            <div className="px-3 py-2 sm:px-6 sm:py-3.5 border-b border-slate-200 dark:border-[#262A33] bg-white dark:bg-[#14161B] flex items-center justify-between gap-2.5 shrink-0">
               <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
                 <button
                   onClick={() => setSelectedTopic(null)}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#121318] hover:bg-slate-200 dark:hover:bg-[#20222A] text-slate-800 dark:text-white transition-all flex items-center gap-1 text-xs font-black cursor-pointer border border-slate-200/80 dark:border-neutral-800 shrink-0 active:scale-95 shadow-2xs"
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#181B21] hover:bg-slate-200 dark:hover:bg-[#22262E] text-slate-800 dark:text-white transition-all flex items-center gap-1 text-xs font-black cursor-pointer border border-slate-200 dark:border-[#2C313C] shrink-0 active:scale-95"
                   aria-label="Back to Topics"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
@@ -901,13 +901,13 @@ export default function PlacementPrepModal({
               <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                 {/* Practice View Switcher */}
                 {!quizFinished && (
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#121318] p-1 rounded-xl border border-slate-200 dark:border-neutral-800 text-[10px] sm:text-xs font-bold">
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#181B21] p-1 rounded-xl border border-slate-200 dark:border-[#2C313C] text-[10px] sm:text-xs font-bold">
                     <button
                       onClick={() => setPracticeViewMode("card")}
                       className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer font-black ${
                         practiceViewMode === "card"
-                          ? "bg-slate-900 dark:bg-[#20222A] text-white shadow-xs"
-                          : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#18191F]"
+                          ? "bg-[#D5FF38] text-[#121418]"
+                          : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#22262E]"
                       }`}
                     >
                       Single
@@ -916,8 +916,8 @@ export default function PlacementPrepModal({
                       onClick={() => setPracticeViewMode("sheet")}
                       className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer font-black ${
                         practiceViewMode === "sheet"
-                          ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs"
-                          : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#18191F]"
+                          ? "bg-[#D5FF38] text-[#121418]"
+                          : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#22262E]"
                       }`}
                     >
                       Sheet
@@ -927,7 +927,7 @@ export default function PlacementPrepModal({
 
                 <button
                   onClick={onClose}
-                  className="p-1.5 sm:px-3.5 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition-all border border-slate-800 shadow-md cursor-pointer flex items-center gap-1 active:scale-95"
+                  className="p-1.5 sm:px-3.5 sm:py-1.5 rounded-lg bg-slate-900 dark:bg-[#181B21] hover:bg-slate-800 dark:hover:bg-[#22262E] text-white text-xs font-extrabold transition-all border border-slate-800 dark:border-[#2C313C] cursor-pointer flex items-center gap-1 active:scale-95"
                   aria-label="Close modal"
                 >
                   <span className="hidden sm:inline">Close</span>
@@ -953,10 +953,10 @@ export default function PlacementPrepModal({
                       const isVerbalAbility = section.category === "Verbal Ability";
 
                       const heroCardTheme = isQuantitative
-                        ? "bg-gradient-to-br from-[#FEF9C3] via-[#FFFBEB] to-[#FEF08A]/80 border border-amber-300/80 shadow-amber-950/5"
+                        ? "bg-[#FFFBEB] dark:bg-[#181B21] border border-amber-300 dark:border-[#2C313C]"
                         : isLogicalReasoning
-                        ? "bg-gradient-to-br from-[#EDE9FE] via-[#F5F3FF] to-[#DDD6FE]/80 border border-purple-300/80 shadow-purple-950/5"
-                        : "bg-gradient-to-br from-[#DCFCE7] via-[#F0FDF4] to-[#BBF7D0]/80 border border-emerald-300/80 shadow-emerald-950/5";
+                        ? "bg-[#F7FCE6] dark:bg-[#181B21] border border-lime-400 dark:border-[#D5FF38]"
+                        : "bg-[#F0FDF4] dark:bg-[#181B21] border border-emerald-300 dark:border-[#2C313C]";
 
                       // Derive dynamic stats (zero hardcoded numbers)
                       const stats = categoryStats[section.category] || {
@@ -981,12 +981,12 @@ export default function PlacementPrepModal({
                           >
                             {/* Dot Matrix Pattern Overlay for Engineering Tech Aesthetic */}
                             <div
-                              className="absolute inset-0 pointer-events-none opacity-30"
+                              className="absolute inset-0 pointer-events-none opacity-25"
                               style={{
                                 backgroundImage: isQuantitative
                                   ? "radial-gradient(#b45309 0.75px, transparent 0.75px)"
                                   : section.category === "Logical Reasoning"
-                                  ? "radial-gradient(#7c3aed 0.75px, transparent 0.75px)"
+                                  ? "radial-gradient(#D5FF38 0.75px, transparent 0.75px)"
                                   : "radial-gradient(#059669 0.75px, transparent 0.75px)",
                                 backgroundSize: "20px 20px",
                               }}
@@ -998,35 +998,35 @@ export default function PlacementPrepModal({
                               <div className="flex items-center gap-3.5 sm:gap-5 flex-1 min-w-0">
                                 {/* Squircle Badge Container */}
                                 <div
-                                  className={`w-13 h-13 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 shadow-2xs ${
+                                  className={`w-13 h-13 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 ${
                                     isQuantitative
-                                      ? "bg-amber-200/70 border border-amber-300/90"
+                                      ? "bg-amber-200 dark:bg-[#121418] border border-amber-300 dark:border-[#3B3219]"
                                       : section.category === "Logical Reasoning"
-                                      ? "bg-purple-200/70 border border-purple-300/90"
-                                      : "bg-emerald-200/70 border border-emerald-300/90"
+                                      ? "bg-lime-200 dark:bg-[#121418] border border-lime-400 dark:border-[#D5FF38]"
+                                      : "bg-emerald-200 dark:bg-[#121418] border border-emerald-300 dark:border-[#1E3B2E]"
                                   }`}
                                 >
                                   {isQuantitative ? (
-                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-amber-400 border border-amber-500/40 flex items-center justify-center font-black text-slate-950 text-base sm:text-lg shadow-xs tracking-tight">
+                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[#D5FF38] border border-[#121418]/15 flex items-center justify-center font-black text-[#121418] text-base sm:text-lg tracking-tight">
                                       QA
                                     </div>
                                   ) : section.category === "Logical Reasoning" ? (
-                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 border border-purple-500/40 flex items-center justify-center font-black text-white text-base sm:text-lg shadow-xs tracking-tight">
+                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[#D5FF38] border border-[#121418]/15 flex items-center justify-center font-black text-[#121418] text-base sm:text-lg tracking-tight">
                                       LR
                                     </div>
                                   ) : (
-                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 border border-emerald-500/40 flex items-center justify-center font-black text-white text-base sm:text-lg shadow-xs tracking-tight">
+                                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[#D5FF38] border border-[#121418]/15 flex items-center justify-center font-black text-[#121418] text-base sm:text-lg tracking-tight">
                                       VA
                                     </div>
                                   )}
                                 </div>
 
                                 <div className="flex-1 min-w-0">
-                                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-tight">
+                                  <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                                     {section.category}
                                   </h2>
 
-                                  <p className="text-xs sm:text-sm text-slate-700 font-medium max-w-lg mt-1 leading-relaxed">
+                                  <p className="text-xs sm:text-sm text-slate-700 dark:text-[#A7ACB8] font-medium max-w-lg mt-1 leading-relaxed">
                                     {section.description || "A comprehensive test to evaluate technical skills and problem-solving abilities."}
                                   </p>
                                 </div>
@@ -1094,7 +1094,7 @@ export default function PlacementPrepModal({
                                     </div>
                                     <div className="flex items-center justify-between gap-2.5">
                                       <span className="text-neutral-400 font-medium">Total Attempts</span>
-                                      <span className="font-bold text-indigo-400">
+                                      <span className="font-bold text-[#D5FF38]">
                                         {stats.totalAttempts}
                                       </span>
                                     </div>
@@ -1191,7 +1191,7 @@ export default function PlacementPrepModal({
                                         <div className="flex-1 min-w-0">
                                           <h4
                                             onClick={() => startTopicQuiz(item.name, 0)}
-                                            className="text-sm sm:text-base font-black text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer transition-colors leading-snug"
+                                            className="text-sm sm:text-base font-black text-slate-900 dark:text-white hover:text-lime-700 dark:hover:text-[#D5FF38] cursor-pointer transition-colors leading-snug"
                                           >
                                             {item.name}
                                           </h4>
@@ -1205,16 +1205,16 @@ export default function PlacementPrepModal({
                                               — {item.attemptedCount} attempted
                                             </span>
                                             {item.isSolved ? (
-                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 flex items-center gap-1">
+                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-[#131C18] text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-[#274636] flex items-center gap-1">
                                                 <Check className="w-2.5 h-2.5 stroke-[3]" /> Solved
                                               </span>
                                             ) : item.isAttempted ? (
-                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 flex items-center gap-1">
+                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-lime-100 dark:bg-[#181B21] text-[#121418] dark:text-[#D5FF38] border border-lime-300 dark:border-[#D5FF38] flex items-center gap-1">
                                                 {item.solvedCount}/{item.questionCount} Solved
                                               </span>
                                             ) : null}
                                             {!hasPlacementAccess ? (
-                                              <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800/60 flex items-center shadow-2xs">
+                                              <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-[#1F1A12] text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-[#4D3B18] flex items-center">
                                                 3 Free Questions
                                               </span>
                                             ) : null}
@@ -1228,8 +1228,8 @@ export default function PlacementPrepModal({
                                             aria-label={item.isBookmarked ? `Remove ${item.name} from bookmarks` : `Bookmark ${item.name}`}
                                             className={`p-2 rounded-xl transition-all cursor-pointer ${
                                               item.isBookmarked
-                                                ? "bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60"
-                                                : "text-slate-300 dark:text-neutral-600 hover:text-slate-500 dark:hover:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800"
+                                                ? "bg-rose-50 dark:bg-[#231418] text-rose-500 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-[#2E1920]"
+                                                : "text-slate-300 dark:text-neutral-600 hover:text-slate-500 dark:hover:text-neutral-300 hover:bg-slate-100 dark:hover:bg-[#22262E]"
                                             }`}
                                             title={item.isBookmarked ? "Remove Bookmark" : "Bookmark Topic"}
                                           >
@@ -1334,7 +1334,7 @@ export default function PlacementPrepModal({
 
           {/* Topic Practice Suite View */}
           {selectedTopic && (
-            <div className="flex-1 flex flex-col overflow-hidden bg-[#f4f6f3] dark:bg-black">
+            <div className="flex-1 flex flex-col overflow-hidden bg-[#f4f6f3] dark:bg-[#121418]">
               {/* If Practice is NOT finished */}
               {!quizFinished && (
                 <>
@@ -1345,7 +1345,7 @@ export default function PlacementPrepModal({
                     return (
                     <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
                       {/* Left Main Question Column */}
-                      <div className="flex-1 p-6 md:p-8 overflow-y-auto flex flex-col justify-between space-y-6 bg-[#f4f6f3] dark:bg-black">
+                      <div className="flex-1 p-6 md:p-8 overflow-y-auto flex flex-col justify-between space-y-6 bg-[#f4f6f3] dark:bg-[#121418]">
                         <div>
                           {/* Top Practice Progress Bar & Stopwatch */}
                           <div className="space-y-2.5 mb-6">
@@ -1353,24 +1353,24 @@ export default function PlacementPrepModal({
                               <div className="flex items-center gap-2">
                                 <span>Question {currentIndex + 1} of {totalQuestions}</span>
                                 {!hasPlacementAccess && (
-                                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800/60 flex items-center shadow-2xs">
+                                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 dark:bg-[#1F1A12] text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-[#4D3B18] flex items-center">
                                     3 Free Questions
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center gap-2 sm:gap-3">
-                                <span className="flex items-center gap-1.5 text-amber-900 bg-amber-100/90 dark:bg-amber-950/40 dark:text-amber-300 px-3 py-1 rounded-full border border-amber-300/80 dark:border-amber-800/60 font-black text-[11px] sm:text-xs shadow-2xs">
+                                <span className="flex items-center gap-1.5 text-amber-900 bg-amber-100 dark:bg-[#181B21] dark:text-amber-300 px-3 py-1 rounded-full border border-amber-300 dark:border-[#2C313C] font-black text-[11px] sm:text-xs">
                                   <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                                   <span>{formatTimer(questionTimerSeconds)}</span>
                                 </span>
-                                <span className="text-purple-700 dark:text-purple-300 font-black text-xs bg-purple-100 dark:bg-purple-950/40 px-3 py-1 rounded-full border border-purple-200/80 dark:border-purple-800/60">
+                                <span className="text-[#121418] dark:text-[#D5FF38] font-black text-xs bg-[#D5FF38] dark:bg-[#181B21] px-3 py-1 rounded-full border border-[#121418]/20 dark:border-[#D5FF38]">
                                   {answeredCount}/{totalQuestions} Practiced
                                 </span>
                               </div>
                             </div>
-                            <div className="w-full bg-slate-200/90 dark:bg-neutral-800 h-2.5 rounded-full overflow-hidden border border-slate-300/50 dark:border-neutral-700">
+                            <div className="w-full bg-slate-200 dark:bg-[#181B21] h-2.5 rounded-full overflow-hidden border border-slate-300 dark:border-[#2C313C]">
                               <motion.div
-                                className="h-full bg-gradient-to-r from-blue-600 via-purple-600 to-emerald-500 rounded-full"
+                                className="h-full bg-[#D5FF38] rounded-full"
                                 initial={{ width: 0 }}
                                 animate={{ width: `${progressPercent}%` }}
                                 transition={{ duration: 0.3 }}
@@ -1381,9 +1381,9 @@ export default function PlacementPrepModal({
                             <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 mobile-touch-scroll">
                               <button
                                 onClick={() => setMobileGridOpen(true)}
-                                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-600 text-white border border-purple-400 text-xs font-black shrink-0 shadow-2xs"
+                                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#D5FF38] text-[#121418] border border-[#D5FF38] text-xs font-black shrink-0"
                               >
-                                <Grid className="w-3.5 h-3.5 text-white" />
+                                <Grid className="w-3.5 h-3.5 text-[#121418]" />
                                 <span>All ({totalQuestions})</span>
                               </button>
                               {questionsList.map((q, idx) => {
@@ -1393,8 +1393,8 @@ export default function PlacementPrepModal({
                                 const isCur = idx === currentIndex;
 
                                 let chipStyle = isLocked
-                                  ? "bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300/60 dark:border-amber-800/50 font-bold"
-                                  : "bg-slate-100 dark:bg-[#121318] text-slate-700 dark:text-neutral-300 border-slate-200/90 dark:border-neutral-800 font-extrabold";
+                                  ? "bg-amber-50 dark:bg-[#1C1812] text-amber-700 dark:text-amber-400 border-amber-300 dark:border-[#4D3B18] font-bold"
+                                  : "bg-slate-100 dark:bg-[#181B21] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-[#2C313C] font-extrabold";
                                 if (!isLocked && hasAns) {
                                   chipStyle = isCorr ? "bg-emerald-500 text-white border-emerald-600 font-black" : "bg-rose-500 text-white border-rose-600 font-black";
                                 }
@@ -1404,7 +1404,7 @@ export default function PlacementPrepModal({
                                     key={q.id}
                                     onClick={() => setCurrentIndex(idx)}
                                     className={`w-8 h-8 rounded-xl text-xs border shrink-0 transition-all flex items-center justify-center cursor-pointer ${chipStyle} ${
-                                      isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-indigo-600 ring-offset-1 scale-105") : ""
+                                      isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#121418] scale-105") : ""
                                     }`}
                                     title={isLocked ? `Question ${q.id} (PRO Locked)` : `Question ${q.id}`}
                                   >
@@ -1417,12 +1417,12 @@ export default function PlacementPrepModal({
 
                           {/* In-Flow Content: Locked Teaser Card vs Unlocked Question Box & Options */}
                           {isCurrentLocked ? (
-                            <div className="p-8 sm:p-10 rounded-3xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-purple-500/5 to-white dark:to-[#18191F] text-center space-y-6 shadow-md mb-6">
-                              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-400 text-slate-950 flex items-center justify-center mx-auto shadow-md">
+                            <div className="p-8 sm:p-10 rounded-3xl border border-amber-400 dark:border-[#4D3B18] bg-white dark:bg-[#181B21] text-center space-y-6 mb-6">
+                              <div className="w-16 h-16 rounded-2xl bg-amber-400 text-[#121418] flex items-center justify-center mx-auto">
                                 <Lock className="w-8 h-8" />
                               </div>
                               <div className="space-y-2 max-w-lg mx-auto">
-                                <div className="inline-flex items-center px-3 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-black border border-amber-500/30">
+                                <div className="inline-flex items-center px-3 py-1 rounded-full bg-amber-100 dark:bg-[#241E12] text-amber-800 dark:text-amber-300 text-xs font-black border border-amber-300 dark:border-[#4D3B18]">
                                   <span>3 of {totalQuestions} Questions Unlocked (Sample)</span>
                                 </div>
                                 <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
@@ -1435,20 +1435,20 @@ export default function PlacementPrepModal({
 
                               {/* Value Highlights Grid */}
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-left">
-                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 dark:bg-[#121318] border border-slate-200/80 dark:border-neutral-800 text-xs font-bold text-slate-800 dark:text-neutral-200">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-100 dark:bg-[#121418] border border-slate-200 dark:border-[#2C313C] text-xs font-bold text-slate-800 dark:text-neutral-200">
+                                  <CheckCircle2 className="w-4 h-4 text-[#D5FF38] shrink-0" />
                                   <span>All {totalQuestions} topic practice questions</span>
                                 </div>
-                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 dark:bg-[#121318] border border-slate-200/80 dark:border-neutral-800 text-xs font-bold text-slate-800 dark:text-neutral-200">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                                  <span>Detailed step-by-step solutions & formulas</span>
+                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-100 dark:bg-[#121418] border border-slate-200 dark:border-[#2C313C] text-xs font-bold text-slate-800 dark:text-neutral-200">
+                                  <CheckCircle2 className="w-4 h-4 text-[#D5FF38] shrink-0" />
+                                  <span>Detailed step-by-step solutions &amp; formulas</span>
                                 </div>
-                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 dark:bg-[#121318] border border-slate-200/80 dark:border-neutral-800 text-xs font-bold text-slate-800 dark:text-neutral-200">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-100 dark:bg-[#121418] border border-slate-200 dark:border-[#2C313C] text-xs font-bold text-slate-800 dark:text-neutral-200">
+                                  <CheckCircle2 className="w-4 h-4 text-[#D5FF38] shrink-0" />
                                   <span>Timed company mock tests (TCS, Infosys, etc.)</span>
                                 </div>
-                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 dark:bg-[#121318] border border-slate-200/80 dark:border-neutral-800 text-xs font-bold text-slate-800 dark:text-neutral-200">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-100 dark:bg-[#121418] border border-slate-200 dark:border-[#2C313C] text-xs font-bold text-slate-800 dark:text-neutral-200">
+                                  <CheckCircle2 className="w-4 h-4 text-[#D5FF38] shrink-0" />
                                   <span>AI Mentor personalized weakness analysis</span>
                                 </div>
                               </div>
@@ -1458,7 +1458,7 @@ export default function PlacementPrepModal({
                                 <button
                                   type="button"
                                   onClick={openPricingModal}
-                                  className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-slate-950 font-black text-sm shadow-lg hover:shadow-xl transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
+                                  className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418] font-black text-sm transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-2"
                                 >
                                   <Lock className="w-4 h-4" />
                                   <span>Upgrade to PRO — Instant Access</span>
@@ -1466,7 +1466,7 @@ export default function PlacementPrepModal({
                                 <button
                                   type="button"
                                   onClick={() => setCurrentIndex(0)}
-                                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white dark:bg-[#121318] hover:bg-slate-100 dark:hover:bg-[#20222A] text-slate-800 dark:text-white border border-slate-200 dark:border-neutral-700 font-extrabold text-sm transition-all cursor-pointer shadow-xs"
+                                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white dark:bg-[#121418] hover:bg-slate-100 dark:hover:bg-[#22262E] text-slate-800 dark:text-white border border-slate-200 dark:border-[#2C313C] font-extrabold text-sm transition-all cursor-pointer"
                                 >
                                   <span>Review Free Questions (1–3)</span>
                                 </button>
@@ -1475,8 +1475,8 @@ export default function PlacementPrepModal({
                           ) : (
                             <>
                               {/* Question Text Box */}
-                              <div className="p-6 sm:p-7 rounded-3xl border border-slate-200/90 dark:border-neutral-800 mb-6 bg-white dark:bg-[#18191F] shadow-md relative">
-                                <div className="absolute -top-3.5 left-6 px-3.5 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 text-[10px] font-black text-white tracking-wider uppercase shadow-xs">
+                              <div className="p-6 sm:p-7 rounded-3xl border border-slate-200 dark:border-[#2C313C] mb-6 bg-white dark:bg-[#181B21] relative">
+                                <div className="absolute -top-3.5 left-6 px-3.5 py-0.5 rounded-full bg-[#D5FF38] text-[10px] font-black text-[#121418] tracking-wider uppercase">
                                   Practice Problem #{currentIndex + 1}
                                 </div>
                                 <h3 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white leading-relaxed pt-2">
@@ -1491,23 +1491,23 @@ export default function PlacementPrepModal({
                                   const solutionData = revealedSolutions[currentQ.id];
                                   const isSelected = userAnswers[currentQ.id] === optIdx;
 
-                                  let optionStyles = "bg-white dark:bg-[#18191F] border-slate-200/90 dark:border-neutral-800 hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-[#20222A] text-slate-900 dark:text-white font-extrabold shadow-2xs hover:shadow-md cursor-pointer";
+                                  let optionStyles = "bg-white dark:bg-[#181B21] border-slate-200 dark:border-[#2C313C] hover:border-[#D5FF38] hover:bg-lime-50 dark:hover:bg-[#20242D] text-slate-900 dark:text-white font-extrabold cursor-pointer";
                                   if (hasAnswered) {
                                     if (solutionData) {
                                       if (isSelected && solutionData.isCorrect) {
-                                        optionStyles = "bg-emerald-500 border-emerald-600 text-white font-black shadow-md cursor-not-allowed";
+                                        optionStyles = "bg-emerald-500 border-emerald-600 text-white font-black cursor-not-allowed";
                                       } else if (isSelected && !solutionData.isCorrect) {
-                                        optionStyles = "bg-rose-500 border-rose-600 text-white font-black shadow-md cursor-not-allowed";
+                                        optionStyles = "bg-rose-500 border-rose-600 text-white font-black cursor-not-allowed";
                                       } else if (!isSelected && optIdx === solutionData.correctIndex) {
-                                        optionStyles = "bg-emerald-500/20 border-emerald-500 text-emerald-800 dark:text-emerald-300 font-bold cursor-not-allowed";
+                                        optionStyles = "bg-emerald-50 dark:bg-[#12261E] border-emerald-500 text-emerald-800 dark:text-emerald-300 font-bold cursor-not-allowed";
                                       } else {
-                                        optionStyles = "bg-slate-100/90 dark:bg-[#121318] border-slate-200 dark:border-neutral-800 text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-50";
+                                        optionStyles = "bg-slate-100 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-60";
                                       }
                                     } else {
                                       if (isSelected) {
-                                        optionStyles = "bg-indigo-500/20 border-indigo-500 text-indigo-800 dark:text-indigo-300 font-bold animate-pulse cursor-not-allowed";
+                                        optionStyles = "bg-lime-100 dark:bg-[#1D2412] border-[#D5FF38] text-slate-900 dark:text-[#D5FF38] font-bold animate-pulse cursor-not-allowed";
                                       } else {
-                                        optionStyles = "bg-slate-100/90 dark:bg-[#121318] border-slate-200 dark:border-neutral-800 text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-50";
+                                        optionStyles = "bg-slate-100 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-60";
                                       }
                                     }
                                   }
@@ -1533,7 +1533,7 @@ export default function PlacementPrepModal({
 
                               {/* Action Bar when Answered: Feedback & Retry Button */}
                               {userAnswers[currentQ.id] !== undefined && (
-                                <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-[#18191F] border border-slate-200/90 dark:border-neutral-800 shadow-sm mb-6">
+                                <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] mb-6">
                                   <div className="flex items-center gap-2 text-xs sm:text-sm font-black">
                                     {revealedSolutions[currentQ.id] ? (
                                       revealedSolutions[currentQ.id].isCorrect ? (
@@ -1547,14 +1547,14 @@ export default function PlacementPrepModal({
                                       )
                                     ) : (
                                       <span className="text-slate-600 dark:text-neutral-400 flex items-center gap-1.5">
-                                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-purple-600" /> Verifying answer with server...
+                                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#D5FF38]" /> Verifying answer with server...
                                       </span>
                                     )}
                                   </div>
 
                                   <button
                                     onClick={() => handleRetryQuestion(currentQ.id)}
-                                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-purple-600/25 cursor-pointer"
+                                    className="px-4 py-2 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418] text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer"
                                   >
                                     <RefreshCw className="w-3.5 h-3.5" />
                                     <span>Retry Question 🔄</span>
@@ -1569,7 +1569,7 @@ export default function PlacementPrepModal({
                                     {/* Step 1 Toggle */}
                                     <button
                                       onClick={() => toggleCorrectOption(currentQ.id)}
-                                      className="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/60 text-xs font-extrabold text-emerald-800 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-800/60 flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+                                      className="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-[#131C18] hover:bg-emerald-100 dark:hover:bg-[#192620] text-xs font-extrabold text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-[#274636] flex items-center gap-2 transition-all cursor-pointer"
                                     >
                                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                                       <span>
@@ -1580,9 +1580,9 @@ export default function PlacementPrepModal({
                                     {/* Step 2 Toggle */}
                                     <button
                                       onClick={() => toggleSolution(currentQ.id)}
-                                      className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100/90 dark:hover:bg-amber-950/60 text-xs font-extrabold text-amber-900 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800/60 flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+                                      className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-[#181B21] hover:bg-amber-100 dark:hover:bg-[#22262E] text-xs font-extrabold text-amber-900 dark:text-[#D5FF38] border border-amber-300 dark:border-[#2C313C] flex items-center gap-2 transition-all cursor-pointer"
                                     >
-                                      <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                                      <Lightbulb className="w-4 h-4 text-amber-600 dark:text-[#D5FF38]" />
                                       <span>
                                         {showSolutionMap[currentQ.id] ? "Hide Solution" : "Step 2: Show Step-by-Step Solution 💡"}
                                       </span>
@@ -1596,7 +1596,7 @@ export default function PlacementPrepModal({
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: "auto" }}
                                         exit={{ opacity: 0, height: 0 }}
-                                        className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 font-extrabold flex items-center gap-2 shadow-2xs"
+                                        className="p-4 rounded-2xl bg-emerald-50 dark:bg-[#131C18] border border-emerald-200 dark:border-[#274636] text-xs text-emerald-900 dark:text-emerald-200 font-extrabold flex items-center gap-2"
                                       >
                                         <span>🎯 Correct Option:</span>
                                         <span className="bg-emerald-600 text-white px-3 py-1 rounded-lg border border-emerald-700 font-black">
@@ -1613,10 +1613,10 @@ export default function PlacementPrepModal({
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: "auto" }}
                                         exit={{ opacity: 0, height: 0 }}
-                                        className="p-5 rounded-3xl bg-white dark:bg-[#18191F] border border-purple-200/90 dark:border-neutral-800 text-xs leading-relaxed text-slate-800 dark:text-white space-y-2 overflow-hidden shadow-md"
+                                        className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] text-xs leading-relaxed text-slate-800 dark:text-white space-y-2 overflow-hidden"
                                       >
-                                        <div className="font-black text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
-                                          <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                                        <div className="font-black text-amber-800 dark:text-[#D5FF38] flex items-center gap-1.5">
+                                          <Lightbulb className="w-4 h-4 text-amber-600 dark:text-[#D5FF38]" />
                                           <span>💡 Step-by-Step Solution:</span>
                                         </div>
                                         <div className="whitespace-pre-line text-slate-700 dark:text-neutral-300 font-semibold pt-1">
@@ -1632,11 +1632,11 @@ export default function PlacementPrepModal({
                         </div>
 
                         {/* Bottom Navigation Control Row */}
-                        <div className="pt-6 border-t border-slate-200/80 dark:border-neutral-800 flex items-center justify-between gap-4">
+                        <div className="pt-6 border-t border-slate-200 dark:border-[#262A33] flex items-center justify-between gap-4">
                           <button
                             onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
                             disabled={currentIndex === 0}
-                            className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#18191F] hover:bg-slate-100 dark:hover:bg-[#20222A] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-extrabold text-slate-800 dark:text-white border border-slate-200/90 dark:border-neutral-800 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#181B21] hover:bg-slate-100 dark:hover:bg-[#22262E] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-extrabold text-slate-800 dark:text-white border border-slate-200 dark:border-[#2C313C] flex items-center gap-1.5 cursor-pointer"
                           >
                             <ChevronLeft className="w-4 h-4" />
                             <span>Previous Question</span>
@@ -1646,7 +1646,7 @@ export default function PlacementPrepModal({
                             {currentIndex < totalQuestions - 1 ? (
                               <button
                                 onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
-                                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-black text-white flex items-center gap-1.5 shadow-md shadow-purple-600/25 cursor-pointer"
+                                className="px-5 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] flex items-center gap-1.5 cursor-pointer"
                               >
                                 <span>Next Question</span>
                                 <ChevronRight className="w-4 h-4" />
@@ -1654,7 +1654,7 @@ export default function PlacementPrepModal({
                             ) : (
                               <button
                                 onClick={() => setQuizFinished(true)}
-                                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-xs font-black text-white flex items-center gap-2 shadow-md shadow-emerald-600/25 cursor-pointer"
+                                className="px-6 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] flex items-center gap-2 cursor-pointer"
                               >
                                 <Check className="w-4 h-4" />
                                 <span>Done Practicing</span>
@@ -1665,11 +1665,11 @@ export default function PlacementPrepModal({
                       </div>
 
                       {/* Right Question Index Palette (Sidebar on Desktop lg:, Bottom Sheet Modal on Mobile) */}
-                      <div className="hidden lg:flex lg:w-72 bg-white dark:bg-[#18191F] border-l border-slate-200/90 dark:border-neutral-800 p-5 flex-col justify-between shrink-0 shadow-2xs">
+                      <div className="hidden lg:flex lg:w-72 bg-white dark:bg-[#16191F] border-l border-slate-200 dark:border-[#262A33] p-5 flex-col justify-between shrink-0">
                         <div>
                           <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest mb-4 flex items-center justify-between">
                             <span>Questions Index</span>
-                            <span className="text-[10px] text-purple-700 dark:text-purple-300 font-extrabold bg-purple-100 dark:bg-purple-950/50 px-2 py-0.5 rounded-full">{answeredCount}/{totalQuestions}</span>
+                            <span className="text-[10px] text-[#121418] dark:text-[#D5FF38] font-extrabold bg-[#D5FF38] dark:bg-[#181B21] border border-[#121418]/20 dark:border-[#D5FF38] px-2 py-0.5 rounded-full">{answeredCount}/{totalQuestions}</span>
                           </h4>
 
                           {/* Question Grid Numbers */}
@@ -1681,12 +1681,12 @@ export default function PlacementPrepModal({
                               const isCur = idx === currentIndex;
 
                               let gridStyle = isLocked
-                                ? "bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300/60 dark:border-amber-800/50 font-bold hover:bg-amber-100 dark:hover:bg-amber-950/50"
-                                : "bg-slate-100 dark:bg-[#121318] text-slate-700 dark:text-neutral-300 border-slate-200/90 dark:border-neutral-800 font-extrabold hover:bg-slate-200 dark:hover:bg-[#20222A]";
+                                ? "bg-amber-50 dark:bg-[#1C1812] text-amber-700 dark:text-amber-400 border-amber-300 dark:border-[#4D3B18] font-bold hover:bg-amber-100 dark:hover:bg-[#262016]"
+                                : "bg-slate-100 dark:bg-[#121418] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-[#262A33] font-extrabold hover:bg-slate-200 dark:hover:bg-[#20242D]";
                               if (!isLocked && hasAns) {
                                 gridStyle = isCorr
-                                  ? "bg-emerald-500 text-white border-emerald-600 font-black shadow-2xs"
-                                  : "bg-rose-500 text-white border-rose-600 font-black shadow-2xs";
+                                  ? "bg-emerald-500 text-white border-emerald-600 font-black"
+                                  : "bg-rose-500 text-white border-rose-600 font-black";
                               }
 
                               return (
@@ -1694,7 +1694,7 @@ export default function PlacementPrepModal({
                                   key={q.id}
                                   onClick={() => setCurrentIndex(idx)}
                                   className={`h-9 rounded-xl text-xs font-black border transition-all flex items-center justify-center cursor-pointer ${gridStyle} ${
-                                    isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-indigo-600 ring-offset-1 scale-105") : ""
+                                    isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#16191F] scale-105") : ""
                                   }`}
                                   title={isLocked ? `Question ${q.id} (PRO Locked)` : `Question ${q.id}`}
                                 >
@@ -1712,17 +1712,17 @@ export default function PlacementPrepModal({
                           </div>
                         </div>
 
-                        <div className="mt-6 pt-4 border-t border-slate-200/80 dark:border-neutral-800 space-y-3">
+                        <div className="mt-6 pt-4 border-t border-slate-200 dark:border-[#262A33] space-y-3">
                           <button
                             onClick={() => setQuizFinished(true)}
-                            className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-black text-white shadow-md shadow-purple-600/25 transition-all cursor-pointer"
+                            className="w-full py-3 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] transition-all cursor-pointer"
                           >
                             View Practice Summary &amp; Solutions
                           </button>
                         </div>
                       </div>
 
-                      {/* Mobile Bottom Sheet Modal for Full 41-Question Grid (< lg) */}
+                      {/* Mobile Bottom Sheet Modal for Full Question Grid (< lg) */}
                       <AnimatePresence>
                         {mobileGridOpen && (
                           <>
@@ -1731,23 +1731,23 @@ export default function PlacementPrepModal({
                               animate={{ opacity: 1 }}
                               exit={{ opacity: 0 }}
                               onClick={() => setMobileGridOpen(false)}
-                              className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 lg:hidden"
+                              className="fixed inset-0 bg-black/80 z-50 lg:hidden"
                             />
                             <motion.div
                               initial={{ y: "100%" }}
                               animate={{ y: 0 }}
                               exit={{ y: "100%" }}
                               transition={{ type: "spring", stiffness: 350, damping: 30 }}
-                              className="fixed bottom-0 inset-x-0 bg-white dark:bg-[#18191F] border-t border-slate-200 dark:border-neutral-800 rounded-t-3xl p-6 z-50 max-h-[85vh] overflow-y-auto lg:hidden shadow-2xl"
+                              className="fixed bottom-0 inset-x-0 bg-white dark:bg-[#16191F] border-t border-slate-200 dark:border-[#262A33] rounded-t-3xl p-6 z-50 max-h-[85vh] overflow-y-auto lg:hidden"
                             >
-                              <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-neutral-800 mb-4">
+                              <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-[#262A33] mb-4">
                                 <div className="font-black text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                                  <Grid className="w-4 h-4 text-purple-600" />
+                                  <Grid className="w-4 h-4 text-[#D5FF38]" />
                                   <span>Questions Index ({answeredCount}/{totalQuestions} Practiced)</span>
                                 </div>
                                 <button
                                   onClick={() => setMobileGridOpen(false)}
-                                  className="p-2 rounded-xl bg-slate-100 dark:bg-[#121318] hover:bg-slate-200 dark:hover:bg-[#20222A] text-slate-600 dark:text-neutral-300 cursor-pointer"
+                                  className="p-2 rounded-xl bg-slate-100 dark:bg-[#121418] hover:bg-slate-200 dark:hover:bg-[#22262E] text-slate-600 dark:text-neutral-300 cursor-pointer"
                                 >
                                   <X className="w-5 h-5" />
                                 </button>
@@ -1761,12 +1761,12 @@ export default function PlacementPrepModal({
                                   const isCur = idx === currentIndex;
 
                                   let gridStyle = isLocked
-                                    ? "bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300/60 dark:border-amber-800/50 font-bold hover:bg-amber-100 dark:hover:bg-amber-950/50"
-                                    : "bg-slate-100 dark:bg-[#121318] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800 font-extrabold hover:bg-slate-200 dark:hover:bg-[#20222A]";
+                                    ? "bg-amber-50 dark:bg-[#1C1812] text-amber-700 dark:text-amber-400 border-amber-300 dark:border-[#4D3B18] font-bold hover:bg-amber-100 dark:hover:bg-[#262016]"
+                                    : "bg-slate-100 dark:bg-[#121418] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-[#262A33] font-extrabold hover:bg-slate-200 dark:hover:bg-[#20242D]";
                                   if (!isLocked && hasAns) {
                                     gridStyle = isCorr
-                                      ? "bg-emerald-500 text-white border-emerald-600 font-black shadow-xs"
-                                      : "bg-rose-500 text-white border-rose-600 font-black shadow-xs";
+                                      ? "bg-emerald-500 text-white border-emerald-600 font-black"
+                                      : "bg-rose-500 text-white border-rose-600 font-black";
                                   }
 
                                   return (
@@ -1777,7 +1777,7 @@ export default function PlacementPrepModal({
                                         setMobileGridOpen(false);
                                       }}
                                       className={`h-10 rounded-xl text-xs font-black border transition-all flex items-center justify-center cursor-pointer ${gridStyle} ${
-                                        isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-indigo-600 ring-offset-1 scale-105") : ""
+                                        isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#16191F] scale-105") : ""
                                       }`}
                                       title={isLocked ? `Question ${q.id} (PRO Locked)` : `Question ${q.id}`}
                                     >
@@ -1799,7 +1799,7 @@ export default function PlacementPrepModal({
                                   setMobileGridOpen(false);
                                   setQuizFinished(true);
                                 }}
-                                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-black text-white shadow-lg shadow-purple-600/30 cursor-pointer"
+                                className="w-full py-3.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] cursor-pointer"
                               >
                                 Finish &amp; View Summary
                               </button>
@@ -1813,11 +1813,11 @@ export default function PlacementPrepModal({
 
                   {/* Mode B: Full Practice Sheet (Scrollable List of All Questions) */}
                   {practiceViewMode === "sheet" && (
-                    <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 bg-[#f4f6f3] dark:bg-black">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-neutral-800 pb-5 bg-white dark:bg-[#18191F] p-6 rounded-3xl border border-slate-200/90 dark:border-neutral-800 shadow-xs">
+                    <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 bg-[#f4f6f3] dark:bg-[#121418]">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-[#262A33] pb-5 bg-white dark:bg-[#181B21] p-6 rounded-3xl border border-slate-200 dark:border-[#2C313C]">
                         <div>
                           <div className="flex items-center gap-2 mb-1.5">
-                            <span className="px-3 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 text-[10px] font-black uppercase tracking-wider border border-purple-200 dark:border-purple-800">
+                            <span className="px-3 py-0.5 rounded-full bg-[#D5FF38] dark:bg-[#121418] text-[#121418] dark:text-[#D5FF38] text-[10px] font-black uppercase tracking-wider border border-[#121418]/20 dark:border-[#D5FF38]">
                               Sheet Mode
                             </span>
                             <span className="text-xs text-slate-500 dark:text-neutral-400 font-bold">• {totalQuestions} Practice Problems</span>
@@ -1827,7 +1827,7 @@ export default function PlacementPrepModal({
                         </div>
                         <button
                           onClick={() => setQuizFinished(true)}
-                          className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-black text-white shadow-md shadow-purple-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0"
+                          className="px-6 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0"
                         >
                           <Check className="w-4 h-4" />
                           <span>Done Practicing</span>
@@ -1845,14 +1845,14 @@ export default function PlacementPrepModal({
                             return (
                               <div
                                 key={q.id}
-                                className="p-6 sm:p-7 rounded-3xl bg-gradient-to-r from-amber-50/70 via-purple-50/30 to-white dark:from-[#18191F] dark:to-[#121318] border border-amber-300/70 dark:border-amber-800/60 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
+                                className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#181B21] border border-amber-300 dark:border-[#4D3B18] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
                               >
                                 <div className="space-y-1.5 max-w-xl">
                                   <div className="flex items-center gap-2">
-                                    <span className="px-3 py-1 rounded-xl bg-purple-100 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 text-xs font-black border border-purple-200/80 dark:border-purple-800 shadow-2xs">
+                                    <span className="px-3 py-1 rounded-xl bg-[#D5FF38] dark:bg-[#121418] text-[#121418] dark:text-[#D5FF38] text-xs font-black border border-[#121418]/20 dark:border-[#D5FF38]">
                                       Problem #{idx + 1}
                                     </span>
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-300/80 dark:border-amber-700/80">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-[#241E12] text-amber-800 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-300 dark:border-[#4D3B18]">
                                       <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
                                       PRO Locked
                                     </span>
@@ -1867,7 +1867,7 @@ export default function PlacementPrepModal({
                                 <button
                                   type="button"
                                   onClick={openPricingModal}
-                                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-slate-950 font-black text-xs shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 shrink-0"
+                                  className="px-5 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418] font-black text-xs transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 shrink-0"
                                 >
                                   <Lock className="w-3.5 h-3.5" />
                                   <span>Unlock with PRO</span>
@@ -1877,17 +1877,17 @@ export default function PlacementPrepModal({
                           }
 
                           return (
-                            <div key={q.id} className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#18191F] border border-slate-200/90 dark:border-neutral-800 shadow-sm hover:shadow-md transition-all space-y-4">
+                            <div key={q.id} className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] transition-all space-y-4">
                               <div className="flex items-start justify-between gap-4">
                                 <div className="flex items-center gap-2.5">
-                                  <span className="px-3 py-1 rounded-xl bg-purple-100 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 text-xs font-black border border-purple-200/80 dark:border-purple-800 shadow-2xs">
+                                  <span className="px-3 py-1 rounded-xl bg-[#D5FF38] dark:bg-[#121418] text-[#121418] dark:text-[#D5FF38] text-xs font-black border border-[#121418]/20 dark:border-[#D5FF38]">
                                     Problem #{idx + 1}
                                   </span>
                                   {hasAnswered && (
                                     <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                                       isCorrect
-                                        ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-                                        : "bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
+                                        ? "bg-emerald-100 dark:bg-[#131C18] text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-[#274636]"
+                                        : "bg-rose-100 dark:bg-[#231418] text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-[#53222E]"
                                     }`}>
                                       {isCorrect ? "Correct ✓" : "Incorrect ✗"}
                                     </span>
@@ -1903,14 +1903,14 @@ export default function PlacementPrepModal({
                                 {q.options.map((opt, optIdx) => {
                                   const isSel = userAnsIdx === optIdx;
                                   const isRight = revealedSolutions[q.id] ? optIdx === revealedSolutions[q.id].correctIndex : false;
-                                  let style = "bg-white dark:bg-[#121318] border-slate-200 dark:border-neutral-800 text-slate-800 dark:text-white hover:border-indigo-400 hover:bg-indigo-50/40 dark:hover:bg-[#20222A] shadow-2xs cursor-pointer";
+                                  let style = "bg-white dark:bg-[#121418] border-slate-200 dark:border-[#262A33] text-slate-800 dark:text-white hover:border-[#D5FF38] hover:bg-lime-50 dark:hover:bg-[#1E222B] cursor-pointer";
                                   if (hasAnswered) {
                                     if (isRight) {
-                                      style = "bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 text-emerald-950 dark:text-emerald-200 font-black shadow-xs ring-1 ring-emerald-400/30 cursor-not-allowed";
+                                      style = "bg-emerald-50 dark:bg-[#131C18] border-2 border-emerald-500 text-emerald-950 dark:text-emerald-200 font-black cursor-not-allowed";
                                     } else if (isSel && !isRight) {
-                                      style = "bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-500 text-rose-950 dark:text-rose-200 font-black shadow-xs ring-1 ring-rose-400/30 cursor-not-allowed";
+                                      style = "bg-rose-50 dark:bg-[#231418] border-2 border-rose-500 text-rose-950 dark:text-rose-200 font-black cursor-not-allowed";
                                     } else {
-                                      style = "bg-slate-50/60 dark:bg-[#121318]/50 border-slate-200/80 dark:border-neutral-800 text-slate-400 dark:text-neutral-500 font-medium opacity-60 cursor-not-allowed";
+                                      style = "bg-slate-50 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-500 font-medium opacity-60 cursor-not-allowed";
                                     }
                                   }
 
@@ -1933,24 +1933,24 @@ export default function PlacementPrepModal({
                                 })}
                               </div>
 
-                              <div className="pt-2 border-t border-slate-100 dark:border-neutral-800 flex items-center justify-between">
+                              <div className="pt-2 border-t border-slate-100 dark:border-[#262A33] flex items-center justify-between">
                                 <button
                                   onClick={() => toggleSolution(q.id)}
-                                  className="text-xs font-extrabold text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 px-3.5 py-1.5 rounded-xl border border-amber-300/80 dark:border-amber-800/60 flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                                  className="text-xs font-extrabold text-amber-900 dark:text-[#D5FF38] bg-amber-50 dark:bg-[#121418] hover:bg-amber-100 dark:hover:bg-[#22262E] px-3.5 py-1.5 rounded-xl border border-amber-300 dark:border-[#2C313C] flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                  <Lightbulb className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                  <Lightbulb className="w-3.5 h-3.5 text-amber-600 dark:text-[#D5FF38]" />
                                   <span>{showSolutionMap[q.id] ? "Hide Solution" : "Show Solution 💡"}</span>
                                 </button>
                               </div>
 
                               {showSolutionMap[q.id] && (
-                                <div className="mt-3 p-4 sm:p-5 rounded-2xl bg-amber-50/80 dark:bg-[#121318] border border-amber-200/90 dark:border-neutral-800 text-xs text-slate-800 dark:text-neutral-200 space-y-2 shadow-2xs">
-                                  <div className="font-black text-amber-950 dark:text-amber-400 flex items-center gap-2">
-                                    <span className="bg-emerald-600 text-white px-2.5 py-0.5 rounded-lg font-black text-[11px] shadow-2xs">
+                                <div className="mt-3 p-4 sm:p-5 rounded-2xl bg-amber-50 dark:bg-[#121418] border border-amber-200 dark:border-[#2C313C] text-xs text-slate-800 dark:text-neutral-200 space-y-2">
+                                  <div className="font-black text-amber-950 dark:text-[#D5FF38] flex items-center gap-2">
+                                    <span className="bg-emerald-600 text-white px-2.5 py-0.5 rounded-lg font-black text-[11px]">
                                       Answer: {revealedSolutions[q.id]?.correctIndex !== undefined ? q.options[revealedSolutions[q.id].correctIndex!] : ""}
                                     </span>
                                   </div>
-                                  <div className="whitespace-pre-line text-slate-700 dark:text-neutral-300 font-semibold pt-1 border-t border-amber-200/60 dark:border-neutral-800">
+                                  <div className="whitespace-pre-line text-slate-700 dark:text-neutral-300 font-semibold pt-1 border-t border-amber-200 dark:border-[#262A33]">
                                     {revealedSolutions[q.id]?.solution || "No detailed solution recorded."}
                                   </div>
                                 </div>
@@ -1966,35 +1966,35 @@ export default function PlacementPrepModal({
 
               {/* Practice Summary Screen */}
               {quizFinished && (
-                <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-8 bg-[#f4f6f3] dark:bg-black">
+                <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-8 bg-[#f4f6f3] dark:bg-[#121418]">
                   {/* Score Banner */}
-                  <div className="p-8 rounded-3xl bg-gradient-to-r from-purple-700 via-indigo-700 to-blue-700 border border-purple-400/30 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl text-white">
+                  <div className="p-8 rounded-3xl bg-[#181B21] border border-[#2C313C] flex flex-col md:flex-row items-center justify-between gap-6 text-white">
                     <div>
-                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white border border-white/30 text-xs font-black mb-3 backdrop-blur-sm">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-300" /> Practice Session Completed!
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#121418] text-[#D5FF38] border border-[#D5FF38] text-xs font-black mb-3">
+                        <CheckCircle2 className="w-4 h-4 text-[#D5FF38]" /> Practice Session Completed!
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                         {selectedTopic} Practice Summary
                       </h3>
-                      <p className="text-sm text-purple-100 font-medium mt-1">
+                      <p className="text-sm text-[#A7ACB8] font-medium mt-1">
                         Self-Paced Practice Completed. Review your answers and step-by-step solutions below.
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-6 bg-white/10 backdrop-blur-md p-5 rounded-2xl border border-white/20 text-white">
+                    <div className="flex items-center gap-6 bg-[#121418] p-5 rounded-2xl border border-[#2C313C] text-white">
                       <div className="text-center">
-                        <div className="text-3xl font-black text-purple-200">{correctCount} / {totalQuestions}</div>
-                        <div className="text-[10px] font-bold uppercase text-purple-200/80 mt-0.5">Practiced</div>
+                        <div className="text-3xl font-black text-[#D5FF38]">{correctCount} / {totalQuestions}</div>
+                        <div className="text-[10px] font-bold uppercase text-[#A7ACB8] mt-0.5">Practiced</div>
                       </div>
-                      <div className="w-px h-10 bg-white/20" />
+                      <div className="w-px h-10 bg-[#2C313C]" />
                       <div className="text-center">
-                        <div className="text-3xl font-black text-emerald-300">{accuracyPercent}%</div>
-                        <div className="text-[10px] font-bold uppercase text-purple-200/80 mt-0.5">Accuracy</div>
+                        <div className="text-3xl font-black text-emerald-400">{accuracyPercent}%</div>
+                        <div className="text-[10px] font-bold uppercase text-[#A7ACB8] mt-0.5">Accuracy</div>
                       </div>
-                      <div className="w-px h-10 bg-white/20" />
+                      <div className="w-px h-10 bg-[#2C313C]" />
                       <button
                         onClick={handleRestartQuiz}
-                        className="p-3 rounded-xl bg-white text-purple-900 hover:bg-purple-50 transition-all shadow-md flex items-center gap-1 text-xs font-black cursor-pointer"
+                        className="p-3 rounded-xl bg-[#D5FF38] text-[#121418] hover:bg-[#c5f026] transition-all flex items-center gap-1 text-xs font-black cursor-pointer"
                         title="Restart Practice"
                       >
                         <RefreshCw className="w-4 h-4" />
@@ -2006,7 +2006,7 @@ export default function PlacementPrepModal({
                   {/* Solutions Table & Breakdown */}
                   <div className="space-y-4">
                     <h4 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <Lightbulb className="w-5 h-5 text-amber-500" />
+                      <Lightbulb className="w-5 h-5 text-[#D5FF38]" />
                       Detailed Solutions &amp; Answer Key
                     </h4>
 
@@ -2020,12 +2020,12 @@ export default function PlacementPrepModal({
                         return (
                           <div
                             key={q.id}
-                            className={`p-6 rounded-3xl border transition-all space-y-3 bg-white dark:bg-[#18191F] shadow-sm ${
+                            className={`p-6 rounded-3xl border transition-all space-y-3 bg-white dark:bg-[#181B21] ${
                               userAnsIdx === undefined
-                                ? "border-slate-200 dark:border-neutral-800"
+                                ? "border-slate-200 dark:border-[#2C313C]"
                                 : isCorrect
-                                ? "border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-400/20"
-                                : "border-rose-300 dark:border-rose-700 ring-1 ring-rose-400/20"
+                                ? "border-emerald-400 dark:border-emerald-600"
+                                : "border-rose-400 dark:border-rose-600"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-4">
@@ -2035,10 +2035,10 @@ export default function PlacementPrepModal({
                               <span
                                 className={`text-xs font-black px-3 py-1 rounded-full shrink-0 ${
                                   userAnsIdx === undefined
-                                    ? "bg-slate-100 dark:bg-[#121318] text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-neutral-800"
+                                    ? "bg-slate-100 dark:bg-[#121418] text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-[#2C313C]"
                                     : isCorrect
-                                    ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-                                    : "bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
+                                    ? "bg-emerald-100 dark:bg-[#131C18] text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-[#274636]"
+                                    : "bg-rose-100 dark:bg-[#231418] text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-[#53222E]"
                                 }`}
                               >
                                 {userAnsIdx === undefined
@@ -2055,19 +2055,19 @@ export default function PlacementPrepModal({
                                 Your Choice: <span className={isCorrect ? "text-emerald-700 dark:text-emerald-400 font-black" : "text-rose-700 dark:text-rose-400 font-black"}>{userAnsText}</span>
                               </div>
                               <div className="text-amber-800 dark:text-amber-300 font-black flex items-center gap-1">
-                                <span className="bg-amber-100 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 px-2.5 py-0.5 rounded-lg border border-amber-200 dark:border-amber-800/60">Correct Answer: {correctText}</span>
+                                <span className="bg-amber-100 dark:bg-[#1F1A12] text-amber-900 dark:text-amber-300 px-2.5 py-0.5 rounded-lg border border-amber-200 dark:border-[#4D3B18]">Correct Answer: {correctText}</span>
                               </div>
                               {questionTimes[q.id] !== undefined && (
-                                <div className="text-purple-800 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/40 px-2.5 py-0.5 rounded-lg border border-purple-200 dark:border-purple-800/60 font-extrabold flex items-center gap-1">
-                                  <Clock className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+                                <div className="text-[#121418] dark:text-[#D5FF38] bg-[#D5FF38] dark:bg-[#121418] px-2.5 py-0.5 rounded-lg border border-[#121418]/20 dark:border-[#D5FF38] font-extrabold flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-[#121418] dark:text-[#D5FF38]" />
                                   <span>Time Taken: {questionTimes[q.id]}s</span>
                                 </div>
                               )}
                             </div>
 
                             {/* Solution Box */}
-                            <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50/60 dark:bg-[#121318] border border-indigo-100 dark:border-neutral-800 text-xs leading-relaxed text-slate-800 dark:text-neutral-200 space-y-1">
-                              <div className="font-black text-indigo-900 dark:text-indigo-400 text-[11px] uppercase tracking-wider mb-1">
+                            <div className="p-4 sm:p-5 rounded-2xl bg-slate-100 dark:bg-[#121418] border border-slate-200 dark:border-[#2C313C] text-xs leading-relaxed text-slate-800 dark:text-neutral-200 space-y-1">
+                              <div className="font-black text-slate-900 dark:text-[#D5FF38] text-[11px] uppercase tracking-wider mb-1">
                                 Step-by-Step Solution
                               </div>
                               <div className="whitespace-pre-line font-medium text-slate-700 dark:text-neutral-300">
