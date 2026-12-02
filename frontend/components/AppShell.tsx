@@ -33,7 +33,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <NotificationProvider>
         {isAuthPage || isLandingPage || isPricingPage || isAdminPage || isAIMentorPage || isLegalPage ? (
           <div
-            className={`w-full min-h-screen min-h-[100dvh] m-0 p-0 overflow-x-hidden flex flex-col ${
+            className={`w-full min-h-screen min-h-[100dvh] m-0 p-0 overflow-x-clip flex flex-col ${
               isLandingPage
                 ? "dark bg-[#06070d] text-white"
                 : isPricingPage

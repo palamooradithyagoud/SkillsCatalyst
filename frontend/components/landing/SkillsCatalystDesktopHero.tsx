@@ -14,6 +14,7 @@ import {
 } from "framer-motion";
 import LandingPricingModal, { LandingPricingTier } from "./LandingPricingModal";
 import VerticalArcFlowSection from "./VerticalArcFlowSection";
+import LiveEventsShowcaseSection from "./LiveEventsShowcaseSection";
 import MobileLandingOnboarding from "./MobileLandingOnboarding";
 import FeaturesMegaMenu from "./FeaturesMegaMenu";
 
@@ -487,6 +488,9 @@ export default function SkillsCatalystDesktopHero() {
 
       {/* ── Rotated 90° Anticlockwise Vertical Arc Flow Carousel (Below Hero) ── */}
       <VerticalArcFlowSection />
+
+      {/* ── Scroll-Choreographed Event Showcase (Framed Dark Charcoal -> Fullscreen Acid Lime -> Left-to-Right Event Row -> Close) ── */}
+      <LiveEventsShowcaseSection />
 
       {/* ── Community CTA & Multi-Column Directory ── */}
       <SkillsCatalystFooterSection />

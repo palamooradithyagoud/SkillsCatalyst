@@ -6,6 +6,7 @@ import {
   computeVerticalArcLayout,
   DEFAULT_ITEMS,
 } from "@/components/landing/VerticalArcFlowSection";
+import { SHOWCASE_FALLBACK_EVENTS } from "@/components/landing/LiveEventsShowcaseSection";
 
 const FRONTEND_DIR = process.cwd();
 
@@ -35,8 +36,10 @@ describe("Landing page smooth scroll reveal system", () => {
       "Landing page must transition cleanly from Hero to Footer with the middle section removed"
     );
     assert.ok(
-      heroSrc.includes("<VerticalArcFlowSection") && heroSrc.includes("isPastHero"),
-      "Landing page must render VerticalArcFlowSection below Hero and hide navbar past Hero"
+      heroSrc.includes("<VerticalArcFlowSection") &&
+        heroSrc.includes("<LiveEventsShowcaseSection") &&
+        heroSrc.includes("isPastHero"),
+      "Landing page must render VerticalArcFlowSection and LiveEventsShowcaseSection below Hero and hide navbar past Hero"
     );
     assert.ok(
       cssSrc.includes("scNavFixedHeaderHidden"),
@@ -97,6 +100,41 @@ describe("Landing page smooth scroll reveal system", () => {
       assert.ok(item.src?.startsWith("/images/arc-showcase/"), "Each item must point to /images/arc-showcase/");
       const fileOnDisk = path.join(FRONTEND_DIR, "public", (item.src ?? "").replace(/^\//, ""));
       assert.ok(fs.existsSync(fileOnDisk), `Showcase image must exist on disk: ${fileOnDisk}`);
+    }
+  });
+
+  it("choreographs LiveEventsShowcaseSection on dark charcoal with acid lime gradient and left-to-right event cards", () => {
+    const src = readLandingFile("components/landing/LiveEventsShowcaseSection.tsx");
+    assert.ok(src.includes("#121418"), "Outer background must use dark charcoal instead of white");
+    assert.ok(src.includes("#D5FF38"), "Showcase container must use acid lime gradient palette");
+    assert.ok(src.includes("useScroll") && src.includes("useSpring") && src.includes("useTransform"), "Section must drive smooth 4-stage scroll expansion, glide, and closing");
+    assert.ok(src.includes("fetchStudentEvents") && src.includes("SHOWCASE_FALLBACK_EVENTS"), "Cards must render SkillsCatalyst events instead of third-party cards");
+    assert.ok(src.includes("glideRightEndX"), "Event row must move from left to right on scroll");
+    assert.ok(src.includes("useReducedMotion"), "Section must provide static reduced-motion layout");
+
+    const appShellSrc = readLandingFile("components/AppShell.tsx");
+    assert.ok(
+      appShellSrc.includes("overflow-x-clip") &&
+        !appShellSrc.includes("m-0 p-0 overflow-x-hidden"),
+      "AppShell landing wrapper must use overflow-x-clip so position: sticky pins sections cleanly"
+    );
+
+    assert.ok(
+      !src.includes("events_step") &&
+        !src.includes("dsa_step") &&
+        !src.includes("interview_step") &&
+        !src.includes("/images/hub/projects.jpg"),
+      "Event card fallback banners must not reuse UI onboarding screenshots or light-theme JPGs"
+    );
+    assert.ok(
+      src.includes("bg-contain") && src.includes("blur-md"),
+      "Event banner framing must pair ambient blurred cover with crisp uncropped foreground poster"
+    );
+    assert.strictEqual(SHOWCASE_FALLBACK_EVENTS.length, 7, "Must provide 7 fallback event cards");
+    for (const ev of SHOWCASE_FALLBACK_EVENTS) {
+      assert.ok(ev.banner_url?.startsWith("/images/"), `Event banner must point to /images/: ${ev.id}`);
+      const fileOnDisk = path.join(FRONTEND_DIR, "public", (ev.banner_url ?? "").replace(/^\//, ""));
+      assert.ok(fs.existsSync(fileOnDisk), `Event banner asset must exist on disk: ${fileOnDisk}`);
     }
   });
 });
