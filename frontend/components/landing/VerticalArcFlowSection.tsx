@@ -8,14 +8,21 @@ import React, {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import { gsap } from "gsap";
+import { AnimatePresence, motion } from "framer-motion";
+import { SMOOTH_EASE } from "./SmoothReveal";
 
 export interface ArcFlowCardItem {
   id: string;
   src?: string;
   alt: string;
-  title?: string;
-  description?: string;
+  title: string;
+  headline: string;
+  description: string;
+  highlights: [string, string];
+  href: string;
+  ctaLabel: string;
 }
 
 export const DEFAULT_ITEMS: ArcFlowCardItem[] = [
@@ -24,49 +31,105 @@ export const DEFAULT_ITEMS: ArcFlowCardItem[] = [
     src: "/images/arc-showcase/01-dashboard.jpg",
     alt: "SkillsCatalyst Dashboard overview with hackathons, roadmaps, and daily streak tracker",
     title: "Dashboard",
-    description: "Unified student command center with streak tracking, hackathons, and tools.",
+    headline: "Your student command center",
+    description:
+      "About our Dashboard: launch structured roadmaps, video courses, coding sheets, and live hackathons from one home workspace while tracking daily check-ins and trending skills.",
+    highlights: [
+      "Direct launchpad tiles for Roadmaps, Learn, Practice, and Scholarships",
+      "Daily mood and streak check-in calendar alongside Game Zone and Trending Skills",
+    ],
+    href: "/dashboard",
+    ctaLabel: "Open Dashboard",
   },
   {
     id: "arc-roadmaps",
     src: "/images/arc-showcase/02-roadmaps.png",
     alt: "Interactive UI/UX Designer roadmap tree with AI design studio units",
-    title: "Career Roadmaps",
-    description: "Structured visual paths broken down into interactive unit milestones.",
+    title: "Roadmaps",
+    headline: "Visual paths from unit one to mastery",
+    description:
+      "Follow role-based learning paths broken into clear units, key industry tools, salary benchmarks, and hands-on studio lessons built into every milestone.",
+    highlights: [
+      "Interactive unit tree covering setup, visual hierarchy, and AI design studio labs",
+      "Progress ring, Key Tools overview, and direct Continue Learning entry point",
+    ],
+    href: "/roadmaps/ui-ux-designer",
+    ctaLabel: "Explore Roadmaps",
   },
   {
     id: "arc-learn",
     src: "/images/arc-showcase/03-learn.jpg",
     alt: "Curated Learning playlists filtered by topic and language",
-    title: "Learn Resources",
-    description: "Hand-picked video playlists mapped cleanly to every domain.",
+    title: "Learn",
+    headline: "Curated video tracks without the clutter",
+    description:
+      "Search vetted playlists across UI Design, Python, React, DSA, and Machine Learning filtered cleanly by language and domain.",
+    highlights: [
+      "Topic pills and instant search across verified multi-video courses",
+      "Clean playlist progress tracking across every selected engineering stack",
+    ],
+    href: "/learning",
+    ctaLabel: "Browse Playlists",
   },
   {
     id: "arc-practice",
     src: "/images/arc-showcase/04-practice.jpg",
     alt: "DSA Problem Arena, Striver A2Z, and company interview prep sheets",
-    title: "Practice Arena",
-    description: "Company questions, coding sheets, and beginner-to-advanced drills.",
+    title: "Practice",
+    headline: "Company sheets and structured DSA drills",
+    description:
+      "Work through beginner logic roadmaps, curated DSA sheets, and real company-tagged problem lists tailored for technical interview rounds.",
+    highlights: [
+      "Striver A2Z, Penguin DSA, and Shradha 30-Day structured sheets",
+      "Beginner Coding Roadmap and 660+ tech firm interview questions",
+    ],
+    href: "/practice",
+    ctaLabel: "Start Practice",
   },
   {
     id: "arc-placement",
     src: "/images/arc-showcase/05-placement.jpg",
     alt: "Placement and Career Acceleration hub for aptitude, reasoning, and AI interviews",
-    title: "Placement Prep",
-    description: "ATS resume scans, aptitude drills, and live AI mock interviews.",
+    title: "Placement",
+    headline: "Every interview stage in one hub",
+    description:
+      "Prepare quantitative aptitude, logical reasoning, verbal ability, ATS resume scans, and AI interview rounds from one coordinated workspace.",
+    highlights: [
+      "Interactive domain carousel for Resume Review, Aptitude, Reasoning, and Verbal",
+      "Dedicated timed test drills and competitive readiness modules",
+    ],
+    href: "/career/aptitude",
+    ctaLabel: "Open Prep Hub",
   },
   {
     id: "arc-trending",
     src: "/images/arc-showcase/06-trending.jpg",
     alt: "Trending tech stacks and structured skill tracks on SkillsCatalyst",
-    title: "Trending Skills",
-    description: "FastAPI, React, AI engineering, and data tracks updated live.",
+    title: "Trending",
+    headline: "Follow the skills teams hire for now",
+    description:
+      "Track high-demand engineering stacks grouped across Programming, Web Development, and Data Analysis from beginner foundations to production tooling.",
+    highlights: [
+      "Focused tracks covering Python, FastAPI, React JS, Node.js, MongoDB, and SQL",
+      "Skill difficulty badges helping you sequence what to learn next",
+    ],
+    href: "/explore?tab=trending",
+    ctaLabel: "Explore Trending",
   },
   {
     id: "arc-skillbits",
     src: "/images/arc-showcase/07-skillbits.png",
     alt: "SkillBits bite-sized interactive microlearning feed",
     title: "SkillBits",
-    description: "Bite-sized vertical microlearning reels built for daily momentum.",
+    headline: "Quick visual explainers when time is tight",
+    description:
+      "Pick up practical career, scholarship, and technical concepts in short swipeable reels designed for consistent daily momentum.",
+    highlights: [
+      "Bite-sized vertical cards covering eligibility, skills, and core fundamentals",
+      "Keyboard arrows and quick completion tracking across each 6-part bite",
+    ],
+    href: "/skillbits",
+    ctaLabel: "Watch SkillBits",
   },
 ];
 
@@ -104,7 +167,7 @@ export interface VerticalArcLayout {
 /**
  * Computes the geometry of the Hyperiux Arc Flow Carousel rotated 90 degrees
  * anticlockwise so the circular fan curves vertically along the right edge
- * while leaving the left side open.
+ * while leaving clear editorial space on the left.
  */
 export function computeVerticalArcLayout(
   width: number,
@@ -137,7 +200,7 @@ export function computeVerticalArcLayout(
   const radius = Math.max(spanDim * radiusRatio, cardThickness * 4.2);
   const step = (cardThickness * (1 - clamp(-0.5, 0.85, overlap))) / radius;
 
-  // Shift arc leftward and frame the full 2.12:1 UI screenshot width cleanly inside the right canvas.
+  // Frame the full 2.12:1 UI screenshot width cleanly on the right side without touching left editorial text.
   const apexX = isCompactViewport
     ? width - Math.max(width * 0.26, cardLength * 0.56)
     : width - Math.max(width * rightInsetRatio, cardLength * 0.58);
@@ -206,8 +269,8 @@ export default function VerticalArcFlowSection({
   smoothing = 5.5,
   dragSensitivity = 1.2,
   momentum = 1,
-  snap = false,
-  autoRotateSpeed = 0.04,
+  snap = true,
+  autoRotateSpeed = 0,
   pauseOnHover = true,
   showCaptions = false,
   surfaceColor = "#000000",
@@ -227,19 +290,21 @@ export default function VerticalArcFlowSection({
 
   const [inView, setInView] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
-  const [slotCount, setSlotCount] = useState(() => Math.max(total, 12));
+  const [slotCount, setSlotCount] = useState(() => Math.max(total, 14));
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const layoutRef = useRef<VerticalArcLayout>({
-    radius: 1050,
+    radius: 970,
     cardThickness: 230,
-    cardLength: 370,
-    step: 0.22,
-    centerX: 2260,
+    cardLength: 487,
+    step: 0.24,
+    centerX: 2070,
     centerY: 450,
-    discRadius: 806,
+    discRadius: 650,
     maxAngle: 0.85,
   });
 
+  const activeIdxRef = useRef(0);
   const currentRef = useRef(0);
   const targetRef = useRef(0);
   const slotOffsetsRef = useRef<number[]>([]);
@@ -251,6 +316,26 @@ export default function VerticalArcFlowSection({
   const revealStartRef = useRef(0);
   const hoveredRef = useRef(false);
   const hasEnteredRef = useRef(false);
+
+  const activeItem = items[activeIndex] ?? items[0];
+
+  const scrollToItem = useCallback(
+    (idx: number) => {
+      const { step } = layoutRef.current;
+      if (!step || !total) return;
+      const cycleSpan = total * step;
+      const desiredMod = idx * step;
+      const currentMod =
+        ((currentRef.current % cycleSpan) + cycleSpan) % cycleSpan;
+      let delta = desiredMod - currentMod;
+      if (delta > cycleSpan / 2) delta -= cycleSpan;
+      if (delta < -cycleSpan / 2) delta += cycleSpan;
+      targetRef.current = currentRef.current + delta;
+      activeIdxRef.current = idx;
+      setActiveIndex(idx);
+    },
+    [total]
+  );
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -398,8 +483,6 @@ export default function VerticalArcFlowSection({
           card.style.visibility = "visible";
         }
 
-        // Exact 90deg anticlockwise projection along right-edge vertical wheel:
-        // angle > 0 ascends upward along the right arc; angle < 0 descends downward.
         const x = centerX - radius * Math.cos(angle) - cardLength / 2;
         const y = centerY - radius * Math.sin(angle) - cardThickness / 2;
 
@@ -442,6 +525,15 @@ export default function VerticalArcFlowSection({
         !(pauseOnHover && hoveredRef.current)
       ) {
         targetRef.current += autoRotateSpeed * dt;
+      }
+
+      const { step } = layoutRef.current;
+      if (step > 0) {
+        const nextIdx = ((Math.round(currentRef.current / step) % total) + total) % total;
+        if (nextIdx !== activeIdxRef.current) {
+          activeIdxRef.current = nextIdx;
+          setActiveIndex(nextIdx);
+        }
       }
 
       draw(dt);
@@ -518,7 +610,6 @@ export default function VerticalArcFlowSection({
     };
 
     const onWheel = (e: WheelEvent) => {
-      // Only intercept horizontal wheel swipes so standard vertical page scrolling stays uninterrupted
       const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
       if (!horizontal) return;
       e.preventDefault();
@@ -575,19 +666,133 @@ export default function VerticalArcFlowSection({
     <section
       ref={sectionRef}
       data-testid="vertical-arc-flow-section"
-      className="relative isolate z-0 w-full h-[640px] sm:h-[780px] lg:h-[900px] overflow-hidden select-none"
+      className="relative isolate z-0 w-full min-h-[840px] md:h-[900px] overflow-hidden select-none flex flex-col md:block"
       style={{
         backgroundColor: surfaceColor,
         ["--hpx-vafc-radius" as string]: `${cardRadius}px`,
       }}
     >
-      {/* Left side intentionally left empty on black background; cards sweep vertically along the right edge */}
+      {/* Left-Side Contextual Copy Anchored Opposite the Active Apex Card */}
+      <div className="relative z-20 px-6 pt-12 pb-6 md:py-0 md:px-0 md:pl-12 lg:pl-20 md:h-full md:w-[46%] lg:w-[44%] md:flex md:flex-col md:justify-center pointer-events-none">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, x: -44 }}
+          whileInView={reduceMotion ? undefined : { opacity: 1, x: 0 }}
+          viewport={{ once: true, amount: 0.14 }}
+          transition={{ duration: 0.68, ease: SMOOTH_EASE }}
+          className="max-w-[440px] space-y-5 pointer-events-auto"
+        >
+          {/* Module Switcher Track */}
+          <div
+            role="tablist"
+            aria-label="Preview SkillsCatalyst workspace views"
+            className="flex flex-wrap gap-1.5"
+          >
+            {items.map((item, idx) => {
+              const isSelected = idx === activeIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => scrollToItem(idx)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-[#D5FF38] text-[#0D0F12]"
+                      : "bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12] hover:text-white border border-white/[0.08]"
+                  }`}
+                >
+                  {item.title}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Synchronized Staggered Left-to-Right Reveal */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeItem.id}
+              initial={reduceMotion ? false : { opacity: 0, x: -32 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={
+                reduceMotion
+                  ? undefined
+                  : {
+                      opacity: 0,
+                      x: -16,
+                      transition: { duration: 0.16, ease: "easeIn" },
+                    }
+              }
+              transition={{ duration: 0.54, ease: SMOOTH_EASE }}
+              className="space-y-5"
+            >
+              {/* Focused Feature Copy */}
+              <div className="space-y-3">
+                <motion.h2
+                  initial={reduceMotion ? false : { opacity: 0, x: -28 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.56, ease: SMOOTH_EASE }}
+                  className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.1]"
+                >
+                  {activeItem.headline}
+                </motion.h2>
+                <motion.p
+                  initial={reduceMotion ? false : { opacity: 0, x: -24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.56, delay: 0.06, ease: SMOOTH_EASE }}
+                  className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-[54ch]"
+                >
+                  {activeItem.description}
+                </motion.p>
+              </div>
+
+              {/* Factual Workspace Details */}
+              <ul className="space-y-2.5 pl-4 border-l border-white/15">
+                {activeItem.highlights.map((point, idx) => (
+                  <motion.li
+                    key={point}
+                    initial={reduceMotion ? false : { opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      duration: 0.5,
+                      delay: 0.11 + idx * 0.06,
+                      ease: SMOOTH_EASE,
+                    }}
+                    className="text-xs sm:text-[13.5px] text-neutral-400 leading-snug"
+                  >
+                    {point}
+                  </motion.li>
+                ))}
+              </ul>
+
+              <motion.div
+                initial={reduceMotion ? false : { opacity: 0, x: -18 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.5, delay: 0.2, ease: SMOOTH_EASE }}
+                className="pt-1 flex flex-wrap items-center gap-4"
+              >
+                <Link
+                  href={activeItem.href}
+                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#D5FF38] hover:bg-[#c8f232] text-[#0D0F12] text-xs sm:text-sm font-bold tracking-tight transition-colors"
+                >
+                  {activeItem.ctaLabel}
+                </Link>
+                <span className="text-xs text-neutral-500">
+                  Drag cards vertically to rotate
+                </span>
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+      </div>
+
+      {/* Right-Edge Vertical Arc Flow Interactive Stage */}
       <div
         ref={stageRef}
         tabIndex={0}
         role="region"
         aria-label="Vertical arc flow carousel"
-        className="absolute inset-0 isolate cursor-grab outline-none touch-pan-y"
+        className="relative md:absolute md:inset-0 flex-1 min-h-[440px] md:min-h-0 overflow-hidden isolate cursor-grab outline-none touch-pan-y"
       >
         <div
           ref={discRef}
@@ -648,7 +853,7 @@ export default function VerticalArcFlowSection({
                   />
                   <div className="absolute left-0 right-0 bottom-0 p-4 text-white pointer-events-none opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 ease-out">
                     {item.title && (
-                      <p className="m-0 text-xs font-medium uppercase tracking-wide text-white/95">
+                      <p className="m-0 text-xs font-medium text-white/95">
                         {item.title}
                       </p>
                     )}

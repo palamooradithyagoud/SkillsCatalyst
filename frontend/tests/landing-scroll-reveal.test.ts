@@ -79,6 +79,12 @@ describe("Landing page smooth scroll reveal system", () => {
     assert.ok(src.includes("gsap.ticker.add"), "Must drive smooth inertia physics via GSAP ticker");
     assert.ok(src.includes("STAGGER_LAG_STRENGTH = 0.85"), "Must preserve Hyperiux ripple follow lag");
     assert.ok(src.includes("prefers-reduced-motion: reduce"), "Must honor reduced motion preferences");
+    assert.ok(src.includes("Your student command center"), "Left editorial block must showcase About our Dashboard copy by default");
+    assert.ok(src.includes("scrollToItem"), "Module selector tabs must rotate carousel to chosen screenshot");
+    assert.ok(
+      src.includes("AnimatePresence") && src.includes("SMOOTH_EASE") && src.includes("x: -44"),
+      "Left editorial copy must slide in smoothly from the left on scroll and module switches"
+    );
 
     const layout = computeVerticalArcLayout(1440, 900);
     assert.ok(layout.centerX > 1440, "Off-stage circle center must sit to the right edge so the arc leaves the left empty");
