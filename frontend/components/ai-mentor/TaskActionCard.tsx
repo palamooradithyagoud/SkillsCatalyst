@@ -306,18 +306,18 @@ export function TaskActionCard({
   }
 
   return (
-    <div className="my-3.5 w-full max-w-full rounded-2xl border border-purple-200/80 dark:border-purple-900/50 bg-white dark:bg-[#13141a] shadow-xs overflow-hidden transition-all">
+    <div className="my-3.5 w-full max-w-full rounded-2xl border border-slate-200 dark:border-[#2C313C] bg-white dark:bg-[#181B21] overflow-hidden transition-all">
       {/* Header bar */}
-      <div className="px-4 py-2.5 border-b border-purple-100 dark:border-purple-900/40 bg-purple-50/50 dark:bg-purple-950/20 flex items-center justify-between gap-2">
+      <div className="px-4 py-2.5 border-b border-slate-200 dark:border-[#262A33] bg-slate-100 dark:bg-[#14171D] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {proposal.action_type === "create_task" && (
-            <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+            <Sparkles className="h-3.5 w-3.5 text-lime-700 dark:text-[#D5FF38]" />
           )}
           {proposal.action_type === "batch_create_tasks" && (
-            <Layers className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+            <Layers className="h-3.5 w-3.5 text-lime-700 dark:text-[#D5FF38]" />
           )}
           {proposal.action_type === "update_task" && (
-            <Edit3 className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+            <Edit3 className="h-3.5 w-3.5 text-lime-700 dark:text-[#D5FF38]" />
           )}
           {proposal.action_type === "complete_task" && (
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -329,9 +329,9 @@ export function TaskActionCard({
             <Trash2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
           )}
           {proposal.action_type === "apply_schedule_plan" && (
-            <Calendar className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+            <Calendar className="h-3.5 w-3.5 text-lime-700 dark:text-[#D5FF38]" />
           )}
-          <span className="text-[11.5px] font-semibold text-purple-900 dark:text-purple-200 uppercase tracking-wider">
+          <span className="text-[11.5px] font-semibold text-neutral-900 dark:text-[#D5FF38] uppercase tracking-wider">
             {proposal.action_type === "create_task" && "Proposed Task Creation"}
             {proposal.action_type === "batch_create_tasks" && `Proposed Batch (${batchTasks.length} Tasks)`}
             {proposal.action_type === "update_task" && "Proposed Task Update"}
@@ -347,7 +347,7 @@ export function TaskActionCard({
           <button
             type="button"
             onClick={() => setIsEditing(!isEditing)}
-            className="text-[11px] font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 flex items-center gap-1 cursor-pointer transition-colors"
+            className="text-[11px] font-medium text-lime-700 dark:text-[#D5FF38] hover:underline flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Edit3 className="h-3 w-3" />
             <span>{isEditing ? "View summary" : "Edit fields"}</span>
@@ -379,7 +379,7 @@ export function TaskActionCard({
                     type="text"
                     value={editedTitle}
                     onChange={(e) => setEditedTitle(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-[#D5FF38] focus:outline-none"
                     placeholder="Task title"
                   />
                   {fieldErrors.title && (
@@ -395,7 +395,7 @@ export function TaskActionCard({
                     rows={2}
                     value={editedDescription}
                     onChange={(e) => setEditedDescription(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-purple-500 focus:outline-none resize-none"
+                    className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-[#D5FF38] focus:outline-none resize-none"
                     placeholder="Add any notes or context..."
                   />
                 </div>
@@ -408,7 +408,7 @@ export function TaskActionCard({
                     <select
                       value={editedCategory}
                       onChange={(e) => setEditedCategory(e.target.value as TaskCategory)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-purple-500 focus:outline-none cursor-pointer"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-[#D5FF38] focus:outline-none cursor-pointer"
                     >
                       {TASK_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
@@ -425,7 +425,7 @@ export function TaskActionCard({
                     <select
                       value={editedPriority}
                       onChange={(e) => setEditedPriority(e.target.value as TaskPriority)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-purple-500 focus:outline-none cursor-pointer capitalize"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-[#D5FF38] focus:outline-none cursor-pointer capitalize"
                     >
                       {TASK_PRIORITIES.map((pri) => (
                         <option key={pri} value={pri} className="capitalize">
@@ -446,7 +446,7 @@ export function TaskActionCard({
                       value={editedDueAt}
                       onChange={(e) => setEditedDueAt(e.target.value)}
                       placeholder="e.g. 2026-10-23T18:00:00"
-                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-[#D5FF38] focus:outline-none"
                     />
                     {fieldErrors.due_at && (
                       <span className="text-[11px] text-rose-500 mt-0.5 block">{fieldErrors.due_at}</span>
@@ -464,7 +464,7 @@ export function TaskActionCard({
                       placeholder="e.g. 60"
                       min={0}
                       max={10080}
-                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs focus:ring-1 focus:ring-[#D5FF38] focus:outline-none"
                     />
                     {fieldErrors.estimated_minutes && (
                       <span className="text-[11px] text-rose-500 mt-0.5 block">
@@ -498,20 +498,20 @@ export function TaskActionCard({
 
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-500 dark:text-neutral-400 pt-1">
                   <span className="flex items-center gap-1.5">
-                    <Tag className="h-3 w-3 text-purple-500" />
+                    <Tag className="h-3 w-3 text-[#D5FF38]" />
                     <span>{editedCategory}</span>
                   </span>
 
                   {editedDueAt && (
                     <span className="flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3 text-purple-500" />
+                      <Calendar className="h-3 w-3 text-[#D5FF38]" />
                       <span>{formatIsoDate(editedDueAt)}</span>
                     </span>
                   )}
 
                   {editedEstimatedMinutes && (
                     <span className="flex items-center gap-1.5">
-                      <Clock className="h-3 w-3 text-purple-500" />
+                      <Clock className="h-3 w-3 text-[#D5FF38]" />
                       <span>{editedEstimatedMinutes} mins</span>
                     </span>
                   )}
@@ -633,14 +633,14 @@ export function TaskActionCard({
         {proposal.action_type === "apply_schedule_plan" && schedulePlan && (
           <div className="space-y-3">
             {/* Plan Header Meta */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-purple-50/50 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/40 text-[11px] text-purple-950 dark:text-purple-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-100 dark:bg-[#121418] border border-slate-200 dark:border-[#2C313C] text-[11px] text-neutral-900 dark:text-[#D5FF38]">
               <div className="flex items-center gap-2">
-                <span className="font-semibold uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-purple-200/60 dark:bg-purple-800/60">
+                <span className="font-semibold uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-[#D5FF38] text-[#121418]">
                   {schedulePlan.plan_period || "Daily Plan"}
                 </span>
                 {schedulePlan.target_date && (
                   <span className="flex items-center gap-1 font-medium">
-                    <Calendar className="h-3 w-3 text-purple-500" />
+                    <Calendar className="h-3 w-3 text-[#D5FF38]" />
                     <span>{schedulePlan.target_date}</span>
                   </span>
                 )}
@@ -698,7 +698,7 @@ export function TaskActionCard({
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             {(item.time_range || item.start_time) && (
-                              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-900/40">
+                              <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#D5FF38] dark:bg-[#121418] text-[#121418] dark:text-[#D5FF38] border border-[#121418]/20 dark:border-[#D5FF38]">
                                 {item.time_range || (item.start_time ? formatIsoDate(item.start_time) : "")}
                               </span>
                             )}
@@ -772,10 +772,10 @@ export function TaskActionCard({
             (proposal.action_type === "batch_create_tasks" && batchTasks.length === 0) ||
             (proposal.action_type === "apply_schedule_plan" && planItems.length === 0)
           }
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50 ${
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
             proposal.action_type === "delete_task"
               ? "bg-rose-600 hover:bg-rose-700 text-white"
-              : "bg-purple-600 hover:bg-purple-700 text-white"
+              : "bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418]"
           }`}
         >
           {cardStatus === "submitting" ? (

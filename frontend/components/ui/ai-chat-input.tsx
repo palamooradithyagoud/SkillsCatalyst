@@ -102,10 +102,10 @@ function ModelIcon({ model, className }: { model: string; className?: string }) 
       className={cn("size-3.5 shrink-0 rounded-xs", className)}
       aria-hidden="true"
     >
-      <rect width="24" height="24" rx="5" fill="#7C3AED" />
+      <rect width="24" height="24" rx="5" fill="#181B21" stroke="#D5FF38" strokeWidth="1.5" />
       <path
         d="M8 6V18M16 6L8 12L16 18"
-        stroke="white"
+        stroke="#D5FF38"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -380,7 +380,7 @@ function AttachmentGalleryModal({
   return (
     <div className="fixed inset-0 z-[100]" onClick={handleClose} role="dialog" aria-modal="true">
       <div
-        className="absolute inset-0 bg-black/50 dark:bg-black/80 backdrop-blur-md transition-opacity duration-400"
+        className="absolute inset-0 bg-black/75 transition-opacity duration-400"
         style={{ opacity: isOpen ? 1 : 0 }}
       />
       <div
@@ -415,8 +415,8 @@ function AttachmentGalleryModal({
         onClick={handleClose}
         style={{ opacity: isOpen ? 1 : 0, transform: isOpen ? "scale(1)" : "scale(0.7)" }}
         className={cn(
-          "fixed right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-800 dark:text-neutral-200 shadow-md backdrop-blur-sm",
-          "transition-all duration-300 ease-[cubic-bezier(0.175,0.885,0.32,1.275)] hover:bg-white dark:hover:bg-neutral-700 hover:text-black dark:hover:text-white cursor-pointer",
+          "fixed right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-[#2C313C] text-neutral-800 dark:text-neutral-200",
+          "transition-all duration-300 ease-[cubic-bezier(0.175,0.885,0.32,1.275)] hover:bg-neutral-100 dark:hover:bg-[#22262E] hover:text-black dark:hover:text-[#D5FF38] cursor-pointer",
           !isOpen && "pointer-events-none"
         )}
       >
@@ -923,7 +923,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                   ? "transform 0.15s ease-out, opacity 0.15s ease-out"
                   : "transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease-out",
               }}
-              className="border border-neutral-200 dark:border-neutral-800 border-b-0 bg-neutral-100/90 dark:bg-[#16171c]/90 backdrop-blur-xs rounded-t-2xl px-2.5 pt-2 pb-1 flex items-start gap-2 overflow-x-auto prompt-scrollbar"
+              className="border border-neutral-200 dark:border-[#2C313C] border-b-0 bg-neutral-100 dark:bg-[#16191F] rounded-t-2xl px-2.5 pt-2 pb-1 flex items-start gap-2 overflow-x-auto prompt-scrollbar"
             >
               {attachments.map((attachment, index) => (
                 <AttachmentThumb
@@ -954,7 +954,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               overflow: expanded ? "visible" : "hidden",
             }}
             className={cn(
-              "relative w-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111216] shadow-sm dark:shadow-none focus-within:border-purple-500/70 dark:focus-within:border-purple-500/70 focus-within:ring-2 focus-within:ring-purple-500/20 hover:border-neutral-300 dark:hover:border-neutral-700 z-10 transition-colors",
+              "relative w-full border border-neutral-200 dark:border-[#2C313C] bg-white dark:bg-[#181B21] focus-within:border-[#D5FF38] dark:focus-within:border-[#D5FF38] hover:border-neutral-300 dark:hover:border-[#3A404E] z-10 transition-colors",
               expanded ? "cursor-text" : "cursor-default"
             )}
           >
@@ -1006,13 +1006,13 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
             {/* Top Fade Gradient */}
             <div
               ref={topFadeRef}
-              className="absolute left-4 right-12 top-0 z-[2] h-8 bg-gradient-to-b from-white via-white/90 to-transparent dark:from-[#111216] dark:via-[#111216]/90 dark:to-transparent pointer-events-none"
+              className="absolute left-4 right-12 top-0 z-[2] h-8 bg-gradient-to-b from-white via-white/90 to-transparent dark:from-[#181B21] dark:via-[#181B21]/90 dark:to-transparent pointer-events-none"
             />
 
             {/* Bottom Fade Gradient */}
             <div
               ref={bottomFadeRef}
-              className="absolute left-4 right-12 z-[2] h-8 bg-gradient-to-t from-white via-white/90 to-transparent dark:from-[#111216] dark:via-[#111216]/90 dark:to-transparent pointer-events-none"
+              className="absolute left-4 right-12 z-[2] h-8 bg-gradient-to-t from-white via-white/90 to-transparent dark:from-[#181B21] dark:via-[#181B21]/90 dark:to-transparent pointer-events-none"
               style={{
                 opacity: 0,
                 top: `${textareaHeight - 32}px`,
@@ -1088,7 +1088,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                     }));
                   }}
                   className={cn(
-                    "absolute bottom-full left-0 mb-2.5 z-50 w-44 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white/95 dark:bg-[#16171d]/95 p-1 shadow-xl backdrop-blur-md flex flex-col gap-0.5 transition-all duration-400 cursor-default",
+                    "absolute bottom-full left-0 mb-2.5 z-50 w-44 rounded-2xl border border-neutral-200 dark:border-[#2C313C] bg-white dark:bg-[#181B21] p-1 flex flex-col gap-0.5 transition-all duration-400 cursor-default",
                     isModelSelectOpen
                       ? "opacity-100 scale-100 translate-y-0 pointer-events-auto ease-[cubic-bezier(0.34,1.56,0.64,1)]"
                       : "opacity-0 scale-95 translate-y-3 pointer-events-none ease-[cubic-bezier(0.175,0.885,0.32,1.275)]"
@@ -1173,7 +1173,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
               {audioData.map((val, i) => (
                 <div
                   key={i}
-                  className="w-1 rounded-full bg-purple-600 dark:bg-purple-400 transition-[height] duration-75 ease-out"
+                  className="w-1 rounded-full bg-[#D5FF38] transition-[height] duration-75 ease-out"
                   style={{ height: `${Math.max(4, val * 24)}px` }}
                 />
               ))}
@@ -1195,7 +1195,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                   : "Use voice input"
               }
               style={{ borderRadius: 9999 }}
-              className="absolute right-2 bottom-2 z-[10] flex h-8 w-8 items-center justify-center bg-purple-600 text-white hover:bg-purple-700 active:scale-95 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-purple-500 shadow-xs cursor-pointer"
+              className="absolute right-2 bottom-2 z-[10] flex h-8 w-8 items-center justify-center bg-[#D5FF38] text-[#121418] hover:bg-[#c5f026] active:scale-95 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] cursor-pointer"
             >
               <span className="relative flex h-full w-full items-center justify-center">
                 <span

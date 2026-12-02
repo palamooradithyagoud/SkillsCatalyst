@@ -19,7 +19,6 @@ import {
   Sparkles,
   Compass,
   Rocket,
-  User,
   Layers,
   Calendar,
   BookOpen,
@@ -33,14 +32,9 @@ import {
   deleteMentorConversation,
   sendMentorMessage,
 } from "@/lib/api/career";
-import { VoicePoweredOrb } from "@/components/ui/voice-powered-orb";
+import { CatalystButterflyIcon } from "@/components/ai-mentor/CatalystButterflyIcon";
 import { PromptInput } from "@/components/ui/ai-chat-input";
 import { TaskActionCard } from "@/components/ai-mentor/TaskActionCard";
-import {
-  PersonalizationDrawer,
-  PersonalizationTab,
-} from "@/components/ai-mentor/PersonalizationDrawer";
-import { TaskActionProposal } from "@/types/ai-mentor-tasks";
 
 // ----------------------------------------------------------------------
 // Curated High-Value SkillsCatalyst Prompts (Authentic Platform Context)
@@ -102,7 +96,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-purple-100/70 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-mono text-[12px] border border-purple-200/50 dark:border-purple-800/40"
+          className="px-1.5 py-0.5 mx-0.5 rounded-md bg-slate-100 dark:bg-[#181B21] text-slate-900 dark:text-[#D5FF38] font-mono text-[12px] border border-slate-200 dark:border-[#2C313C]"
         >
           {part.slice(1, -1)}
         </code>
@@ -130,7 +124,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
           href={linkMatch[2]}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-purple-600 dark:text-purple-400 hover:underline underline-offset-2 font-medium"
+          className="text-lime-700 dark:text-[#D5FF38] hover:underline underline-offset-2 font-medium"
         >
           {linkMatch[1]}
         </a>
@@ -261,7 +255,7 @@ function renderMarkdownBlocks(content: string): React.ReactNode {
       nodes.push(
         <div
           key={`table-${tableStartIndex}`}
-          className="my-3 w-full max-w-full overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/60 shadow-2xs overscroll-x-contain touch-pan-x"
+          className="my-3 w-full max-w-full overflow-x-auto rounded-xl border border-neutral-200 dark:border-[#2C313C] bg-neutral-50 dark:bg-[#16191F] overscroll-x-contain touch-pan-x"
         >
           <table className={`w-full text-left text-[11px] sm:text-xs border-collapse table-auto break-words ${minWidthClass}`}>
             {headerRow && (
@@ -312,7 +306,7 @@ function renderMarkdownBlocks(content: string): React.ReactNode {
       nodes.push(
         <blockquote
           key={`quote-${quoteStartIndex}`}
-          className="my-2.5 pl-3.5 border-l-2 border-purple-500 bg-purple-50/40 dark:bg-purple-950/20 py-2 rounded-r-lg text-neutral-900 dark:text-white italic text-xs leading-relaxed"
+          className="my-2.5 pl-3.5 border-l-2 border-[#D5FF38] bg-lime-50 dark:bg-[#181B21] py-2 rounded-r-lg text-neutral-900 dark:text-white italic text-xs leading-relaxed"
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={qIdx}>{renderInlineMarkdown(ql)}</p>
@@ -337,7 +331,7 @@ function renderMarkdownBlocks(content: string): React.ReactNode {
               key={liIdx}
               className="flex items-start gap-2 text-neutral-950 dark:text-white text-xs md:text-[13.5px] leading-relaxed"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-purple-500 mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-lime-600 dark:bg-[#D5FF38] mt-2 shrink-0" />
               <span className="flex-1 min-w-0">{renderInlineMarkdown(item)}</span>
             </li>
           ))}
@@ -361,7 +355,7 @@ function renderMarkdownBlocks(content: string): React.ReactNode {
               key={liIdx}
               className="flex items-start gap-2 text-neutral-950 dark:text-white text-xs md:text-[13.5px] leading-relaxed"
             >
-              <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 mt-0.5 shrink-0 min-w-4 select-none">
+              <span className="text-[11px] font-semibold text-lime-700 dark:text-[#D5FF38] mt-0.5 shrink-0 min-w-4 select-none">
                 {liIdx + 1}.
               </span>
               <span className="flex-1 min-w-0">{renderInlineMarkdown(item)}</span>
@@ -582,8 +576,8 @@ function StreamingAssistantMessage({
 
       {!isDone && (
         <div className="flex items-center gap-2 mt-2.5 text-xs text-neutral-500 dark:text-neutral-400 select-none">
-          <span className="size-2 rounded-full bg-purple-600 dark:bg-purple-400 animate-pulse" />
-          <span className="text-[11px] font-medium tracking-wide text-purple-600 dark:text-purple-400">
+          <span className="size-2 rounded-full bg-[#D5FF38] animate-pulse" />
+          <span className="text-[11px] font-medium tracking-wide text-lime-700 dark:text-[#D5FF38]">
             Streaming line by line...
           </span>
           <button
@@ -634,30 +628,6 @@ export default function AIMentorPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Phase 2C Personalization Studio drawer state
-  const [isPersonalizationOpen, setIsPersonalizationOpen] = useState(false);
-  const [personalizationTab, setPersonalizationTab] = useState<PersonalizationTab>("profile");
-
-  const handleOpenPersonalization = (tab: PersonalizationTab = "profile") => {
-    setPersonalizationTab(tab);
-    setIsPersonalizationOpen(true);
-  };
-
-  const handleProposeTasksFromRoadmap = (proposal: TaskActionProposal, contextMsg: string) => {
-    const assistantMsg: MentorMessage = {
-      id: `asst-${Date.now()}`,
-      conversation_id: activeConversationId || "temp",
-      user_id: userId || "guest",
-      role: "assistant",
-      content: contextMsg,
-      created_at: new Date().toISOString(),
-      action_proposals: [proposal],
-    };
-    setStreamingMessageId(assistantMsg.id);
-    setMessages((prev) => [...prev, assistantMsg]);
-    setIsPersonalizationOpen(false);
-  };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -841,43 +811,41 @@ export default function AIMentorPage() {
   const previousConversations = conversations.filter((c) => !isToday(c.updated_at || c.created_at));
 
   return (
-    <div className="flex h-screen w-screen bg-[#fafafa] dark:bg-[#0c0d10] text-neutral-900 dark:text-neutral-100 overflow-hidden font-sans select-text relative">
+    <div className="flex h-screen w-screen bg-[#fafafa] dark:bg-[#121418] text-neutral-900 dark:text-neutral-100 overflow-hidden font-sans select-text relative">
       {/* Mobile Backdrop Overlay when sidebar is open */}
       {isSidebarOpen && (
         <div
           onClick={() => setIsSidebarOpen(false)}
-          className="fixed inset-0 bg-black/40 z-40 md:hidden transition-opacity duration-300"
+          className="fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity duration-300"
           aria-hidden="true"
         />
       )}
 
       {/* ── Left Sidebar: AI Catalyst (Overlaps main page on mobile, in-flow on desktop) ── */}
       <aside
-        className={`border-r border-neutral-200/80 dark:border-neutral-800/80 bg-white dark:bg-[#101115] flex flex-col shrink-0 transition-all duration-300 ease-in-out z-50 md:z-20 overflow-x-hidden ${
+        className={`border-r border-neutral-200 dark:border-[#242833] bg-white dark:bg-[#121418] flex flex-col shrink-0 transition-all duration-300 ease-in-out z-50 md:z-20 overflow-x-hidden ${
           isSidebarOpen
-            ? "fixed md:relative inset-y-0 left-0 w-[280px] max-w-[80vw] md:w-64 md:max-w-none opacity-100 translate-x-0 shadow-2xl md:shadow-none"
+            ? "fixed md:relative inset-y-0 left-0 w-[280px] max-w-[80vw] md:w-64 md:max-w-none opacity-100 translate-x-0 md:shadow-none"
             : "fixed md:relative inset-y-0 left-0 -translate-x-full md:w-0 md:translate-x-0 opacity-0 pointer-events-none border-r-0 overflow-hidden"
         }`}
       >
-        {/* Header: Back Button + AI Catalyst Name in Solid PURPLE + Collapse Toggle */}
-        <div className="h-14 sm:h-16 px-4 border-b border-neutral-200/60 dark:border-neutral-800 flex items-center justify-between gap-2 min-w-[240px]">
+        {/* Header: Back Button + AI Catalyst Name + Butterfly + Collapse Toggle */}
+        <div className="h-14 sm:h-16 px-4 border-b border-neutral-200 dark:border-[#242833] flex items-center justify-between gap-2 min-w-[240px]">
           <div className="flex items-center gap-2.5 min-w-0">
             {/* Back to Dashboard */}
             <Link
               href="/dashboard"
-              className="p-1.5 rounded-lg text-neutral-500 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 transition-colors"
+              className="p-1.5 rounded-lg text-neutral-500 hover:text-slate-900 dark:hover:text-[#D5FF38] hover:bg-neutral-100 dark:hover:bg-[#181B21] transition-colors"
               title="Back to Dashboard"
               aria-label="Back to Dashboard"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
 
-            {/* AI Catalyst Branding with Orb in PURPLE */}
+            {/* AI Catalyst Branding with Custom Butterfly Emblem */}
             <div className="flex items-center gap-2 min-w-0">
-              <div className="size-6 rounded-full overflow-hidden shrink-0 bg-purple-500/10 ring-1 ring-purple-500/30 flex items-center justify-center">
-                <VoicePoweredOrb className="w-full h-full scale-125" enableVoiceControl={false} innerRadius={0.05} />
-              </div>
-              <span className="font-bold text-[17px] tracking-tight text-purple-600 dark:text-purple-400 select-none">
+              <CatalystButterflyIcon className="size-6 shrink-0" />
+              <span className="font-bold text-[17px] tracking-tight text-neutral-950 dark:text-[#D5FF38] select-none">
                 AI Catalyst
               </span>
             </div>
@@ -887,7 +855,7 @@ export default function AIMentorPage() {
           <button
             type="button"
             onClick={() => setIsSidebarOpen(false)}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#181B21] transition-colors cursor-pointer"
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
           >
@@ -896,27 +864,14 @@ export default function AIMentorPage() {
         </div>
 
         {/* Start New Chat Action Button */}
-        <div className="p-3.5 pb-2 min-w-[240px] space-y-1.5">
+        <div className="p-3.5 pb-2 min-w-[240px]">
           <button
             type="button"
             onClick={handleStartNewConversation}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-xs font-semibold text-purple-700 dark:text-purple-300 transition-colors cursor-pointer shadow-2xs group border border-purple-200/50 dark:border-purple-800/40"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-bold text-[#121418] transition-colors cursor-pointer group border border-[#D5FF38]"
           >
-            <Plus className="h-4 w-4 text-purple-600 dark:text-purple-400 group-hover:rotate-90 transition-transform duration-200" />
+            <Plus className="h-4 w-4 text-[#121418] group-hover:rotate-90 transition-transform duration-200" />
             <span>Start new chat</span>
-          </button>
-
-          {/* Personalization Studio Quick Launcher */}
-          <button
-            type="button"
-            onClick={() => handleOpenPersonalization("profile")}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-900/80 hover:bg-neutral-200/80 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 transition-colors cursor-pointer border border-neutral-200/60 dark:border-neutral-800 shadow-2xs"
-          >
-            <div className="flex items-center gap-2">
-              <Compass className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
-              <span>Personalization Studio</span>
-            </div>
-            <ChevronRight className="h-3 w-3 text-neutral-400" />
           </button>
         </div>
 
@@ -969,8 +924,8 @@ export default function AIMentorPage() {
                         }}
                         className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors text-xs ${
                           isActive
-                            ? "bg-purple-600 text-white font-medium shadow-xs"
-                            : "text-neutral-600 dark:text-neutral-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 hover:text-purple-600 dark:hover:text-purple-300"
+                            ? "bg-[#D5FF38] text-[#121418] font-semibold"
+                            : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-[#181B21] hover:text-neutral-900 dark:hover:text-[#D5FF38]"
                         }`}
                       >
                         <div className="flex items-center gap-2 overflow-hidden pr-2">
@@ -1023,8 +978,8 @@ export default function AIMentorPage() {
                         }}
                         className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors text-xs ${
                           isActive
-                            ? "bg-purple-600 text-white font-medium shadow-xs"
-                            : "text-neutral-600 dark:text-neutral-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 hover:text-purple-600 dark:hover:text-purple-300"
+                            ? "bg-[#D5FF38] text-[#121418] font-semibold"
+                            : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-[#181B21] hover:text-neutral-900 dark:hover:text-[#D5FF38]"
                         }`}
                       >
                         <div className="flex items-center gap-2 overflow-hidden pr-2">
@@ -1057,7 +1012,7 @@ export default function AIMentorPage() {
           ) : (
             <Link
               href="/login"
-              className="text-xs text-neutral-700 dark:text-neutral-300 hover:text-purple-600 dark:hover:text-purple-400 flex items-center justify-between"
+              className="text-xs text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-[#D5FF38] flex items-center justify-between"
             >
               <span>Sign in to save chats</span>
               <ExternalLink className="h-3 w-3" />
@@ -1067,14 +1022,14 @@ export default function AIMentorPage() {
       </aside>
 
       {/* ── Main Chat Area ── */}
-      <main className="flex-1 flex flex-col h-full min-w-0 max-w-full bg-white dark:bg-[#0c0d10] relative w-full overflow-x-hidden">
-        {/* Top Header - Floating Action Buttons */}
+      <main className="flex-1 flex flex-col h-full min-w-0 max-w-full bg-white dark:bg-[#121418] relative w-full overflow-x-hidden">
+        {/* Top Header - Action Buttons (Studio removed) */}
         <header className="h-14 sm:h-16 px-3 sm:px-6 flex items-center justify-between shrink-0 bg-transparent z-10">
           <div className="flex items-center gap-2.5">
             {/* Back Button */}
             <Link
               href="/dashboard"
-              className="size-9 sm:size-10 rounded-full bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white shadow-[0_4px_14px_rgba(0,0,0,0.10)] dark:shadow-none border border-neutral-200/80 dark:border-neutral-700/80 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+              className="size-9 sm:size-10 rounded-full bg-white dark:bg-[#181B21] text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-[#D5FF38] border border-neutral-200 dark:border-[#2C313C] hover:border-[#D5FF38] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
               title="Back to Dashboard"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -1084,7 +1039,7 @@ export default function AIMentorPage() {
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
-                className="size-9 sm:size-10 rounded-full bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white shadow-[0_4px_14px_rgba(0,0,0,0.10)] dark:shadow-none border border-neutral-200/80 dark:border-neutral-700/80 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                className="size-9 sm:size-10 rounded-full bg-white dark:bg-[#181B21] text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-[#D5FF38] border border-neutral-200 dark:border-[#2C313C] hover:border-[#D5FF38] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
                 title="Open sidebar"
                 aria-label="Open sidebar"
               >
@@ -1094,22 +1049,11 @@ export default function AIMentorPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Personalization Studio Button */}
-            <button
-              type="button"
-              onClick={() => handleOpenPersonalization("profile")}
-              className="h-9 sm:h-10 px-3.5 rounded-full bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white shadow-[0_4px_14px_rgba(0,0,0,0.10)] dark:shadow-none border border-neutral-200/80 dark:border-neutral-700/80 flex items-center gap-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer"
-              title="Open Personalization Studio"
-            >
-              <Compass className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-              <span>Studio</span>
-            </button>
-
             {/* New Chat Button */}
             <button
               type="button"
               onClick={handleStartNewConversation}
-              className="size-9 sm:size-10 rounded-full bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white shadow-[0_4px_14px_rgba(0,0,0,0.10)] dark:shadow-none border border-neutral-200/80 dark:border-neutral-700/80 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+              className="size-9 sm:size-10 rounded-full bg-white dark:bg-[#181B21] text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-[#D5FF38] border border-neutral-200 dark:border-[#2C313C] hover:border-[#D5FF38] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
               title="Start new chat"
               aria-label="Start new chat"
             >
@@ -1118,24 +1062,24 @@ export default function AIMentorPage() {
           </div>
         </header>
 
-        {/* Content Body: Empty State Hero (Image 2) OR Message History */}
+        {/* Content Body: Empty State Hero OR Message History */}
         <div
           ref={chatContainerRef}
           className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 md:px-12 lg:px-16 py-3.5 md:py-6 flex flex-col w-full max-w-full"
         >
           {isLoadingHistory ? (
             <div className="flex items-center justify-center my-auto text-neutral-400 dark:text-neutral-500 text-xs gap-2">
-              <RotateCw className="h-4 w-4 animate-spin text-purple-600" />
+              <RotateCw className="h-4 w-4 animate-spin text-[#D5FF38]" />
               Loading chat history...
             </div>
           ) : messages.length === 0 ? (
-            /* EMPTY STATE HERO (WHITE IN BRIGHT MODE, DARK IN DARK MODE) */
+            /* EMPTY STATE HERO (Flat Matte Charcoal & Acid Lime, Butterfly Emblem) */
             <div className="w-full max-w-3xl mx-auto flex-1 flex flex-col justify-between pt-1 md:pt-2 min-w-0">
-              {/* Top Left: Glowing Orb + Greeting Headline + 3 Prompt Pills */}
+              {/* Top Left: Butterfly Emblem + Greeting Headline + Prompt Pills */}
               <div className="flex flex-col items-start text-left w-full max-w-full">
-                {/* Luminous Glowing Orb at Top Left */}
-                <div className="size-9 sm:size-10 rounded-full overflow-hidden mb-3 bg-white dark:bg-neutral-800 shadow-[0_4px_16px_rgba(0,0,0,0.10)] dark:shadow-none border border-neutral-200/80 dark:border-neutral-700/80 p-0.5 flex items-center justify-center">
-                  <VoicePoweredOrb className="w-full h-full scale-125" enableVoiceControl={false} innerRadius={0.05} />
+                {/* Butterfly Emblem */}
+                <div className="mb-3 flex items-center justify-center">
+                  <CatalystButterflyIcon className="size-11 sm:size-12" />
                 </div>
 
                 {/* Greeting Headline */}
@@ -1146,7 +1090,7 @@ export default function AIMentorPage() {
                   What can AI Catalyst help you with?
                 </h1>
 
-                {/* High-Value Context Prompt Pills */}
+                {/* High-Value Context Prompt Pills (Zero Glass, Zero Purple) */}
                 <div className="flex flex-col items-start gap-2.5 w-full max-w-full">
                   <div className="flex flex-wrap gap-2">
                     {PERSONALIZATION_PROMPTS.map((item, idx) => {
@@ -1156,9 +1100,9 @@ export default function AIMentorPage() {
                           key={`p-${idx}`}
                           type="button"
                           onClick={() => handleSendMessage(item.prompt)}
-                          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-50/70 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-xs font-medium border border-purple-200/60 dark:border-purple-800/50 hover:bg-purple-100 transition-all cursor-pointer hover:scale-[1.01] active:scale-[0.98]"
+                          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-[#181B21] text-neutral-900 dark:text-[#D5FF38] text-xs font-semibold border border-slate-200 dark:border-[#364119] hover:border-[#D5FF38] hover:bg-slate-200 dark:hover:bg-[#1F242D] transition-all cursor-pointer active:scale-[0.98]"
                         >
-                          <IconComp className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                          <IconComp className="h-3.5 w-3.5 text-lime-700 dark:text-[#D5FF38] shrink-0" />
                           <span>{item.label}</span>
                         </button>
                       );
@@ -1173,9 +1117,9 @@ export default function AIMentorPage() {
                           key={idx}
                           type="button"
                           onClick={() => handleSendMessage(item.prompt)}
-                          className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white dark:bg-neutral-800/90 text-neutral-900 dark:text-white text-xs font-semibold shadow-[0_4px_16px_rgba(0,0,0,0.08)] dark:shadow-none border border-neutral-200/80 dark:border-neutral-700/80 hover:shadow-[0_8px_24px_rgba(0,0,0,0.14)] transition-all cursor-pointer hover:scale-[1.01] active:scale-[0.98] text-left max-w-full"
+                          className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white dark:bg-[#181B21] text-neutral-900 dark:text-white text-xs font-semibold border border-neutral-200 dark:border-[#2C313C] hover:border-[#D5FF38] dark:hover:bg-[#1F242D] transition-all cursor-pointer active:scale-[0.98] text-left max-w-full"
                         >
-                          <IconComp className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                          <IconComp className="h-3.5 w-3.5 text-lime-700 dark:text-[#D5FF38] shrink-0" />
                           <span className="truncate">{item.label}</span>
                         </button>
                       );
@@ -1200,8 +1144,8 @@ export default function AIMentorPage() {
                   >
                     {/* Assistant Avatar: Hidden on mobile (<640px) to maximize message width & align flush left */}
                     {!isUser && (
-                      <div className="hidden sm:flex size-7 sm:size-8 rounded-full overflow-hidden shrink-0 mt-0.5 relative items-center justify-center bg-white dark:bg-neutral-900 shadow-2xs border border-neutral-200 dark:border-neutral-800">
-                        <VoicePoweredOrb className="w-full h-full scale-125" enableVoiceControl={false} innerRadius={0.05} />
+                      <div className="hidden sm:flex size-7 sm:size-8 rounded-full shrink-0 mt-0.5 relative items-center justify-center bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-[#2C313C]">
+                        <CatalystButterflyIcon className="size-5" />
                       </div>
                     )}
 
@@ -1209,14 +1153,14 @@ export default function AIMentorPage() {
                     {isUser ? (
                       <div className="flex items-start gap-2 max-w-[85%] sm:max-w-xl min-w-0">
                         {/* User bubble: distinct, compact right-aligned bubble */}
-                        <div className="rounded-2xl rounded-tr-sm px-3.5 sm:px-4 py-2 sm:py-2.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-2xs border border-neutral-200/70 dark:border-neutral-700/70 min-w-0 break-words">
+                        <div className="rounded-2xl rounded-tr-sm px-3.5 sm:px-4 py-2 sm:py-2.5 bg-neutral-100 dark:bg-[#181B21] text-neutral-950 dark:text-white border border-neutral-200 dark:border-[#2C313C] min-w-0 break-words">
                           <div className="whitespace-pre-wrap break-words text-neutral-950 dark:text-white text-xs sm:text-[14px] leading-relaxed">
                             {msg.content}
                           </div>
                         </div>
 
                         {/* User Avatar */}
-                        <div className="size-6 sm:size-7 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0 mt-0.5 text-[11px] sm:text-xs font-bold shadow-xs">
+                        <div className="size-6 sm:size-7 rounded-full bg-[#D5FF38] text-[#121418] flex items-center justify-center shrink-0 mt-0.5 text-[11px] sm:text-xs font-bold">
                           {displayName.slice(0, 1).toUpperCase()}
                         </div>
                       </div>
@@ -1266,13 +1210,13 @@ export default function AIMentorPage() {
               {/* Thinking State: Free-flowing without Card Format (Avatar hidden on mobile) */}
               {isLoading && (
                 <div className="w-full max-w-full flex items-center gap-0 sm:gap-3.5 justify-start min-w-0">
-                  <div className="hidden sm:flex size-7 sm:size-8 rounded-full overflow-hidden shrink-0 relative items-center justify-center bg-white dark:bg-neutral-900 shadow-2xs border border-neutral-200 dark:border-neutral-800">
-                    <VoicePoweredOrb className="w-full h-full scale-125" enableVoiceControl={false} innerRadius={0.05} />
+                  <div className="hidden sm:flex size-7 sm:size-8 rounded-full shrink-0 relative items-center justify-center bg-white dark:bg-[#181B21] border border-neutral-200 dark:border-[#2C313C]">
+                    <CatalystButterflyIcon className="size-5" />
                   </div>
                   <div className="flex items-center gap-2 py-1.5 text-neutral-500 dark:text-neutral-400 text-xs">
-                    <span className="h-2 w-2 rounded-full bg-purple-500 animate-bounce" />
-                    <span className="h-2 w-2 rounded-full bg-purple-500 animate-bounce [animation-delay:0.18s]" />
-                    <span className="h-2 w-2 rounded-full bg-purple-500 animate-bounce [animation-delay:0.36s]" />
+                    <span className="h-2 w-2 rounded-full bg-[#D5FF38] animate-bounce" />
+                    <span className="h-2 w-2 rounded-full bg-[#D5FF38] animate-bounce [animation-delay:0.18s]" />
+                    <span className="h-2 w-2 rounded-full bg-[#D5FF38] animate-bounce [animation-delay:0.36s]" />
                     <span className="text-xs text-neutral-500 dark:text-neutral-400 ml-1 font-medium">
                       Thinking...
                     </span>
@@ -1282,7 +1226,7 @@ export default function AIMentorPage() {
 
               {/* Error Message */}
               {errorMsg && (
-                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2.5">
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-[#231418] border border-red-200 dark:border-[#53222E] text-red-700 dark:text-red-300 text-xs flex items-center gap-2.5">
                   <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
                   <span className="flex-1">{errorMsg}</span>
                   <button
@@ -1313,19 +1257,6 @@ export default function AIMentorPage() {
           />
         </div>
       </main>
-
-      {/* Phase 2C Personalization Studio Drawer */}
-      <PersonalizationDrawer
-        isOpen={isPersonalizationOpen}
-        onClose={() => setIsPersonalizationOpen(false)}
-        activeTab={personalizationTab}
-        onTabChange={(tab) => setPersonalizationTab(tab)}
-        onProposeTasks={handleProposeTasksFromRoadmap}
-        onSendMessage={(text) => {
-          setIsPersonalizationOpen(false);
-          handleSendMessage(text);
-        }}
-      />
     </div>
   );
 }
