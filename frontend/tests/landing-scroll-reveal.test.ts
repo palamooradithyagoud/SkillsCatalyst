@@ -11,6 +11,9 @@ import {
   SKILLS_PATH_MILESTONES,
 } from "@/components/career-path/CareerPathPageView";
 import {
+  ROADMAP_SHOWCASE_CARDS,
+} from "@/components/career-path/RoadmapScrollShowcase";
+import {
   COMPANY_TECH_STORIES_FALLBACK,
   mergeLiveCompanyChannels,
 } from "@/components/landing/TechStoriesShowcaseSection";
@@ -266,12 +269,40 @@ describe("Landing page smooth scroll reveal system", () => {
         viewSrc.includes("pathLength") &&
         viewSrc.includes("useScroll") &&
         viewSrc.includes("useSpring") &&
+        viewSrc.includes("RoadmapScrollShowcase") &&
         !viewSrc.includes("backdrop-blur") &&
         !viewSrc.includes("drop-shadow") &&
         !viewSrc.includes("Snappie") &&
         !viewSrc.includes("Pick a career path. We guide every step."),
-      "CareerPathPageView must scroll-fill original SkillsCatalyst content in dark charcoal + acid lime without glow, glass, or copied text"
+      "CareerPathPageView must scroll-fill original SkillsCatalyst content and mount RoadmapScrollShowcase in dark charcoal + acid lime without glow, glass, or copied text"
     );
     assert.strictEqual(SKILLS_PATH_MILESTONES.length, 7, "Career path route must render 7 SkillsCatalyst milestones");
+
+    const roadmapSrc = readLandingFile("components/career-path/RoadmapScrollShowcase.tsx");
+    assert.ok(
+      roadmapSrc.includes("clipPath") &&
+        roadmapSrc.includes("useMotionTemplate") &&
+        roadmapSrc.includes("useScroll") &&
+        roadmapSrc.includes("useSpring") &&
+        roadmapSrc.includes("#121418") &&
+        roadmapSrc.includes("#D5FF38") &&
+        !roadmapSrc.includes("backdrop-blur") &&
+        !roadmapSrc.includes("drop-shadow") &&
+        !roadmapSrc.includes("Explore hackathons") &&
+        !roadmapSrc.includes("win big prizes") &&
+        !roadmapSrc.includes("INDIA GOT SPOT") &&
+        !roadmapSrc.includes("Web Design") &&
+        !roadmapSrc.includes("Custom Website Design"),
+      "RoadmapScrollShowcase must use GPU clipPath choreography, original SkillsCatalyst roadmap copy, dark charcoal + acid lime palette, and zero glow/glass"
+    );
+    assert.ok(ROADMAP_SHOWCASE_CARDS.length >= 7, "RoadmapScrollShowcase must provide all 7 roadmap cards");
+    assert.ok(
+      roadmapSrc.includes("ROADMAP_SHOWCASE_CARDS.map") && roadmapSrc.includes("finalExitShift"),
+      "RoadmapScrollShowcase must animate and exit all roadmap cards across the full scroll sequence"
+    );
+    for (const card of ROADMAP_SHOWCASE_CARDS) {
+      const publicPath = path.join(FRONTEND_DIR, "public", card.imageUrl.replace(/^\/+/, ""));
+      assert.ok(fs.existsSync(publicPath), `Missing roadmap showcase asset: ${publicPath}`);
+    }
   });
 });

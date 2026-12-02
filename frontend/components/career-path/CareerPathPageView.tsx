@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import Link from "next/link";
 import {
   motion,
@@ -20,79 +20,7 @@ import {
   Map as MapIcon,
   Mic,
 } from "lucide-react";
-
-export interface CareerRoleTrack {
-  id: string;
-  title: string;
-  duration: string;
-  summary: string;
-  sequence: string[];
-  tools: string[];
-  href: string;
-}
-
-export const CAREER_ROLE_TRACKS: CareerRoleTrack[] = [
-  {
-    id: "full-stack",
-    title: "Full Stack Developer",
-    duration: "12 Weeks · 32 Units",
-    summary:
-      "Master React, Next.js, Node.js, PostgreSQL schema design, and scalable API deployments in strict build order.",
-    sequence: ["Web Core & TS", "Next.js & State", "REST & Postgres", "System Design"],
-    tools: ["TypeScript", "Next.js", "PostgreSQL", "Docker"],
-    href: "/roadmaps",
-  },
-  {
-    id: "ui-ux-designer",
-    title: "UI/UX Designer",
-    duration: "8 Weeks · 29 Units",
-    summary:
-      "Learn end-to-end visual hierarchy, design systems, interactive prototyping, and usability critiques in Figma.",
-    sequence: ["Visual Hierarchy", "Typography & Grids", "Design Systems", "Portfolio Case Study"],
-    tools: ["Figma", "Design Systems", "Prototyping", "UX Audits"],
-    href: "/roadmaps/ui-ux-designer",
-  },
-  {
-    id: "ai-ml-engineer",
-    title: "AI & Machine Learning",
-    duration: "14 Weeks · 30 Units",
-    summary:
-      "Build production RAG workflows, agent pipelines, fine-tuning evaluations, and deployed inference APIs.",
-    sequence: ["Python & Math", "PyTorch Core", "RAG & Agents", "Eval & Serving"],
-    tools: ["Python", "PyTorch", "FastAPI", "Vector DB"],
-    href: "/roadmaps",
-  },
-  {
-    id: "backend-systems",
-    title: "Backend Systems Engineer",
-    duration: "11 Weeks · 26 Units",
-    summary:
-      "Architect low-latency microservices, Redis caching tiers, async job queues, and fault-tolerant data stores.",
-    sequence: ["DSA & Concurrency", "API Security", "Redis & Queues", "Observability"],
-    tools: ["Go / Node", "FastAPI", "Redis", "PostgreSQL"],
-    href: "/roadmaps",
-  },
-  {
-    id: "cloud-devops",
-    title: "Cloud & DevOps Engineer",
-    duration: "10 Weeks · 24 Units",
-    summary:
-      "Automate CI/CD workflows, container orchestration, Terraform infrastructure-as-code, and cluster hardening.",
-    sequence: ["Linux & Networking", "Docker & CI", "Kubernetes", "Terraform AWS"],
-    tools: ["Docker", "Kubernetes", "Terraform", "GitHub Actions"],
-    href: "/roadmaps",
-  },
-  {
-    id: "data-engineering",
-    title: "Data & Analytics Engineer",
-    duration: "10 Weeks · 25 Units",
-    summary:
-      "Design SQL transformation pipelines, streaming ingestion, warehouse modeling, and executive product dashboards.",
-    sequence: ["Advanced SQL", "ETL Pipelines", "Warehouse Models", "BI & Testing"],
-    tools: ["SQL", "Python", "dbt", "BigQuery"],
-    href: "/roadmaps",
-  },
-];
+import RoadmapScrollShowcase from "./RoadmapScrollShowcase";
 
 // Full continuous winding bezier route from top-right terminal (1182, 42) to bottom-left terminal (24, 2152)
 const WINDING_PATH_D = [
@@ -306,9 +234,8 @@ export default function CareerPathPageView() {
   const shouldReduceMotion = useReducedMotion() ?? false;
   const routeContainerRef = useRef<HTMLDivElement>(null);
   const mobileSpineRef = useRef<HTMLDivElement>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
-  // Scroll-linked progressive path drawing across the full winding route (completes cleanly into bottom terminal ring)
+  // Scroll-linked progressive path drawing across the full winding route
   const { scrollYProgress } = useScroll({
     target: routeContainerRef,
     offset: ["start 116px", "end 72%"],
@@ -341,21 +268,6 @@ export default function CareerPathPageView() {
       el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "start" });
     }
   };
-
-  const filterTabs = [
-    { id: "all", label: "All Tracks" },
-    { id: "full-stack", label: "Full Stack" },
-    { id: "ui-ux-designer", label: "UI/UX" },
-    { id: "ai-ml-engineer", label: "AI & ML" },
-    { id: "backend-systems", label: "Systems" },
-    { id: "cloud-devops", label: "Cloud" },
-    { id: "data-engineering", label: "Data" },
-  ];
-
-  const visibleTracks =
-    selectedCategory === "all"
-      ? CAREER_ROLE_TRACKS
-      : CAREER_ROLE_TRACKS.filter((t) => t.id === selectedCategory);
 
   return (
     <div
@@ -467,12 +379,10 @@ export default function CareerPathPageView() {
 
           {/* Mobile Winding Vertical Timeline (Scroll-filled spine + per-step smooth reveal) */}
           <div ref={mobileSpineRef} className="md:hidden mt-12 relative pl-7 space-y-8 ml-3">
-            {/* Static dim mobile track rail */}
             <div
               aria-hidden="true"
               className="absolute left-0 top-2 bottom-2 w-1 bg-[#293112] rounded-full"
             />
-            {/* Vivid Acid-Lime vertical rail filling as you scroll */}
             <motion.div
               aria-hidden="true"
               style={{ scaleY: shouldReduceMotion ? 1 : smoothMobileSpine }}
@@ -516,120 +426,8 @@ export default function CareerPathPageView() {
         </div>
       </section>
 
-      {/* ── Section 2: Role Tracks Selector Grid (Scroll Reveal, Matte Dark Charcoal + Solid Acid Lime) ── */}
-      <section
-        id="career-tracks"
-        className="w-full max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-10 py-14 sm:py-20 border-t border-[#262A33]"
-      >
-        <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10"
-        >
-          <div className="min-w-0">
-            <span className="text-xs font-extrabold tracking-[0.14em] uppercase text-[#D5FF38]">
-              ROLE DIRECTORY
-            </span>
-            <h2 className="mt-2 text-2xl sm:text-3xl xl:text-4xl font-black tracking-tight text-white">
-              Structured tracks mapped to real roles
-            </h2>
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Filter career tracks"
-            className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0"
-          >
-            {filterTabs.map((tab) => {
-              const active = selectedCategory === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedCategory(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? "bg-[#D5FF38] text-[#121418] border-[#D5FF38]"
-                      : "bg-[#181B21] text-[#A7ACB8] border-[#262A33] hover:border-[#D5FF38] hover:text-[#D5FF38]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </motion.div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {visibleTracks.map((track, idx) => (
-            <motion.div
-              key={track.id}
-              data-testid={`career-track-card-${track.id}`}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.45, delay: Math.min(0.18, idx * 0.05), ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-2xl bg-[#181B21] border border-[#262A33] hover:border-[#D5FF38] p-6 flex flex-col justify-between transition-colors"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-4">
-                  <span className="text-xs font-bold text-[#D5FF38] px-3 py-1 rounded-full bg-[#121418] border border-[#D5FF38]">
-                    {track.duration}
-                  </span>
-                </div>
-
-                <h3 className="text-xl font-black tracking-tight text-white">
-                  {track.title}
-                </h3>
-                <p className="mt-2 text-sm text-[#A7ACB8] leading-relaxed">
-                  {track.summary}
-                </p>
-
-                <div className="mt-5 pt-4 border-t border-[#262A33] space-y-2">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#D5FF38]">
-                    Learning sequence
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                    {track.sequence.map((stepName, stepIdx) => (
-                      <div key={stepName} className="flex items-center gap-2 text-xs text-white/90">
-                        <span className="font-mono text-[11px] font-bold text-[#D5FF38]">
-                          0{stepIdx + 1}
-                        </span>
-                        <span className="truncate">{stepName}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-[#262A33] flex items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {track.tools.slice(0, 3).map((tool) => (
-                    <span
-                      key={tool}
-                      className="px-2.5 py-0.5 rounded-md bg-[#121418] border border-[#2C303A] text-[11px] font-semibold text-[#D5FF38]"
-                    >
-                      {tool}
-                    </span>
-                  ))}
-                </div>
-
-                <Link
-                  href={track.href}
-                  className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D5FF38] hover:underline shrink-0"
-                >
-                  <span>Start path</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </section>
+      {/* ── Section 2: Sticky Right-to-Left Roadmap Showcase Strip -> Slow Opening Showcase Cards ── */}
+      <RoadmapScrollShowcase />
     </div>
   );
 }
