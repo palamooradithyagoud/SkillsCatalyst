@@ -272,6 +272,8 @@ export default function LandingKineticMobileNav({
       router.push("/about");
     } else if (id === "contact") {
       router.push("/contact");
+    } else if (id === "career-path") {
+      router.push("/career-path");
     } else if (id === "pricing") {
       onNavigateToPricing();
     } else {

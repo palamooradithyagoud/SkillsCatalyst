@@ -8,6 +8,9 @@ import {
 } from "@/components/landing/VerticalArcFlowSection";
 import { SHOWCASE_FALLBACK_EVENTS } from "@/components/landing/LiveEventsShowcaseSection";
 import {
+  SKILLS_PATH_MILESTONES,
+} from "@/components/career-path/CareerPathPageView";
+import {
   COMPANY_TECH_STORIES_FALLBACK,
   mergeLiveCompanyChannels,
 } from "@/components/landing/TechStoriesShowcaseSection";
@@ -223,5 +226,52 @@ describe("Landing page smooth scroll reveal system", () => {
     const openAiMerged = merged.find((m) => m.companyName === "OpenAI");
     assert.ok(openAiMerged, "Must normalize source alias OpenAi -> OpenAI");
     assert.strictEqual(openAiMerged?.items[0]?.ctaLink, "/tech-news/story-live-oai");
+  });
+
+  it("wires Career Path top navbar item to flat dark-charcoal /career-path page with acid-lime path lines and zero glow/glass", () => {
+    const heroNavSrc = readLandingFile("components/landing/SkillsCatalystDesktopHero.tsx");
+    const subNavSrc = readLandingFile("components/landing/LandingNavbar.tsx");
+    const mobNavSrc = readLandingFile("components/landing/LandingKineticMobileNav.tsx");
+    const middlewareSrc = readLandingFile("lib/supabase/middleware.ts");
+    const authSrc = readLandingFile("lib/auth.tsx");
+    const appShellSrc = readLandingFile("components/AppShell.tsx");
+    const viewSrc = readLandingFile("components/career-path/CareerPathPageView.tsx");
+    const pageSrc = readLandingFile("app/career-path/page.tsx");
+
+    for (const nav of [heroNavSrc, subNavSrc, mobNavSrc]) {
+      assert.ok(
+        nav.includes('"/career-path"'),
+        "Navigation component must route Career Path presses to /career-path"
+      );
+    }
+    assert.ok(
+      middlewareSrc.includes('pathname === "/career" || pathname.startsWith("/career/")'),
+      "Supabase middleware must not treat /career-path as a protected /career/* route"
+    );
+    assert.ok(
+      authSrc.includes("isCareerPathPage") && authSrc.includes('pathname === "/career-path"'),
+      "Client AuthProvider must treat /career-path as public so guests are not redirected to /login"
+    );
+    assert.ok(
+      appShellSrc.includes("isCareerPathPage"),
+      "AppShell must render /career-path in the public dark-charcoal chrome layout"
+    );
+    assert.ok(
+      pageSrc.includes("flatCharcoal={true}") && pageSrc.includes("#121418"),
+      "CareerPathPage must render flat charcoal LandingNavbar without glass pill"
+    );
+    assert.ok(
+      viewSrc.includes("#121418") &&
+        viewSrc.includes("#D5FF38") &&
+        viewSrc.includes("pathLength") &&
+        viewSrc.includes("useScroll") &&
+        viewSrc.includes("useSpring") &&
+        !viewSrc.includes("backdrop-blur") &&
+        !viewSrc.includes("drop-shadow") &&
+        !viewSrc.includes("Snappie") &&
+        !viewSrc.includes("Pick a career path. We guide every step."),
+      "CareerPathPageView must scroll-fill original SkillsCatalyst content in dark charcoal + acid lime without glow, glass, or copied text"
+    );
+    assert.strictEqual(SKILLS_PATH_MILESTONES.length, 7, "Career path route must render 7 SkillsCatalyst milestones");
   });
 });

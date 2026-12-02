@@ -343,10 +343,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const isResetPasswordPage = pathname === "/reset-password";
     const isAiMentorPage = pathname.startsWith("/ai-mentor");
     const isPricingPage = pathname === "/pricing" || pathname.startsWith("/pricing/");
+    const isCareerPathPage = pathname === "/career-path" || pathname.startsWith("/career-path/");
     const isPublicPage =
       isLoginPage ||
       isLandingPage ||
       isPricingPage ||
+      isCareerPathPage ||
       isVerifyPage ||
       isPreviewPage ||
       isResumeBuilderPage ||
@@ -449,12 +451,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUnverifiedEmail,
   };
 
-  // On /login, / landing page, /pricing, /career/resume-builder, and legal pages: ALWAYS render children immediately
+  // On /login, / landing page, /pricing, /career-path, /career/resume-builder, and legal pages: ALWAYS render children immediately
   if (
     pathname === "/login" ||
     pathname === "/" ||
     pathname === "/pricing" ||
     pathname.startsWith("/pricing/") ||
+    pathname === "/career-path" ||
+    pathname.startsWith("/career-path/") ||
     pathname.startsWith("/career/resume-builder") ||
     pathname.startsWith("/privacy") ||
     pathname.startsWith("/terms") ||

@@ -26,7 +26,10 @@ export async function updateSession(request: NextRequest) {
     pathname === "/certificates" || pathname.startsWith("/certificates/") ||
     pathname === "/explore" || pathname.startsWith("/explore/") ||
     pathname === "/resume-review" || pathname.startsWith("/resume-review/") ||
-    (pathname.startsWith("/career") && !pathname.startsWith("/career/resume-builder"));
+    (
+      (pathname === "/career" || pathname.startsWith("/career/")) &&
+      !pathname.startsWith("/career/resume-builder")
+    );
 
   // Fast path: public pages and API routes do not require middleware session verification
   if (!isAdminRoute && !isExplicitProtectedRoute && !isAuthPage) {

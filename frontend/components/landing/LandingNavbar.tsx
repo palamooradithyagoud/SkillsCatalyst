@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import LandingKineticMobileNav from "./LandingKineticMobileNav";
 import FeaturesMegaMenu from "./FeaturesMegaMenu";
@@ -92,10 +92,15 @@ const NAV_ITEMS: NavItem[] = [
 
 export interface LandingNavbarProps {
   solid?: boolean;
+  flatCharcoal?: boolean;
 }
 
-export default function LandingNavbar({ solid = false }: LandingNavbarProps) {
+export default function LandingNavbar({
+  solid = false,
+  flatCharcoal = false,
+}: LandingNavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -128,6 +133,9 @@ export default function LandingNavbar({ solid = false }: LandingNavbarProps) {
   const handleNavPillClick = (item: NavItem) => {
     if (item.id === "features") {
       setActiveDropdown((prev) => (prev === "features" ? null : "features"));
+    } else if (item.id === "career-path") {
+      router.push("/career-path");
+      setActiveDropdown(null);
     } else if (item.id === "pricing") {
       router.push("/pricing");
       setActiveDropdown(null);
@@ -143,6 +151,9 @@ export default function LandingNavbar({ solid = false }: LandingNavbarProps) {
     } else if (subItemTitle === "Contact & Community") {
       router.push("/contact");
       setActiveDropdown(null);
+    } else if (itemId === "career-path") {
+      router.push("/career-path");
+      setActiveDropdown(null);
     } else if (itemId === "pricing") {
       router.push("/pricing");
       setActiveDropdown(null);
@@ -153,10 +164,16 @@ export default function LandingNavbar({ solid = false }: LandingNavbarProps) {
 
   return (
     <>
-      {/* ── Precision Top Navigation Bar (Dual-State: 84px Transparent Top, 980x62 Pill on Scroll) ── */}
+      {/* ── Precision Top Navigation Bar (Dual-State or Flat Dark Charcoal without glass/glow) ── */}
       <header className="scNavFixedHeader">
         <nav
-          className={`scDesktopNav ${effectiveScrolled ? "scDesktopNavScrolled" : ""}`}
+          className={`scDesktopNav ${
+            flatCharcoal
+              ? "scDesktopNavFlatCharcoal"
+              : effectiveScrolled
+              ? "scDesktopNavScrolled"
+              : ""
+          }`}
           aria-label="Main Website Navigation"
         >
           {/* Left: Brand with official white logo */}
@@ -187,6 +204,9 @@ export default function LandingNavbar({ solid = false }: LandingNavbarProps) {
           >
             {NAV_ITEMS.map((item) => {
               const isOpen = activeDropdown === item.id;
+              const isRouteActive =
+                (item.id === "career-path" && pathname?.startsWith("/career-path")) ||
+                (item.id === "pricing" && pathname?.startsWith("/pricing"));
               return (
                 <div
                   key={item.id}
@@ -198,7 +218,11 @@ export default function LandingNavbar({ solid = false }: LandingNavbarProps) {
                     type="button"
                     onClick={() => handleNavPillClick(item)}
                     className={`text-[14px] font-medium tracking-[-0.01em] transition-colors cursor-pointer py-2 ${
-                      isOpen ? "text-white font-semibold" : "text-white/80 hover:text-white"
+                      isRouteActive
+                        ? "text-[#D5FF38] font-bold"
+                        : isOpen
+                        ? "text-white font-semibold"
+                        : "text-white/80 hover:text-white"
                     }`}
                     aria-expanded={isOpen}
                   >

@@ -196,10 +196,12 @@ export default function SkillsCatalystDesktopHero() {
     }
   };
 
-  // Prefetch login destinations so mobile transitions are instant
+  // Prefetch destinations so transitions from the hero navbar are instant
   useEffect(() => {
     router.prefetch("/login");
     router.prefetch("/login?mode=signup");
+    router.prefetch("/career-path");
+    router.prefetch("/pricing");
   }, [router]);
 
   // Ensure onboarding overlay is reset if user returns via browser back-forward cache (bfcache)
@@ -228,6 +230,9 @@ export default function SkillsCatalystDesktopHero() {
   const handleNavPillClick = (item: NavItem) => {
     if (item.id === "features") {
       setActiveDropdown((prev) => (prev === "features" ? null : "features"));
+    } else if (item.id === "career-path") {
+      router.push("/career-path");
+      setActiveDropdown(null);
     } else if (item.id === "pricing") {
       router.push("/pricing");
       setActiveDropdown(null);
@@ -242,6 +247,9 @@ export default function SkillsCatalystDesktopHero() {
       setActiveDropdown(null);
     } else if (subItemTitle === "Contact & Community") {
       router.push("/contact");
+      setActiveDropdown(null);
+    } else if (itemId === "career-path") {
+      router.push("/career-path");
       setActiveDropdown(null);
     } else if (itemId === "pricing") {
       router.push("/pricing");
