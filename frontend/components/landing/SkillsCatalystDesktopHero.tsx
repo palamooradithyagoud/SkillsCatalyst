@@ -15,6 +15,7 @@ import {
 import LandingPricingModal, { LandingPricingTier } from "./LandingPricingModal";
 import VerticalArcFlowSection from "./VerticalArcFlowSection";
 import LiveEventsShowcaseSection from "./LiveEventsShowcaseSection";
+import TechStoriesShowcaseSection from "./TechStoriesShowcaseSection";
 import MobileLandingOnboarding from "./MobileLandingOnboarding";
 import FeaturesMegaMenu from "./FeaturesMegaMenu";
 
@@ -491,6 +492,9 @@ export default function SkillsCatalystDesktopHero() {
 
       {/* ── Scroll-Choreographed Event Showcase (Framed Dark Charcoal -> Fullscreen Acid Lime -> Left-to-Right Event Row -> Close) ── */}
       <LiveEventsShowcaseSection />
+
+      {/* ── Company Tech News FramerStory Strip & Interactive Reader ── */}
+      <TechStoriesShowcaseSection />
 
       {/* ── Community CTA & Multi-Column Directory ── */}
       <SkillsCatalystFooterSection />

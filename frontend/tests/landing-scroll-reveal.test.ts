@@ -7,6 +7,10 @@ import {
   DEFAULT_ITEMS,
 } from "@/components/landing/VerticalArcFlowSection";
 import { SHOWCASE_FALLBACK_EVENTS } from "@/components/landing/LiveEventsShowcaseSection";
+import {
+  COMPANY_TECH_STORIES_FALLBACK,
+  mergeLiveCompanyChannels,
+} from "@/components/landing/TechStoriesShowcaseSection";
 
 const FRONTEND_DIR = process.cwd();
 
@@ -136,5 +140,77 @@ describe("Landing page smooth scroll reveal system", () => {
       const fileOnDisk = path.join(FRONTEND_DIR, "public", (ev.banner_url ?? "").replace(/^\//, ""));
       assert.ok(fs.existsSync(fileOnDisk), `Event banner asset must exist on disk: ${fileOnDisk}`);
     }
+  });
+
+  it("renders TechStoriesShowcaseSection with company FramerStory strip, interactive viewer, and local company assets", () => {
+    const heroSrc = readLandingFile("components/landing/SkillsCatalystDesktopHero.tsx");
+    const src = readLandingFile("components/landing/TechStoriesShowcaseSection.tsx");
+    assert.ok(
+      heroSrc.includes("<TechStoriesShowcaseSection"),
+      "Landing page must mount TechStoriesShowcaseSection below LiveEventsShowcaseSection"
+    );
+    assert.ok(
+      src.includes("requestAnimationFrame") &&
+        src.includes("fetchStudentTechNews") &&
+        src.includes("HOLD_TO_PAUSE_MS") &&
+        src.includes("createPortal"),
+      "Section must implement FramerStory RAF progress bars, hold-to-pause, portal modal, and live API hydration"
+    );
+    assert.strictEqual(COMPANY_TECH_STORIES_FALLBACK.length, 6, "Must showcase 6 major tech company channels");
+    for (const ch of COMPANY_TECH_STORIES_FALLBACK) {
+      assert.ok(ch.logoUrl.startsWith("/images/"), `Company logo must point to /images/: ${ch.companyName}`);
+      const logoOnDisk = path.join(FRONTEND_DIR, "public", ch.logoUrl.replace(/^\//, ""));
+      assert.ok(fs.existsSync(logoOnDisk), `Company logo asset must exist on disk: ${logoOnDisk}`);
+      for (const slide of ch.items) {
+        const coverOnDisk = path.join(FRONTEND_DIR, "public", slide.coverUrl.replace(/^\//, ""));
+        assert.ok(fs.existsSync(coverOnDisk), `Story cover asset must exist on disk: ${coverOnDisk}`);
+      }
+    }
+
+    const merged = mergeLiveCompanyChannels(COMPANY_TECH_STORIES_FALLBACK, [
+      {
+        id: "src-general",
+        name: "General News",
+        slug: "general-news",
+        display_order: 1,
+        is_active: true,
+        stories: [
+          {
+            id: "story-gen",
+            source_id: "src-general",
+            title: "Non-company political headline",
+            summary: "Should be filtered out of company section",
+            content: "Ignored",
+            status: "published",
+            display_order: 1,
+          },
+        ],
+      },
+      {
+        id: "src-openai",
+        name: "OpenAi",
+        slug: "openai",
+        display_order: 1,
+        is_active: true,
+        stories: [
+          {
+            id: "story-live-oai",
+            source_id: "src-openai",
+            title: "OpenAI Ships Live Engineering Release",
+            summary: "Live company release summary",
+            content: "Details",
+            status: "published",
+            display_order: 1,
+          },
+        ],
+      },
+    ]);
+    assert.ok(
+      !merged.some((m) => m.companyName.toLowerCase() === "general news"),
+      "Must exclude non-company feeds from the company showcase"
+    );
+    const openAiMerged = merged.find((m) => m.companyName === "OpenAI");
+    assert.ok(openAiMerged, "Must normalize source alias OpenAi -> OpenAI");
+    assert.strictEqual(openAiMerged?.items[0]?.ctaLink, "/tech-news/story-live-oai");
   });
 });
