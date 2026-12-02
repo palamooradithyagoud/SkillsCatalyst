@@ -6,6 +6,7 @@ import { Calendar, MapPin, Trophy, Building2 } from "lucide-react";
 import {
   motion,
   MotionValue,
+  useMotionTemplate,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -157,7 +158,7 @@ function EventCardBody({ event }: EventCardBodyProps) {
             <>
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-cover bg-center scale-110 blur-md opacity-45"
+                className="absolute inset-0 bg-cover bg-center scale-110 blur-md opacity-45 transform-gpu will-change-transform"
                 style={{ backgroundImage: `url(${event.banner_url})` }}
               />
               <div
@@ -241,6 +242,7 @@ interface ChoreographedEventCardProps {
   cardWidth: number;
   cardHeight: number;
   cardStep: number;
+  glideSpan: number;
 }
 
 function ChoreographedEventCard({
@@ -251,51 +253,63 @@ function ChoreographedEventCard({
   cardWidth,
   cardHeight,
   cardStep,
+  glideSpan,
 }: ChoreographedEventCardProps) {
   const centerIdx = Math.floor(total / 2);
   const offset = index - centerIdx;
+  const absOffset = Math.abs(offset);
 
   // Stacked position (Img 1 & Img 2 & Closing): center card forward, +/-1 tucked behind at +/-7deg
   const stackedX = offset === 0 ? 0 : offset === -1 ? -24 : offset === 1 ? 24 : 0;
   const stackedY = offset === 0 ? 0 : 4;
   const stackedRotate = offset === -1 ? -7 : offset === 1 ? 7 : 0;
-  const stackedScale = offset === 0 ? 1 : Math.abs(offset) === 1 ? 0.94 : 0.86;
-  const stackedOpacity = Math.abs(offset) <= 1 ? 1 : 0;
-  const cardZIndex = offset === 0 ? 40 : Math.abs(offset) === 1 ? 25 : 10;
+  const stackedScale = offset === 0 ? 1 : absOffset === 1 ? 0.94 : 0.86;
+  const stackedOpacity = absOffset <= 1 ? 1 : 0;
+  const cardZIndex = offset === 0 ? 40 : absOffset === 1 ? 25 : 10;
 
-  // Expanded Img 3 row -> smooth left-to-right movement on continued scroll -> fold back into stack
+  // Expanded Img 3 row -> silky constant-velocity left-to-right sweep -> fold cleanly back into stack
   const unfurledBaseX = offset * cardStep;
-  const glideLeftStartX = unfurledBaseX - 300;
-  const glideRightEndX = unfurledBaseX + 320;
+  const glideLeftStartX = unfurledBaseX - glideSpan;
+  const glideRightEndX = unfurledBaseX + glideSpan;
+  const unfurlAppearOpacity = absOffset <= 1 ? 1 : 0.45;
 
   const x = useTransform(
     progress,
-    [0, 0.16, 0.30, 0.78, 0.90, 1],
+    [0, 0.14, 0.30, 0.76, 0.90, 1],
     [stackedX, stackedX, glideLeftStartX, glideRightEndX, stackedX, stackedX]
   );
 
   const y = useTransform(
     progress,
-    [0, 0.16, 0.30, 0.78, 0.90, 1],
+    [0, 0.14, 0.30, 0.76, 0.90, 1],
     [stackedY, stackedY, 0, 0, stackedY, stackedY]
   );
 
   const rotate = useTransform(
     progress,
-    [0, 0.16, 0.30, 0.78, 0.90, 1],
+    [0, 0.14, 0.30, 0.76, 0.90, 1],
     [stackedRotate, stackedRotate, 0, 0, stackedRotate, stackedRotate]
   );
 
   const scale = useTransform(
     progress,
-    [0, 0.16, 0.30, 0.78, 0.90, 1],
-    [stackedScale, stackedScale, 1, 1, stackedScale, stackedScale * 0.95]
+    [0, 0.14, 0.30, 0.76, 0.90, 1],
+    [stackedScale, stackedScale, 1, 1, stackedScale, stackedScale * 0.96]
   );
 
   const opacity = useTransform(
     progress,
-    [0, 0.16, 0.26, 0.80, 0.90, 1],
-    [stackedOpacity, stackedOpacity, 1, 1, stackedOpacity, stackedOpacity]
+    [0, 0.14, 0.21, 0.29, 0.77, 0.85, 0.90, 1],
+    [
+      stackedOpacity,
+      stackedOpacity,
+      unfurlAppearOpacity,
+      1,
+      1,
+      unfurlAppearOpacity,
+      stackedOpacity,
+      stackedOpacity,
+    ]
   );
 
   return (
@@ -309,8 +323,9 @@ function ChoreographedEventCard({
         scale,
         opacity,
         zIndex: cardZIndex,
+        backfaceVisibility: "hidden",
       }}
-      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform"
+      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform transform-gpu"
     >
       <EventCardBody event={event} />
     </motion.div>
@@ -321,11 +336,17 @@ export default function LiveEventsShowcaseSection() {
   const trackRef = useRef<HTMLElement>(null);
   const shouldReduceMotion = useReducedMotion();
   const [events, setEvents] = useState<EventItem[]>(SHOWCASE_FALLBACK_EVENTS);
-  const [isCompact, setIsCompact] = useState(false);
+  const [viewportMetrics, setViewportMetrics] = useState({
+    isCompact: false,
+    isShortHeight: false,
+  });
 
   useEffect(() => {
     const syncViewport = () => {
-      setIsCompact(window.innerWidth < 768);
+      setViewportMetrics({
+        isCompact: window.innerWidth < 768,
+        isShortHeight: window.innerHeight < 800,
+      });
     };
     syncViewport();
     window.addEventListener("resize", syncViewport, { passive: true });
@@ -365,75 +386,56 @@ export default function LiveEventsShowcaseSection() {
     };
   }, []);
 
+  const { isCompact, isShortHeight } = viewportMetrics;
+
   const { scrollYProgress } = useScroll({
     target: trackRef,
     offset: ["start start", "end end"],
   });
 
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 92,
-    damping: 24,
-    mass: 0.35,
+    stiffness: 145,
+    damping: 30,
+    mass: 0.24,
+    restDelta: 0.0002,
   });
 
-  // Acid Lime gradient canvas transitions:
-  // 0.00 (Img 1 framed) -> 0.15 (Img 2 fullscreen) -> 0.78 (Img 3 fullscreen) -> 0.93..1.00 (Close back into dark charcoal frame)
-  const frameWidth = useTransform(
+  // GPU compositor-only container clip & inner depth zoom (zero CSS width/height reflow during scroll):
+  // 0.00 (Img 1 framed) -> 0.14 (Img 2 fullscreen) -> 0.80 (Img 3 fullscreen) -> 0.94..1.00 (Close back into dark charcoal frame)
+  const clipInsetY = useTransform(
     smoothProgress,
-    [0, 0.15, 0.78, 0.93, 1],
-    [
-      isCompact ? "90vw" : "66vw",
-      "100vw",
-      "100vw",
-      isCompact ? "90vw" : "66vw",
-      isCompact ? "86vw" : "60vw",
-    ]
+    [0, 0.14, 0.80, 0.94, 1],
+    [10.5, 0, 0, 10.5, 13.5]
   );
-
-  const frameHeight = useTransform(
+  const clipInsetX = useTransform(
     smoothProgress,
-    [0, 0.15, 0.78, 0.93, 1],
-    [
-      isCompact ? "76vh" : "78vh",
-      "100vh",
-      "100vh",
-      isCompact ? "76vh" : "78vh",
-      isCompact ? "70vh" : "70vh",
-    ]
+    [0, 0.14, 0.80, 0.94, 1],
+    [isCompact ? 5 : 16.5, 0, 0, isCompact ? 5 : 16.5, isCompact ? 7 : 20]
   );
-
-  const frameRadius = useTransform(
+  const clipRadius = useTransform(
     smoothProgress,
-    [0, 0.15, 0.78, 0.93, 1],
+    [0, 0.14, 0.80, 0.94, 1],
     [26, 0, 0, 26, 28]
   );
+  const frameClipPath = useMotionTemplate`inset(${clipInsetY}% ${clipInsetX}% round ${clipRadius}px)`;
 
-  const frameOpacity = useTransform(
+  const contentScale = useTransform(
     smoothProgress,
-    [0, 0.90, 1],
-    [1, 1, 0.85]
+    [0, 0.14, 0.80, 0.94, 1],
+    [isCompact ? 0.84 : 0.76, 1, 1, isCompact ? 0.84 : 0.76, 0.73]
   );
 
-  const rowEdgeMaskOpacity = useTransform(
-    smoothProgress,
-    [0, 0.20, 0.30, 0.76, 0.88, 1],
-    [0, 0, 1, 1, 0, 0]
-  );
+  const frameOpacity = useTransform(smoothProgress, [0, 0.88, 1], [1, 1, 0.88]);
 
-  const cardRowMask = useTransform(
-    rowEdgeMaskOpacity,
-    (v) => {
-      if (v <= 0.08) return "none";
-      const fadeSpan = isCompact ? "4%" : "11%";
-      const fadeEnd = isCompact ? "96%" : "89%";
-      const edgeAlpha = 1 - v * 0.95;
-      return `linear-gradient(to right, rgba(0,0,0,${edgeAlpha}) 0%, black ${fadeSpan}, black ${fadeEnd}, rgba(0,0,0,${edgeAlpha}) 100%)`;
-    }
-  );
+  // Constant horizontal fade mask keeps center stacked cards 100% solid while softly feathering row edges
+  const staticEdgeMask = isCompact
+    ? "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)"
+    : "linear-gradient(to right, transparent 0%, black 11%, black 89%, transparent 100%)";
 
-  const cardWidth = isCompact ? 228 : 254;
-  const cardHeight = isCompact ? 324 : 344;
+  const cardWidth = isCompact ? 222 : isShortHeight ? 236 : 254;
+  const cardHeight = isCompact ? 312 : isShortHeight ? 320 : 344;
   const cardStep = cardWidth + (isCompact ? 16 : 22);
+  const glideSpan = isCompact ? 160 : 250;
 
   if (shouldReduceMotion) {
     return (
@@ -476,62 +478,67 @@ export default function LiveEventsShowcaseSection() {
     <section
       ref={trackRef}
       data-testid="live-events-showcase-section"
-      className="relative w-full h-[360vh] md:h-[410vh] bg-[#121418]"
+      className="relative w-full h-[340vh] md:h-[390vh] bg-[#121418]"
     >
       <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center bg-[#121418]">
         <motion.div
           data-testid="live-events-acid-card"
           style={{
-            width: frameWidth,
-            height: frameHeight,
-            borderRadius: frameRadius,
+            clipPath: frameClipPath,
+            WebkitClipPath: frameClipPath,
             opacity: frameOpacity,
             background:
               "radial-gradient(ellipse 80% 70% at 15% 15%, rgba(244, 255, 214, 0.92) 0%, transparent 60%), linear-gradient(135deg, #E8FFB0 0%, #D5FF38 52%, #7BB800 100%)",
           }}
-          className="relative flex flex-col items-center justify-between py-10 sm:py-14 px-4 sm:px-8 overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.65)] will-change-transform"
+          className="relative w-full h-full overflow-hidden will-change-transform transform-gpu"
         >
-          {/* Headline Row */}
-          <div className="relative z-20 text-center max-w-2xl pt-2">
-            <h2 className="text-2xl sm:text-4xl lg:text-[44px] font-black tracking-tight text-[#0D0F12] leading-[1.1]">
-              <span className="block">Always updated.</span>
-              <span className="block">Always ready with new events.</span>
-            </h2>
-          </div>
-
-          {/* Center Event Cards Choreography Stage */}
           <motion.div
-            style={{
-              WebkitMaskImage: cardRowMask,
-              maskImage: cardRowMask,
-            }}
-            className="relative w-full max-w-[1380px] flex-1 flex items-center justify-center my-4"
+            style={{ scale: contentScale }}
+            className="w-full h-full flex flex-col items-center justify-between py-6 sm:py-9 lg:py-10 px-4 sm:px-8 will-change-transform transform-gpu"
           >
-            <div className="relative w-full h-[360px] flex items-center justify-center">
-              {events.map((ev, idx) => (
-                <ChoreographedEventCard
-                  key={`${ev.id}-${idx}`}
-                  event={ev}
-                  index={idx}
-                  total={events.length}
-                  progress={smoothProgress}
-                  cardWidth={cardWidth}
-                  cardHeight={cardHeight}
-                  cardStep={cardStep}
-                />
-              ))}
+            {/* Headline Row */}
+            <div className="relative z-20 text-center max-w-2xl shrink-0">
+              <h2 className="text-2xl sm:text-4xl lg:text-[44px] font-black tracking-tight text-[#0D0F12] leading-[1.08]">
+                <span className="block">Always updated.</span>
+                <span className="block">Always ready with new events.</span>
+              </h2>
+            </div>
+
+            {/* Center Event Cards Choreography Stage */}
+            <div
+              style={{
+                WebkitMaskImage: staticEdgeMask,
+                maskImage: staticEdgeMask,
+              }}
+              className="relative w-full max-w-[1380px] flex-1 min-h-0 flex items-center justify-center my-2"
+            >
+              <div className="relative w-full h-[350px] flex items-center justify-center">
+                {events.map((ev, idx) => (
+                  <ChoreographedEventCard
+                    key={`${ev.id}-${idx}`}
+                    event={ev}
+                    index={idx}
+                    total={events.length}
+                    progress={smoothProgress}
+                    cardWidth={cardWidth}
+                    cardHeight={cardHeight}
+                    cardStep={cardStep}
+                    glideSpan={glideSpan}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom View More Button */}
+            <div className="relative z-20 shrink-0 pb-1">
+              <Link
+                href="/explore?tab=events"
+                className="inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-[#0D0F12] hover:bg-neutral-800 text-white text-xs sm:text-sm font-bold tracking-tight shadow-lg active:scale-[0.98] transition-colors"
+              >
+                View more
+              </Link>
             </div>
           </motion.div>
-
-          {/* Bottom View More Button */}
-          <div className="relative z-20 pb-2">
-            <Link
-              href="/explore?tab=events"
-              className="inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-[#0D0F12] hover:bg-neutral-800 text-white text-xs sm:text-sm font-bold tracking-tight shadow-lg active:scale-[0.98] transition-all"
-            >
-              View more
-            </Link>
-          </div>
         </motion.div>
       </div>
     </section>

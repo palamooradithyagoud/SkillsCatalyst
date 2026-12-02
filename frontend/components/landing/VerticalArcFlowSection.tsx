@@ -379,6 +379,8 @@ export default function VerticalArcFlowSection({
       overlap,
     });
     layoutRef.current = l;
+    stage.style.setProperty("--hpx-vafc-len", `${l.cardLength}px`);
+    stage.style.setProperty("--hpx-vafc-thk", `${l.cardThickness}px`);
 
     const disc = discRef.current;
     if (disc) {
@@ -487,8 +489,6 @@ export default function VerticalArcFlowSection({
         const y = centerY - radius * Math.sin(angle) - cardThickness / 2;
 
         card.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${angle}rad)`;
-        card.style.width = `${cardLength}px`;
-        card.style.height = `${cardThickness}px`;
         card.style.zIndex = `${Math.round((angle + half) * 1e3)}`;
 
         const inner = innerRefs.current[i];
@@ -808,7 +808,11 @@ export default function VerticalArcFlowSection({
               cardRefs.current[slotKey] = el;
             }}
             className="absolute top-0 left-0 will-change-transform"
-            style={{ visibility: "hidden" }}
+            style={{
+              visibility: "hidden",
+              width: "var(--hpx-vafc-len)",
+              height: "var(--hpx-vafc-thk)",
+            }}
           >
             <div
               ref={(el) => {

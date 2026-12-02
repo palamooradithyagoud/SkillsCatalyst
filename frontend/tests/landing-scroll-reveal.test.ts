@@ -134,6 +134,17 @@ describe("Landing page smooth scroll reveal system", () => {
       src.includes("bg-contain") && src.includes("blur-md"),
       "Event banner framing must pair ambient blurred cover with crisp uncropped foreground poster"
     );
+    assert.ok(
+      src.includes("useMotionTemplate") &&
+        src.includes("clipPath") &&
+        !src.includes("width: frameWidth"),
+      "Event showcase must animate GPU clipPath and transform rather than CSS width/height layout reflow"
+    );
+    const arcSrc = readLandingFile("components/landing/VerticalArcFlowSection.tsx");
+    assert.ok(
+      !arcSrc.includes("card.style.width ="),
+      "VerticalArcFlowSection draw loop must avoid per-frame style.width DOM writes"
+    );
     assert.strictEqual(SHOWCASE_FALLBACK_EVENTS.length, 7, "Must provide 7 fallback event cards");
     for (const ev of SHOWCASE_FALLBACK_EVENTS) {
       assert.ok(ev.banner_url?.startsWith("/images/"), `Event banner must point to /images/: ${ev.id}`);

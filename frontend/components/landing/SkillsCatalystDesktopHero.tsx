@@ -138,22 +138,30 @@ export default function SkillsCatalystDesktopHero() {
   }, []);
 
   useEffect(() => {
+    let rafPending = false;
     const handleScroll = () => {
-      const y = window.scrollY;
-      if (y > 55) {
-        setIsScrolled(true);
-      } else if (y < 20) {
-        setIsScrolled(false);
-      }
-
-      const heroEl = heroRef.current;
-      if (heroEl) {
-        const pastHero = heroEl.getBoundingClientRect().bottom <= 100;
-        setIsPastHero(pastHero);
-        if (pastHero) {
-          setActiveDropdown(null);
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(() => {
+        rafPending = false;
+        const y = window.scrollY;
+        if (y > 55) {
+          setIsScrolled((prev) => (prev ? prev : true));
+        } else if (y < 20) {
+          setIsScrolled((prev) => (prev ? false : prev));
         }
-      }
+
+        const heroEl = heroRef.current;
+        if (heroEl) {
+          const pastHero = heroEl.getBoundingClientRect().bottom <= 100;
+          setIsPastHero((prev) => {
+            if (prev !== pastHero && pastHero) {
+              setActiveDropdown(null);
+            }
+            return prev === pastHero ? prev : pastHero;
+          });
+        }
+      });
     };
 
     handleScroll();
