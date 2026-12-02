@@ -13,7 +13,6 @@ import {
   useReducedMotion,
 } from "framer-motion";
 import LandingPricingModal, { LandingPricingTier } from "./LandingPricingModal";
-import StructuredCareerPathSection from "./StructuredCareerPathSection";
 import MobileLandingOnboarding from "./MobileLandingOnboarding";
 import FeaturesMegaMenu from "./FeaturesMegaMenu";
 
@@ -468,10 +467,9 @@ export default function SkillsCatalystDesktopHero() {
           </motion.div>
         </section>
 
-      {/* ── Section 4: Animated Structured Career Path ── */}
-      <StructuredCareerPathSection />
+      {/* Middle section cleared cleanly — transitions directly from Hero to Footer until new content is added */}
 
-      {/* ── Section 5: Community CTA & Multi-Column Directory (Lilac Theme, matching Image 2 & 3) ── */}
+      {/* ── Community CTA & Multi-Column Directory ── */}
       <SkillsCatalystFooterSection />
 
       {/* ── SkillsCatalyst Landing Pricing Modal ── */}

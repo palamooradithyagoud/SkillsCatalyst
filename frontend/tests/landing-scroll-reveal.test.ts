@@ -27,6 +27,10 @@ describe("Landing page smooth scroll reveal system", () => {
     assert.ok(heroSrc.includes("useTransform"), "Hero must derive scroll depth transforms");
     assert.ok(heroSrc.includes("useReducedMotion"), "Hero must disable scroll motion when reduced motion is requested");
     assert.ok(
+      !heroSrc.includes("<StructuredCareerPathSection"),
+      "Landing page must transition cleanly from Hero to Footer with the middle section removed"
+    );
+    assert.ok(
       cssSrc.includes("cubic-bezier(0.22, 1, 0.36, 1)"),
       "skills-landing.css must use smooth exponential ease-out timing"
     );
