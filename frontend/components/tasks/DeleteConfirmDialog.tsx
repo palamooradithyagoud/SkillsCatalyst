@@ -42,13 +42,13 @@ export default function DeleteConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="delete-dialog-title"
       aria-describedby="delete-dialog-description"
     >
-      <div className="w-full max-w-sm bg-white dark:bg-[#18191F] rounded-3xl border border-slate-200/80 dark:border-neutral-800 p-5 sm:p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
+      <div className="w-full max-w-sm bg-[#161719] rounded-3xl border border-[#26272B] p-5 sm:p-6 shadow-none space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5" />

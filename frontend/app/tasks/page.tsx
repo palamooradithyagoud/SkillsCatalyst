@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
   ListTodo,
   Plus,
@@ -8,7 +9,6 @@ import {
   AlertCircle,
   RotateCcw,
   Search,
-  ChevronLeft,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
@@ -16,12 +16,10 @@ import {
   Task,
   TaskFilterOptions,
   TaskView,
-  CreateTaskPayload,
   UpdateTaskPayload,
 } from "@/types/task";
 import {
   fetchTasks,
-  createTask,
   updateTask,
   deleteTask,
   createSubtask,
@@ -39,7 +37,8 @@ import {
 import TaskDashboardOverview from "@/components/tasks/TaskDashboardOverview";
 import TaskViewTabs from "@/components/tasks/TaskViewTabs";
 import TaskCard from "@/components/tasks/TaskCard";
-import TaskModal from "@/components/tasks/TaskModal";
+import TaskCalendarView from "@/components/tasks/TaskCalendarView";
+import TasksBottomNav, { TasksPageSection } from "@/components/tasks/TasksBottomNav";
 import TaskDetailDrawer from "@/components/tasks/TaskDetailDrawer";
 import DeleteConfirmDialog from "@/components/tasks/DeleteConfirmDialog";
 
@@ -55,15 +54,15 @@ const DEFAULT_FILTERS: TaskFilterOptions = {
 };
 
 export default function TasksPage() {
+  const router = useRouter();
   const { session, isLoading: isAuthLoading } = useAuth();
   const userId = session?.user_id;
   const queryClient = useQueryClient();
 
   // State
+  const [pageSection, setPageSection] = useState<TasksPageSection>("todo");
   const [activeView, setActiveView] = useState<TaskView>("all");
   const [filters, setFilters] = useState<TaskFilterOptions>(DEFAULT_FILTERS);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -130,17 +129,6 @@ export default function TasksPage() {
   }, [allTasks, selectedTask]);
 
   // Mutations
-  const createMutation = useMutation({
-    mutationFn: (payload: CreateTaskPayload) => createTask(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks", userId] });
-      setActionError(null);
-    },
-    onError: (err: any) => {
-      setActionError(err.message || "Failed to create task.");
-    },
-  });
-
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateTaskPayload }) =>
       updateTask(id, payload),
@@ -151,8 +139,8 @@ export default function TasksPage() {
       }
       setActionError(null);
     },
-    onError: (err: any) => {
-      setActionError(err.message || "Failed to update task.");
+    onError: (err: unknown) => {
+      setActionError(err instanceof Error ? err.message : "Failed to update task.");
     },
   });
 
@@ -166,8 +154,8 @@ export default function TasksPage() {
       setTaskToDelete(null);
       setActionError(null);
     },
-    onError: (err: any) => {
-      setActionError(err.message || "Failed to delete task.");
+    onError: (err: unknown) => {
+      setActionError(err instanceof Error ? err.message : "Failed to delete task.");
     },
   });
 
@@ -219,21 +207,15 @@ export default function TasksPage() {
   };
 
   const handleOpenCreateModal = () => {
-    setEditingTask(null);
-    setIsModalOpen(true);
+    router.push("/tasks/new");
   };
 
   const handleOpenEditModal = (task: Task) => {
-    setEditingTask(task);
-    setIsModalOpen(true);
+    router.push(`/tasks/new?edit=${encodeURIComponent(task.id)}`);
   };
 
   const handleViewChange = (view: TaskView) => {
     setActiveView(view);
-  };
-
-  const handleFilterChange = (updated: Partial<TaskFilterOptions>) => {
-    setFilters((prev) => ({ ...prev, ...updated }));
   };
 
   const handleResetFilters = () => {
@@ -251,51 +233,17 @@ export default function TasksPage() {
   }, [activeView]);
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-b from-[#CCD5FA]/50 via-[#DDE4FC]/40 to-[#EEF3FE] dark:bg-black dark:from-black dark:via-black dark:to-black text-[#15192B] dark:text-neutral-100 font-sans pb-28 md:pb-16 selection:bg-[#5D64D9]/20 dark:selection:bg-[#B892FF]/30">
-      {/* ── Ambient Background Blur Shapes ── */}
-      <div
-        className="fixed inset-0 pointer-events-none overflow-hidden -z-10"
-        aria-hidden="true"
-      >
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#B8C6F9]/30 dark:bg-[#B892FF]/5 blur-3xl pointer-events-none" />
-        <div className="absolute top-1/4 -right-32 w-96 h-96 rounded-full bg-[#D4DCFC]/30 dark:bg-[#C4A1FF]/5 blur-3xl pointer-events-none" />
-      </div>
-
-      <div className="w-full max-w-[1060px] xl:max-w-[1100px] mx-auto px-0.5 sm:px-4 md:px-6 pt-0 sm:pt-3 space-y-3.5 sm:space-y-5">
-        {/* ── Top Bar: Back Button ── */}
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => window.history.back()}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white dark:bg-[#18191F] border border-white/80 dark:border-neutral-800 shadow-xs flex items-center justify-center text-[#15192B] dark:text-neutral-200 hover:bg-slate-50 dark:hover:bg-[#202128] dark:hover:border-[#B892FF]/40 dark:hover:text-[#C4A1FF] transition-all cursor-pointer"
-            aria-label="Go back"
-          >
-            <ChevronLeft className="w-5 h-5 stroke-[2.2]" />
-          </button>
-        </div>
-
-        {/* ── Headline: "Your tasks" matching Image 3 ── */}
-        <div className="flex items-center justify-between gap-3 pt-0.5 sm:pt-1">
-          <div>
-            <h1 className="text-2xl sm:text-4xl font-black text-[#15192B] dark:text-white tracking-tight">
-              Your tasks
-            </h1>
-            <p className="text-xs sm:text-sm text-[#7A82A6] dark:text-neutral-400 font-medium mt-0.5 sm:mt-1">
-              Organize study sessions, assignments, coding practice, and project milestones.
-            </p>
-          </div>
-
-          {/* "+ New Task" Button (Single prominent button for both mobile and desktop) */}
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold text-white bg-[#5D64D9] hover:bg-[#4D54C7] shadow-lg shadow-[#5D64D9]/25 dark:bg-[#B892FF] dark:hover:bg-[#A87FFF] dark:text-[#0F0A1C] dark:font-black dark:shadow-[0_4px_24px_rgba(184,146,255,0.35)] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shrink-0"
-            aria-label="Create new task"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>New Task</span>
-          </button>
-        </div>
+    <div className="relative min-h-screen bg-black text-neutral-100 font-sans pb-24 md:pb-24 selection:bg-[#D5FF38]/30">
+      <div className="w-full max-w-[1060px] xl:max-w-[1100px] mx-auto px-0.5 sm:px-4 md:px-6 pt-0 space-y-3.5 sm:space-y-4">
+        {/* ── Headline: Full-width clean alignment (mobile uses Back in top MobileNav bar) ── */}
+        <header data-testid="tasks-page-header" className="pt-1 sm:pt-0 space-y-1.5">
+          <h1 className="text-[28px] sm:text-4xl font-black leading-tight text-[#15192B] dark:text-white tracking-tight">
+            Your tasks
+          </h1>
+          <p className="text-[13px] sm:text-sm text-[#7A82A6] dark:text-neutral-400 font-medium leading-relaxed max-w-2xl">
+            Organize study sessions, assignments, coding practice, and project milestones.
+          </p>
+        </header>
 
         {/* ── Action Error Alert ── */}
         {actionError && (
@@ -317,138 +265,137 @@ export default function TasksPage() {
           </div>
         )}
 
-        {/* ── 1. Bento Dashboard Overview (Today, Completed, Upcoming, Past Due) ── */}
-        <TaskDashboardOverview
-          metrics={metrics}
-          upcomingCount={tabCounts.upcoming}
-          activeView={activeView}
-          onViewChange={handleViewChange}
-        />
+        {pageSection === "calendar" && !isLoading && !isAuthLoading && !isError ? (
+          <TaskCalendarView tasks={allTasks} />
+        ) : (
+          <>
+            {/* ── 1. Bento Task Overview (Manage Tasks, Upcoming Task, Due Today) ── */}
+            <TaskDashboardOverview
+              metrics={metrics}
+              upcomingCount={tabCounts.upcoming}
+              activeView={activeView}
+              onViewChange={handleViewChange}
+            />
 
-        {/* ── 2. Filter Pills Tabs Matching Image 3 (All Tasks, In Progress, Completed, etc.) ── */}
-        <TaskViewTabs
-          activeView={activeView}
-          onSelectView={handleViewChange}
-          counts={tabCounts}
-        />
+            {/* ── 2. Filter Pills Tabs (All Tasks, In Progress, Completed, etc.) ── */}
+            <TaskViewTabs
+              activeView={activeView}
+              onSelectView={handleViewChange}
+              counts={tabCounts}
+            />
 
-        {/* ── 3. Section Header: Active View Name & "View All" ── */}
-        <div className="flex items-center justify-between pt-1">
-          <h2 className="text-base sm:text-lg font-black text-[#15192B] dark:text-white tracking-tight">
-            {sectionTitle}
-          </h2>
-          <button
-            type="button"
-            onClick={() => handleViewChange("all")}
-            className="text-xs sm:text-sm font-bold text-[#5D64D9] dark:text-[#C4A1FF] hover:text-[#4A50BC] dark:hover:text-[#D8B4FE] hover:underline cursor-pointer transition-colors"
-          >
-            View All
-          </button>
-        </div>
-
-        {/* ── 4. Main Tasks Content Area ── */}
-        <div className="space-y-3">
-          {isLoading || isAuthLoading ? (
-            <div className="py-16 text-center space-y-3 bg-white/75 dark:bg-[#18191F] backdrop-blur-md rounded-[28px] border border-white/80 dark:border-neutral-800 shadow-xs">
-              <Loader2 className="w-7 h-7 text-[#5D64D9] dark:text-[#C4A1FF] animate-spin mx-auto" />
-              <p className="text-xs sm:text-sm font-semibold text-[#7A82A6] dark:text-neutral-400">
-                Loading your tasks...
-              </p>
-            </div>
-          ) : isError ? (
-            <div className="py-12 text-center space-y-3 bg-white/75 dark:bg-[#18191F] backdrop-blur-md rounded-[28px] border border-rose-200/80 dark:border-rose-900/50 p-6 shadow-xs">
-              <AlertCircle className="w-8 h-8 text-rose-600 dark:text-rose-400 mx-auto" />
-              <h3 className="text-sm sm:text-base font-bold text-[#15192B] dark:text-white">
-                Unable to load tasks
-              </h3>
-              <p className="text-xs text-[#7A82A6] dark:text-neutral-400 max-w-sm mx-auto">
-                {(error as any)?.message || "A database connectivity issue occurred."}
-              </p>
+            {/* ── 3. Section Header: Active View Name & "View All" ── */}
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
+                {sectionTitle}
+              </h2>
               <button
                 type="button"
-                onClick={() => refetch()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#5D64D9] bg-[#EEF1FE] hover:bg-[#DDE4FC] dark:bg-[#121318] dark:border dark:border-[#B892FF]/30 dark:text-[#C4A1FF] dark:hover:bg-[#B892FF]/15 transition-colors cursor-pointer"
+                onClick={() => handleViewChange("all")}
+                className="text-xs sm:text-sm font-bold text-neutral-300 hover:text-[#D5FF38] hover:underline cursor-pointer transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Try again</span>
+                View All
               </button>
             </div>
-          ) : allTasks.length === 0 ? (
-            /* Empty Database State */
-            <div className="py-16 text-center space-y-3 bg-white/80 dark:bg-[#18191F] backdrop-blur-md rounded-[28px] border border-white/80 dark:border-neutral-800 p-6 shadow-xs">
-              <div className="w-12 h-12 rounded-full bg-[#5D64D9]/10 text-[#5D64D9] dark:bg-[#121318] dark:border dark:border-neutral-800 dark:text-[#C4A1FF] flex items-center justify-center mx-auto">
-                <ListTodo className="w-6 h-6 stroke-[2.2]" />
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-[#15192B] dark:text-white">
-                No tasks yet
-              </h3>
-              <p className="text-xs sm:text-sm text-[#7A82A6] dark:text-neutral-400 max-w-md mx-auto">
-                Your to-do list is empty. Create tasks with due dates, priorities, time ranges, and study buddies to keep your prep on track.
-              </p>
-              <button
-                type="button"
-                onClick={handleOpenCreateModal}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-white bg-[#5D64D9] hover:bg-[#4D54C7] shadow-md shadow-[#5D64D9]/25 dark:bg-[#B892FF] dark:hover:bg-[#A87FFF] dark:text-[#0F0A1C] dark:font-black dark:shadow-[0_4px_24px_rgba(184,146,255,0.35)] transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>Create your first task</span>
-              </button>
-            </div>
-          ) : visibleTasks.length === 0 ? (
-            /* No Search/Filter Results State */
-            <div className="py-12 text-center space-y-3 bg-white/80 dark:bg-[#18191F] backdrop-blur-md rounded-[28px] border border-white/80 dark:border-neutral-800 p-6 shadow-xs">
-              <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#121318] dark:border dark:border-neutral-800 text-[#7A82A6] dark:text-neutral-400 flex items-center justify-center mx-auto">
-                <Search className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <h3 className="text-sm sm:text-base font-bold text-[#15192B] dark:text-white">
-                No matching tasks found
-              </h3>
-              <p className="text-xs text-[#7A82A6] dark:text-neutral-400 max-w-sm mx-auto">
-                No tasks match your selected view or active filter parameters.
-              </p>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#5D64D9] bg-[#EEF1FE] hover:bg-[#DDE4FC] dark:bg-[#121318] dark:border dark:border-[#B892FF]/30 dark:text-[#C4A1FF] dark:hover:bg-[#B892FF]/15 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset filters</span>
-              </button>
-            </div>
-          ) : (
-            /* Task Cards List (Image 3 design with time ranges, avatars, and arrow action) */
+
+            {/* ── 4. Main Tasks Content Area ── */}
             <div className="space-y-3">
-              {visibleTasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  onToggleStatus={handleToggleStatus}
-                  onOpenDetails={(t) => setSelectedTask(t)}
-                  onEdit={handleOpenEditModal}
-                  onDelete={(t) => setTaskToDelete(t)}
-                />
-              ))}
+              {isLoading || isAuthLoading ? (
+                <div className="py-16 text-center space-y-3 bg-[#161719] rounded-[28px] border border-[#26272B] shadow-none">
+                  <Loader2 className="w-7 h-7 text-[#D5FF38] animate-spin mx-auto" />
+                  <p className="text-xs sm:text-sm font-semibold text-neutral-400">
+                    Loading your tasks...
+                  </p>
+                </div>
+              ) : isError ? (
+                <div className="py-12 text-center space-y-3 bg-[#161719] rounded-[28px] border border-rose-500/40 p-6 shadow-none">
+                  <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
+                  <h3 className="text-sm sm:text-base font-bold text-white">
+                    Unable to load tasks
+                  </h3>
+                  <p className="text-xs text-neutral-400 max-w-sm mx-auto">
+                    {error instanceof Error ? error.message : "A database connectivity issue occurred."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => refetch()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#222428] border border-[#2E3036] text-neutral-200 hover:text-[#D5FF38] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Try again</span>
+                  </button>
+                </div>
+              ) : allTasks.length === 0 ? (
+                /* Empty Database State */
+                <div className="py-16 text-center space-y-3 bg-[#161719] rounded-[28px] border border-[#26272B] p-6 shadow-none">
+                  <div className="w-12 h-12 rounded-full bg-[#222428] border border-[#2E3036] text-[#D5FF38] flex items-center justify-center mx-auto">
+                    <ListTodo className="w-6 h-6 stroke-[2.2]" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-white">
+                    No tasks yet
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto">
+                    Your to-do list is empty. Create tasks with due dates, priorities, time ranges, and study buddies to keep your prep on track.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenCreateModal}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-[#111315] bg-[#D5FF38] hover:bg-[#c8f526] shadow-none transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>Create your first task</span>
+                  </button>
+                </div>
+              ) : visibleTasks.length === 0 ? (
+                /* No Search/Filter Results State */
+                <div className="py-12 text-center space-y-3 bg-[#161719] rounded-[28px] border border-[#26272B] p-6 shadow-none">
+                  <div className="w-10 h-10 rounded-full bg-[#222428] border border-[#2E3036] text-neutral-400 flex items-center justify-center mx-auto">
+                    <Search className="w-5 h-5 stroke-[2.2]" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-white">
+                    No matching tasks found
+                  </h3>
+                  <p className="text-xs text-neutral-400 max-w-sm mx-auto">
+                    No tasks match your selected view or active filter parameters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#222428] border border-[#2E3036] text-neutral-200 hover:text-[#D5FF38] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset filters</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {visibleTasks.map((task) => (
+                    <TaskCard
+                      key={task.id}
+                      task={task}
+                      onToggleStatus={handleToggleStatus}
+                      onOpenDetails={(t) => setSelectedTask(t)}
+                      onEdit={handleOpenEditModal}
+                      onDelete={(t) => setTaskToDelete(t)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
 
-      {/* ── Modals & Drawers ── */}
-      <TaskModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        initialTask={editingTask}
-        onSubmit={async (payload) => {
-          if (editingTask) {
-            await updateMutation.mutateAsync({
-              id: editingTask.id,
-              payload,
-            });
-          } else {
-            await createMutation.mutateAsync(payload as CreateTaskPayload);
-          }
-        }}
-      />
+      {/* ── Dedicated Tasks Bottom Nav Bar: To-Do, Calendar, New Task ── */}
+      {!selectedTask && !taskToDelete && (
+        <TasksBottomNav
+          activeSection={pageSection}
+          onSelectSection={setPageSection}
+          onNewTask={handleOpenCreateModal}
+        />
+      )}
+
+      {/* ── Detail Drawer & Delete Dialog ── */}
 
       <TaskDetailDrawer
         task={activeDetailTask}

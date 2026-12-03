@@ -1,13 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  ListTodo,
-} from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { TaskMetrics, TaskView } from "@/types/task";
 
 interface TaskDashboardOverviewProps {
@@ -16,6 +10,14 @@ interface TaskDashboardOverviewProps {
   onViewChange?: (view: TaskView) => void;
   activeView?: string;
 }
+
+const DECORATIVE_CAPSULES = [
+  { heightClass: "h-12 sm:h-16", offsetClass: "hidden sm:block self-end translate-y-2" },
+  { heightClass: "h-16 sm:h-28", offsetClass: "self-center -translate-y-2" },
+  { heightClass: "h-10 sm:h-14", offsetClass: "self-end translate-y-3" },
+  { heightClass: "h-18 sm:h-28", offsetClass: "self-center -translate-y-1" },
+  { heightClass: "h-14 sm:h-24", offsetClass: "self-end translate-y-1" },
+] as const;
 
 export default function TaskDashboardOverview({
   metrics,
@@ -31,140 +33,147 @@ export default function TaskDashboardOverview({
     completionPercentage,
   } = metrics;
 
-  // Format number as 2 digits matching Image 2 (e.g. 15, 05, 04, 12, 00)
-  const formatTwoDigit = (n: number) => {
-    const val = Math.max(0, n);
-    return val < 10 ? `0${val}` : `${val}`;
-  };
+  const remainingCount = Math.max(0, totalCount - completedCount);
 
-  // 1. Today, 2. Completed, 3. Upcoming, 4. Past Due
-  const cards = [
-    {
-      id: "today" as TaskView,
-      title: "Today",
-      count: dueTodayCount,
-      icon: Calendar,
-      isActive: activeView === "today",
-      ariaLabel: `Filter by ${dueTodayCount} tasks due today`,
-    },
-    {
-      id: "completed" as TaskView,
-      title: "Completed",
-      count: completedCount,
-      icon: CheckCircle2,
-      isActive: activeView === "completed",
-      ariaLabel: `Filter by ${completedCount} completed tasks`,
-    },
-    {
-      id: "upcoming" as TaskView,
-      title: "Upcoming",
-      count: upcomingCount,
-      icon: Clock,
-      isActive: activeView === "upcoming",
-      ariaLabel: `Filter by ${upcomingCount} upcoming tasks`,
-    },
-    {
-      id: "past_due" as TaskView,
-      title: "Past Due",
-      count: overdueCount,
-      icon: AlertCircle,
-      isActive: activeView === "past_due",
-      ariaLabel: `Filter by ${overdueCount} past due tasks`,
-    },
-  ];
+  const manageSubtitle =
+    totalCount === 0
+      ? "Add your first task to start"
+      : remainingCount === 0
+        ? "All tasks completed"
+        : overdueCount > 0
+          ? `${remainingCount} left, ${overdueCount} past due`
+          : `${remainingCount} remaining (${completionPercentage}% done)`;
+
+  const upcomingSubtitle =
+    upcomingCount === 0 ? "Nothing scheduled ahead" : "Scheduled after today";
+
+  const todaySubtitle =
+    overdueCount > 0
+      ? `${overdueCount} past due`
+      : dueTodayCount === 0
+        ? "Clear for today"
+        : "Due before midnight";
 
   return (
-    <div className="w-full space-y-3 sm:space-y-3.5">
-      {/* ── 4 Bento Metric Cards (2x2 on Mobile, 4 Columns on Desktop) ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <button
-              key={card.title}
-              type="button"
-              onClick={() => onViewChange?.(card.id)}
-              aria-label={card.ariaLabel}
-              className={`relative overflow-hidden p-3 sm:p-5 rounded-[20px] sm:rounded-[28px] text-left transition-all duration-200 cursor-pointer group shadow-[0_4px_24px_rgba(93,100,217,0.06)] hover:shadow-md hover:-translate-y-0.5 ${
-                card.isActive
-                  ? "bg-white/95 dark:bg-[#18191F] ring-2 ring-[#5D64D9] dark:ring-[#B892FF] border border-[#5D64D9]/40 dark:border-[#B892FF]/40 shadow-[0_4px_24px_rgba(184,146,255,0.15)]"
-                  : "bg-white/80 dark:bg-[#18191F] backdrop-blur-md border border-white/80 dark:border-neutral-800 hover:border-[#5D64D9]/40 dark:hover:border-[#B892FF]/40 hover:dark:shadow-[0_4px_20px_rgba(184,146,255,0.08)]"
-              }`}
-            >
-              {/* Subtle organic wavy background watermark */}
-              <div
-                aria-hidden="true"
-                className="absolute -right-5 -bottom-5 w-24 h-24 rounded-full bg-[#5D64D9]/5 dark:bg-[#B892FF]/10 blur-xl pointer-events-none group-hover:scale-125 transition-transform"
-              />
-              <svg
-                aria-hidden="true"
-                className="absolute right-0 bottom-0 w-24 h-20 text-[#5D64D9]/5 dark:text-[#B892FF]/10 pointer-events-none"
-                viewBox="0 0 100 80"
-                fill="none"
-              >
-                <path
-                  d="M0 50 C 30 20, 70 80, 100 40 L 100 80 L 0 80 Z"
-                  fill="currentColor"
-                />
-              </svg>
-
-              {/* Top Row: Circular Icon Badge + Label */}
-              <div className="relative z-10 flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white dark:bg-[#121318] shadow-xs border border-slate-100 dark:border-neutral-800 flex items-center justify-center text-[#5D64D9] dark:text-[#C4A1FF] shrink-0 group-hover:scale-105 transition-transform">
-                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
-                </div>
-                <span className="text-xs sm:text-sm font-bold text-[#1A1D2E] dark:text-white truncate">
-                  {card.title}
-                </span>
-              </div>
-
-              {/* Bottom Row: 2-Digit Metric Number + "Task" */}
-              <div className="relative z-10 mt-3 sm:mt-5 flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-black text-[#15192B] dark:text-white tracking-tight">
-                  {formatTwoDigit(card.count)}
-                </span>
-                <span className="text-xs sm:text-sm text-[#7D85A7] dark:text-neutral-400 font-semibold">
-                  Task
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Overall Task Completion Bar ── */}
-      <div className="p-3 sm:p-4 rounded-[20px] sm:rounded-[22px] bg-white/75 dark:bg-[#18191F] backdrop-blur-md border border-white/80 dark:border-neutral-800 shadow-[0_4px_20px_rgba(93,100,217,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.5)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#5D64D9]/10 text-[#5D64D9] dark:bg-[#121318] dark:border dark:border-neutral-800 dark:text-[#C4A1FF] flex items-center justify-center shrink-0">
-            <ListTodo className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
-          </div>
-          <div className="min-w-0">
-            <h4 className="text-xs sm:text-sm font-bold text-[#15192B] dark:text-white truncate">
-              Overall Task Completion
-            </h4>
-            <p className="text-[10px] sm:text-xs text-[#7D85A7] dark:text-neutral-400 font-medium">
-              {completedCount} of {totalCount} task{totalCount === 1 ? "" : "s"} completed
-            </p>
-          </div>
+    <div
+      className="w-full grid grid-cols-2 gap-3 sm:gap-4"
+      data-testid="task-overview-bento"
+    >
+      {/* ── Top Wide Hero Card: Manage your tasks ── */}
+      <button
+        type="button"
+        onClick={() => onViewChange?.("all")}
+        aria-pressed={activeView === "all"}
+        aria-label={`Manage your tasks: ${completedCount} of ${totalCount} completed`}
+        data-testid="overview-card-manage"
+        className="col-span-2 relative overflow-hidden rounded-[22px] sm:rounded-[28px] bg-[#2F6BFF] bg-gradient-to-br from-[#2760F3] via-[#2F6BFF] to-[#3B77FF] px-4 py-4 sm:px-6 sm:py-5 text-left text-white shadow-[0_12px_32px_rgba(47,107,255,0.28)] hover:shadow-[0_16px_38px_rgba(47,107,255,0.36)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+      >
+        {/* Subtle decorative rounded capsule silhouettes matching the visual rhythm */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute right-3 sm:right-8 inset-y-2 flex items-center gap-2 sm:gap-3.5 opacity-90"
+        >
+          {DECORATIVE_CAPSULES.map((capsule, idx) => (
+            <span
+              key={idx}
+              className={`w-6 sm:w-9 rounded-full bg-white/15 ${capsule.heightClass} ${capsule.offsetClass}`}
+            />
+          ))}
         </div>
 
-        <div className="w-full sm:w-64 flex items-center gap-2.5 sm:gap-3">
-          <div className="flex-1 h-2 sm:h-2.5 rounded-full bg-slate-100 dark:bg-[#121318] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#5D64D9] to-emerald-500 dark:from-[#B892FF] dark:via-[#C4A1FF] dark:to-[#D8B4FE] transition-all duration-500 shadow-sm"
-              style={{ width: `${Math.min(100, Math.max(0, completionPercentage))}%` }}
-              role="progressbar"
-              aria-valuenow={completionPercentage}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Overall task completion progress"
-            />
-          </div>
-          <span className="text-xs sm:text-sm font-bold text-[#15192B] dark:text-[#E9D5FF] shrink-0 min-w-[32px] text-right">
-            {completionPercentage}%
+        {/* Header Row */}
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <span className="text-[14px] sm:text-lg font-semibold tracking-tight text-white/95">
+            Manage your tasks
+          </span>
+          <span
+            aria-hidden="true"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EBFF9E] text-[#111315] flex items-center justify-center shrink-0 shadow-xs transition-transform duration-200 group-hover:scale-105"
+          >
+            <ArrowUpRight className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </span>
         </div>
-      </div>
+
+        {/* Primary Metric + Concise Status */}
+        <div className="relative z-10 mt-3 sm:mt-4 pr-28 sm:pr-52">
+          <div className="text-[32px] sm:text-[42px] font-bold leading-none tracking-tight tabular-nums text-white">
+            {completedCount}/{totalCount}
+          </div>
+          <p className="mt-2 sm:mt-2.5 text-xs sm:text-sm font-medium text-white/90 leading-snug">
+            {manageSubtitle}
+          </p>
+        </div>
+      </button>
+
+      {/* ── Bottom Left Card: Upcoming Task (Pastel Lime) ── */}
+      <button
+        type="button"
+        onClick={() => onViewChange?.("upcoming")}
+        aria-pressed={activeView === "upcoming"}
+        aria-label={`Filter by ${upcomingCount} upcoming tasks`}
+        data-testid="overview-card-upcoming"
+        className={`relative overflow-hidden rounded-[22px] sm:rounded-[28px] bg-[#EBFF9E] text-[#111315] p-3.5 sm:p-5 text-left flex flex-col justify-between min-h-[126px] sm:min-h-[148px] shadow-[0_8px_24px_rgba(0,0,0,0.22)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EBFF9E] focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+          activeView === "upcoming"
+            ? "ring-2 ring-[#EBFF9E] ring-offset-2 ring-offset-black"
+            : ""
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-[13px] sm:text-base font-semibold leading-snug text-[#111315]">
+            Upcoming Task
+          </span>
+          <span
+            aria-hidden="true"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#141518] text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
+          >
+            <ArrowUpRight className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.2] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </span>
+        </div>
+
+        <div className="mt-4 sm:mt-6">
+          <div className="text-[28px] sm:text-[36px] font-bold leading-none tracking-tight tabular-nums text-[#111315]">
+            {upcomingCount}
+          </div>
+          <p className="mt-1.5 text-[11px] sm:text-[13px] font-medium text-[#111315]/75 leading-tight truncate">
+            {upcomingSubtitle}
+          </p>
+        </div>
+      </button>
+
+      {/* ── Bottom Right Card: Due Today (Crisp White) ── */}
+      <button
+        type="button"
+        onClick={() => onViewChange?.("today")}
+        aria-pressed={activeView === "today"}
+        aria-label={`Filter by ${dueTodayCount} tasks due today`}
+        data-testid="overview-card-today"
+        className={`relative overflow-hidden rounded-[22px] sm:rounded-[28px] bg-white text-[#111315] p-3.5 sm:p-5 text-left flex flex-col justify-between min-h-[126px] sm:min-h-[148px] border border-slate-200/80 dark:border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.22)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
+          activeView === "today"
+            ? "ring-2 ring-white ring-offset-2 ring-offset-black"
+            : ""
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-[13px] sm:text-base font-semibold leading-snug text-[#111315]">
+            Due Today
+          </span>
+          <span
+            aria-hidden="true"
+            className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#141518] text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
+          >
+            <ArrowUpRight className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.2] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </span>
+        </div>
+
+        <div className="mt-4 sm:mt-6">
+          <div className="text-[28px] sm:text-[36px] font-bold leading-none tracking-tight tabular-nums text-[#111315]">
+            {dueTodayCount}
+          </div>
+          <p className="mt-1.5 text-[11px] sm:text-[13px] font-medium text-[#111315]/70 leading-tight truncate">
+            {todaySubtitle}
+          </p>
+        </div>
+      </button>
     </div>
   );
 }

@@ -10,7 +10,11 @@ describe('Phase 1: Strict Zero-Emoji Rule Verification', () => {
 
   const targetFiles = [
     'app/tasks/page.tsx',
+    'app/tasks/new/page.tsx',
     'components/tasks/TaskCard.tsx',
+    'components/tasks/TaskFormView.tsx',
+    'components/tasks/TaskCalendarView.tsx',
+    'components/tasks/TasksBottomNav.tsx',
     'components/tasks/TaskDashboardOverview.tsx',
     'components/tasks/TaskDashboardWidget.tsx',
     'components/tasks/TaskDetailDrawer.tsx',

@@ -66,5 +66,7 @@ describe("Dashboard Mobile Dock (Capsule + FAB) Suite", () => {
     assert.ok(!content.includes("<NavBar"), "MobileNav must completely remove old NavBar");
     assert.ok(!content.includes("tubelight-navbar"), "MobileNav must not import old tubelight-navbar");
     assert.ok(content.includes("<DashboardMobileDock"), "MobileNav must render modern DashboardMobileDock");
+    assert.ok(content.includes('pathname.startsWith("/tasks")'), "MobileNav must hide dock and show Back instead of logo on /tasks");
+    assert.ok(content.includes('data-testid="tasks-mobile-back-btn"'), "MobileNav must render back button when on /tasks");
   });
 });

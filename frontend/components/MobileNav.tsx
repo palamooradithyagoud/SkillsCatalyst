@@ -213,13 +213,16 @@ function MobileNavContent() {
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings");
 
+  const isTasksRoute = pathname.startsWith("/tasks");
+
   // Hide standard bottom navigation bar inside explore (which has dedicated explore dock),
   // career group (which has dedicated CareerDownbar dock), profile suite (which has dedicated ProfileDownbar),
-  // active video player, practice subviews, roadmap detail view, resume active scan/workspace, SkillBits reels
+  // active video player, practice subviews, roadmap detail view, resume active scan/workspace, SkillBits reels, and tasks to-do view
   const isHideBottomBar =
     isExplicitlyHidden ||
     isActiveRoadmapView ||
     isResumeActive ||
+    isTasksRoute ||
     pathname.startsWith("/explore") ||
     isCareerGroup ||
     isProfileGroup ||
@@ -247,6 +250,23 @@ function MobileNavContent() {
                 onClick={() => router.push("/roadmaps")}
                 aria-label="Back to Roadmaps"
                 className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-[10px] bg-slate-100/80 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.12] text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+                <span>Back</span>
+              </button>
+            ) : isTasksRoute ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined" && window.history.length > 1) {
+                    router.back();
+                  } else {
+                    router.push("/dashboard");
+                  }
+                }}
+                aria-label="Go back"
+                data-testid="tasks-mobile-back-btn"
+                className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-full bg-slate-100/90 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.14] text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] text-xs font-bold transition-all active:scale-95 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
                 <span>Back</span>

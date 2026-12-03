@@ -2,10 +2,10 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Search,
-  ChevronDown,
   Settings,
   LogOut,
   User,
@@ -30,8 +30,6 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
   const { session, isLoading, logout, isOwner, isAdmin, appMode, setAppMode } = useAuth();
   const { unreadCount } = useNotifications();
 
-  const [activeWorkspace, setActiveWorkspace] = useState("SkillsCatalyst");
-  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [streakDays, setStreakDays] = useState<number>(1);
@@ -99,79 +97,37 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
 
   return (
     <header className="hidden md:flex w-full h-14 bg-white/80 dark:bg-black/90 backdrop-blur-md border-b border-slate-200/80 dark:border-neutral-800 sticky top-0 z-40 px-3 sm:px-5 items-center justify-between select-none">
-      {/* ── Left: Official SkillsCatalyst Brand Logo + Dropdown ── */}
+      {/* ── Left: Official SkillsCatalyst Brand Link ── */}
       <div className="flex items-center gap-2">
-        <div className="relative">
-          <button
-            onClick={() => {
-              setIsWorkspaceOpen(!isWorkspaceOpen);
-              setIsUserMenuOpen(false);
-              setIsNotificationOpen(false);
-            }}
-            className="flex items-center gap-2.5 px-1.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-900 transition-colors group cursor-pointer"
-          >
-            {/* Official SkillsCatalyst Logo */}
-            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 flex items-center justify-center p-1 shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition-transform">
-              <Image
-                src="/logo_black_v2.png"
-                alt="SkillsCatalyst"
-                width={28}
-                height={28}
-                className="w-full h-full object-contain dark:hidden"
-                priority
-              />
-              <Image
-                src="/logo_white_v2.png"
-                alt="SkillsCatalyst"
-                width={28}
-                height={28}
-                className="w-full h-full object-contain hidden dark:block"
-                priority
-              />
-            </div>
-
-            {/* Official Brand Title */}
-            <span className="font-extrabold text-[15px] text-slate-900 dark:text-white tracking-tight group-hover:text-[#5227FF] transition-colors">
-              {activeWorkspace}
-            </span>
-
-            {/* Down Chevron */}
-            <ChevronDown
-              className={`w-3.5 h-3.5 text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white transition-transform duration-150 ${
-                isWorkspaceOpen ? "rotate-180" : ""
-              }`}
-              strokeWidth={2}
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2.5 px-1.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-900 transition-colors group"
+        >
+          {/* Official SkillsCatalyst Logo */}
+          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 flex items-center justify-center p-1 shadow-xs shrink-0 overflow-hidden group-hover:scale-105 transition-transform">
+            <Image
+              src="/logo_black_v2.png"
+              alt="SkillsCatalyst"
+              width={28}
+              height={28}
+              className="w-full h-full object-contain dark:hidden"
+              priority
             />
-          </button>
+            <Image
+              src="/logo_white_v2.png"
+              alt="SkillsCatalyst"
+              width={28}
+              height={28}
+              className="w-full h-full object-contain hidden dark:block"
+              priority
+            />
+          </div>
 
-          {/* Workspace Dropdown */}
-          {isWorkspaceOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setIsWorkspaceOpen(false)} />
-              <div className="absolute top-[46px] left-0 w-56 bg-white dark:bg-black border border-slate-200/90 dark:border-neutral-800 rounded-xl shadow-xl shadow-slate-900/10 z-50 py-1.5 flex flex-col animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Workspaces
-                </div>
-                {["SkillsCatalyst", "Personal Sandbox", "Interview Prep"].map((ws) => (
-                  <button
-                    key={ws}
-                    onClick={() => {
-                      setActiveWorkspace(ws);
-                      setIsWorkspaceOpen(false);
-                    }}
-                    className={`px-3 py-2 text-left text-[13px] mx-1 rounded-lg transition-colors cursor-pointer ${
-                      activeWorkspace === ws
-                        ? "bg-[#5227FF]/10 text-[#5227FF] font-semibold"
-                        : "text-slate-700 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-900"
-                    }`}
-                  >
-                    {ws}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+          {/* Official Brand Title */}
+          <span className="font-extrabold text-[15px] text-slate-900 dark:text-white tracking-tight transition-colors">
+            SkillsCatalyst
+          </span>
+        </Link>
       </div>
 
       {/* ── Right Section: Icons, Badges & Profile ── */}
@@ -215,7 +171,7 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
           onClick={handleSearchClick}
           title="Search (⌘K)"
           aria-label="Search platform (⌘K)"
-          className="p-1.5 text-slate-600 dark:text-neutral-300 hover:text-[#5227FF] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900 rounded-lg transition-colors cursor-pointer"
+          className="p-1.5 text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-[#D5FF38] hover:bg-slate-100 dark:hover:bg-neutral-900 rounded-lg transition-colors cursor-pointer"
         >
           <Search className="w-[18px] h-[18px]" strokeWidth={2} />
         </button>
@@ -227,7 +183,6 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
             onClick={() => {
               setIsNotificationOpen(!isNotificationOpen);
               setIsUserMenuOpen(false);
-              setIsWorkspaceOpen(false);
             }}
             title="Notifications"
             aria-label="Open notifications"
@@ -264,12 +219,11 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
             onClick={() => {
               setIsUserMenuOpen(!isUserMenuOpen);
               setIsNotificationOpen(false);
-              setIsWorkspaceOpen(false);
             }}
             title={`Account (${userDisplayName})`}
             aria-label={`Account (${userDisplayName})`}
             aria-expanded={isUserMenuOpen}
-            className="w-8 h-8 rounded-full bg-[#FEF9C3] text-[#713F12] border border-[#FDE047]/60 flex items-center justify-center font-bold text-xs shadow-2xs hover:ring-2 hover:ring-[#5227FF]/20 transition-all cursor-pointer"
+            className="w-8 h-8 rounded-full bg-[#FEF9C3] text-[#713F12] border border-[#FDE047]/60 flex items-center justify-center font-bold text-xs shadow-2xs hover:ring-2 hover:ring-[#D5FF38]/50 transition-all cursor-pointer"
           >
             {userInitials}
           </button>
@@ -309,7 +263,7 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
                             : "text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white"
                         }`}
                       >
-                        <GraduationCap className="w-3.5 h-3.5 text-[#5227FF]" />
+                        <GraduationCap className="w-3.5 h-3.5 text-slate-700 dark:text-[#D5FF38]" />
                         <span>Student</span>
                       </button>
                       <button

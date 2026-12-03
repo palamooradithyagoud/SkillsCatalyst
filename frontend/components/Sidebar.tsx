@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   LayoutDashboard,
   Calendar,
@@ -51,7 +50,6 @@ export default function Sidebar() {
   const router = useRouter();
   const { session, isLoading, logout } = useAuth();
 
-  const [open, setOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentExploreTab, setCurrentExploreTab] = useState<string>("events");
@@ -316,7 +314,6 @@ export default function Sidebar() {
         key={item.id}
         href={item.href}
         prefetch={false}
-        title={!open ? item.title : undefined}
         onMouseEnter={() => {
           if (!item.onClick && item.href !== "#" && !item.href.startsWith("/explore")) {
             router.prefetch(item.href);
@@ -369,25 +366,13 @@ export default function Sidebar() {
             strokeWidth={isActive ? 2 : 1.8}
           />
 
-          <motion.span
-            animate={{
-              display: open ? "inline-block" : "none",
-              opacity: open ? 1 : 0,
-            }}
-            transition={{ duration: 0.15 }}
-            className="truncate tracking-[-0.01em] whitespace-nowrap"
-          >
+          <span className="truncate tracking-[-0.01em] whitespace-nowrap">
             {item.title}
-          </motion.span>
+          </span>
         </div>
 
         {item.badge && (
-          <motion.span
-            animate={{
-              display: open ? "inline-block" : "none",
-              opacity: open ? 1 : 0,
-            }}
-            transition={{ duration: 0.15 }}
+          <span
             className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 uppercase tracking-wider transition-colors ${
               item.badge === "AI"
                 ? "bg-[#D5FF38]/20 text-[#D5FF38] border border-[#D5FF38]/40"
@@ -395,25 +380,17 @@ export default function Sidebar() {
             }`}
           >
             {item.badge}
-          </motion.span>
+          </span>
         )}
       </Link>
     );
   };
 
   return (
-    <SidebarProvider open={open} setOpen={setOpen} animate={true}>
-      <motion.aside
-        className="hidden md:flex flex-col h-[calc(100vh-3.5rem)] sticky top-14 z-30 shrink-0 bg-white dark:bg-black border-r border-slate-200/90 dark:border-neutral-800 select-none overflow-x-hidden"
-        animate={{
-          width: open ? "240px" : "60px",
-        }}
-        transition={{
-          duration: 0.25,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+    <SidebarProvider open={true} setOpen={() => {}} animate={false}>
+      <aside
+        data-testid="desktop-sidebar"
+        className="hidden md:flex flex-col w-[240px] h-[calc(100vh-3.5rem)] sticky top-14 z-30 shrink-0 bg-white dark:bg-black border-r border-slate-200/90 dark:border-neutral-800 select-none overflow-x-hidden"
       >
         {/* ── Scrollable Navigation Items List (no scrollbars visible) ── */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] py-1 flex flex-col">
@@ -426,16 +403,9 @@ export default function Sidebar() {
           <div className="my-1.5 mx-3 border-b border-slate-200/80 dark:border-neutral-800" />
 
           {/* CAREER Section Header */}
-          <motion.div
-            animate={{
-              display: open ? "block" : "none",
-              opacity: open ? 1 : 0,
-            }}
-            transition={{ duration: 0.15 }}
-            className="px-5 pt-2 pb-0.5 text-[10.5px] font-black tracking-wider text-slate-400 dark:text-neutral-500 uppercase whitespace-nowrap"
-          >
+          <div className="px-5 pt-2 pb-0.5 text-[10.5px] font-black tracking-wider text-slate-400 dark:text-neutral-500 uppercase whitespace-nowrap">
             CAREER
-          </motion.div>
+          </div>
 
           {/* Career Items */}
           <div className="flex flex-col">
@@ -446,23 +416,16 @@ export default function Sidebar() {
           <div className="my-1.5 mx-3 border-b border-slate-200/80 dark:border-neutral-800" />
 
           {/* ACCOUNT Section Header */}
-          <motion.div
-            animate={{
-              display: open ? "block" : "none",
-              opacity: open ? 1 : 0,
-            }}
-            transition={{ duration: 0.15 }}
-            className="px-5 pt-2 pb-0.5 text-[10.5px] font-black tracking-wider text-slate-400 dark:text-neutral-500 uppercase whitespace-nowrap"
-          >
+          <div className="px-5 pt-2 pb-0.5 text-[10.5px] font-black tracking-wider text-slate-400 dark:text-neutral-500 uppercase whitespace-nowrap">
             ACCOUNT
-          </motion.div>
+          </div>
 
           {/* Account Items: My Profile, Support Desk, Sign Out */}
           <div className="flex flex-col pb-3">
             {accountItems.map((item) => renderNavItem(item))}
           </div>
         </div>
-      </motion.aside>
+      </aside>
 
       {/* ── Quick Search Modal (Command + K) ── */}
       {isSearchOpen && (
