@@ -252,7 +252,6 @@ const DEFAULT_SKILLSCATALYST_JOBS: Job[] = [
 const DEFAULT_SKILLSCATALYST_ADDRESS: string[] = [
   "hyderabad, telangana",
   "india",
-  "student pass: ₹99",
 ]
 
 const DEFAULT_SKILLSCATALYST_SOCIALS: Social[] = [
@@ -336,8 +335,6 @@ const DIRECTORY_PILLARS: FeaturePillar[] = [
       { label: "About SkillsCatalyst", href: "/about" },
       { label: "Contact Us & Grievance", href: "/contact" },
       { label: "Plans & Student Pricing", href: "/pricing" },
-      { label: "Verify Certificates (/verify)", href: "/verify" },
-      { label: "Open-Source GitHub", href: "https://github.com/palamooradithyagoud/SkillsCatalyst" },
     ],
   },
 ]

@@ -5,19 +5,21 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Sparkles,
   Film,
   AlertCircle,
   RefreshCw,
   ChevronDown,
   ChevronUp,
-  X,
   SlidersHorizontal,
   RotateCcw,
 } from "lucide-react";
 import type { StudentSkillBit } from "@/types/skillbits";
 import { fetchStudentSkillBits } from "@/lib/api/skillbits";
-import SkillBitReelItem from "@/components/skillbits/SkillBitReelItem";
+import SkillBitReelItem, {
+  pauseAllInactiveContainerMedia,
+  resolveClosestReelIndex,
+  shouldMountReelPlayer,
+} from "@/components/skillbits/SkillBitReelItem";
 
 export default function SkillBitsPage() {
   const router = useRouter();
@@ -39,8 +41,13 @@ export default function SkillBitsPage() {
   const BATCH_SIZE = 10;
   const isFetchingMoreRef = useRef<boolean>(false);
 
+  const handleAutoplayBlockedMuted = useCallback(() => {
+    setIsMuted(true);
+  }, []);
+
   // Return to previous page or fallback to /explore
   const handleBack = useCallback(() => {
+    pauseAllInactiveContainerMedia(containerRef.current);
     if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
     } else {
@@ -139,28 +146,62 @@ export default function SkillBitsPage() {
     }
   }, [activeIndex, skillbits.length, hasMore, loadingMore, loadMoreSkillBits]);
 
-  // IntersectionObserver to determine active slide from scroll position
+  // Pause and mute every non-active video element in the scroll container whenever active slide changes
+  useEffect(() => {
+    const activeSkillBitId = skillbits[activeIndex]?.id;
+    pauseAllInactiveContainerMedia(containerRef.current, activeSkillBitId);
+  }, [activeIndex, skillbits]);
+
+  // Pause all media when switching browser tabs, leaving page, or unmounting
+  useEffect(() => {
+    const pauseAll = () => {
+      pauseAllInactiveContainerMedia(containerRef.current);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        pauseAll();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", pauseAll);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", pauseAll);
+      pauseAll();
+    };
+  }, []);
+
+  // IntersectionObserver + scroll settle sync to ensure only the settled centered slide is active
   useEffect(() => {
     const container = containerRef.current;
     if (!container || skillbits.length === 0) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
+        let bestIdx: number | null = null;
+        let bestRatio = 0;
+
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting && entry.intersectionRatio >= bestRatio) {
             const indexStr = (entry.target as HTMLElement).dataset.index;
             if (indexStr !== undefined) {
               const idx = parseInt(indexStr, 10);
               if (!isNaN(idx)) {
-                setActiveIndex(idx);
+                bestRatio = entry.intersectionRatio;
+                bestIdx = idx;
               }
             }
           }
         });
+
+        if (bestIdx !== null) {
+          const settledIdx = bestIdx;
+          setActiveIndex((prev) => (prev === settledIdx ? prev : settledIdx));
+        }
       },
       {
         root: container,
-        threshold: 0.6, // Trigger when slide is 60% in view
+        threshold: [0.6, 0.85], // Pick clearly centered slide during snap scroll
       }
     );
 
@@ -168,8 +209,35 @@ export default function SkillBitsPage() {
       if (el) observer.observe(el);
     });
 
+    let scrollSettleTimer: ReturnType<typeof setTimeout> | null = null;
+    const syncNearestSlide = () => {
+      const offsets = skillbits.map((_, i) => slideRefs.current[i]?.offsetTop ?? Number.NaN);
+      const nearest = resolveClosestReelIndex(
+        container.scrollTop,
+        offsets,
+        container.clientHeight
+      );
+      setActiveIndex((prev) => (prev === nearest ? prev : nearest));
+    };
+
+    const handleScroll = () => {
+      if (scrollSettleTimer) {
+        clearTimeout(scrollSettleTimer);
+      }
+      scrollSettleTimer = setTimeout(() => {
+        scrollSettleTimer = null;
+        syncNearestSlide();
+      }, 90);
+    };
+
+    container.addEventListener("scroll", handleScroll, { passive: true });
+
     return () => {
       observer.disconnect();
+      container.removeEventListener("scroll", handleScroll);
+      if (scrollSettleTimer) {
+        clearTimeout(scrollSettleTimer);
+      }
     };
   }, [skillbits]);
 
@@ -225,7 +293,7 @@ export default function SkillBitsPage() {
     return (
       <div className="h-[100dvh] w-full bg-white dark:bg-black flex flex-col items-center justify-center text-slate-900 dark:text-white space-y-4">
         <div className="relative">
-          <div className="w-16 h-16 rounded-full border-2 border-purple-500/20 border-t-purple-500 animate-spin" />
+          <div className="w-16 h-16 rounded-full border-2 border-white/20 border-t-white animate-spin" />
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="relative w-8 h-8 rounded-lg overflow-hidden">
               <Image
@@ -260,13 +328,13 @@ export default function SkillBitsPage() {
         <div className="flex items-center gap-3 pt-2">
           <button
             onClick={() => reloadSkillBits()}
-            className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl transition-all shadow-lg"
+            className="flex items-center gap-2 px-4 py-2 bg-black/25 dark:bg-white/10 hover:bg-black/40 dark:hover:bg-white/20 backdrop-blur-xl border border-slate-300/60 dark:border-white/25 text-slate-900 dark:text-white text-xs font-semibold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Try Again
           </button>
           <button
             onClick={handleBack}
-            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition-all"
+            className="px-4 py-2 bg-black/15 dark:bg-white/10 hover:bg-black/25 dark:hover:bg-white/20 backdrop-blur-xl border border-slate-300/60 dark:border-white/25 text-slate-800 dark:text-white text-xs font-semibold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-all"
           >
             Go Back
           </button>
@@ -279,7 +347,7 @@ export default function SkillBitsPage() {
   if (skillbits.length === 0) {
     return (
       <div className="h-[100dvh] w-full bg-white dark:bg-black flex flex-col items-center justify-center text-slate-900 dark:text-white p-6 space-y-4 text-center">
-        <div className="p-4 bg-purple-50 dark:bg-slate-900 border border-purple-100 dark:border-slate-800 rounded-full text-purple-600 dark:text-purple-400">
+        <div className="p-4 bg-black/10 dark:bg-white/10 backdrop-blur-xl border border-slate-300/60 dark:border-white/20 rounded-full text-slate-800 dark:text-white">
           {hasActiveFilters ? <SlidersHorizontal className="w-8 h-8" /> : <Film className="w-8 h-8" />}
         </div>
         <div className="space-y-1">
@@ -296,14 +364,14 @@ export default function SkillBitsPage() {
           {hasActiveFilters && (
             <button
               onClick={handleClearFilters}
-              className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl transition-all shadow-lg shadow-purple-900/40"
+              className="flex items-center gap-1.5 px-4 py-2 bg-black/25 dark:bg-white/10 hover:bg-black/40 dark:hover:bg-white/20 backdrop-blur-xl border border-slate-300/60 dark:border-white/25 text-slate-900 dark:text-white text-xs font-semibold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Clear Filters
             </button>
           )}
           <button
             onClick={handleBack}
-            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition-all"
+            className="px-4 py-2 bg-black/15 dark:bg-white/10 hover:bg-black/25 dark:hover:bg-white/20 backdrop-blur-xl border border-slate-300/60 dark:border-white/25 text-slate-800 dark:text-white text-xs font-semibold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-all"
           >
             Return to Explore
           </button>
@@ -324,7 +392,7 @@ export default function SkillBitsPage() {
           }}
           disabled={activeIndex === 0}
           aria-label="Previous SkillBit"
-          className="p-3 bg-white/90 dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 dark:border-white/10 rounded-full text-slate-800 dark:text-white backdrop-blur-md shadow-md transition-all hover:scale-105"
+          className="p-3 bg-black/20 dark:bg-white/10 hover:bg-black/35 dark:hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-300/60 dark:border-white/25 rounded-full text-slate-900 dark:text-white backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all hover:scale-105"
         >
           <ChevronUp className="w-5 h-5" />
         </button>
@@ -338,7 +406,7 @@ export default function SkillBitsPage() {
           }}
           disabled={activeIndex === skillbits.length - 1}
           aria-label="Next SkillBit"
-          className="p-3 bg-white/90 dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 dark:border-white/10 rounded-full text-slate-800 dark:text-white backdrop-blur-md shadow-md transition-all hover:scale-105"
+          className="p-3 bg-black/20 dark:bg-white/10 hover:bg-black/35 dark:hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-300/60 dark:border-white/25 rounded-full text-slate-900 dark:text-white backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all hover:scale-105"
         >
           <ChevronDown className="w-5 h-5" />
         </button>
@@ -366,8 +434,10 @@ export default function SkillBitsPage() {
               skillbit={bit}
               isActive={index === activeIndex}
               isNext={index === activeIndex + 1}
+              shouldMount={shouldMountReelPlayer(index, activeIndex)}
               isMuted={isMuted}
               onToggleMute={() => setIsMuted((prev) => !prev)}
+              onAutoplayBlockedMuted={handleAutoplayBlockedMuted}
               onBack={handleBack}
             />
           </div>

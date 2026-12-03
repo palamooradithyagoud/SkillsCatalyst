@@ -84,6 +84,9 @@ describe("Landing page smooth scroll reveal system", () => {
       src.includes("Math.pow(1 - p, 3)"),
       "Footer scroll progress must use cubic ease-out deceleration"
     );
+    assert.ok(!src.includes("student pass"), "Footer platform address must not display student pass pricing");
+    assert.ok(!src.includes("Verify Certificates"), "Footer TRUST & SUPPORT must not display Verify Certificates");
+    assert.ok(!src.includes("Open-Source GitHub"), "Footer TRUST & SUPPORT must not display Open-Source GitHub");
   });
 
   it("rotates Hyperiux Arc Flow carousel 90deg anticlockwise along the right edge on a black background", () => {
@@ -269,6 +272,8 @@ describe("Landing page smooth scroll reveal system", () => {
         viewSrc.includes("pathLength") &&
         viewSrc.includes("useScroll") &&
         viewSrc.includes("useSpring") &&
+        viewSrc.includes("useMotionValueEvent") &&
+        viewSrc.includes("[0, 1.02, 1.02]") &&
         viewSrc.includes("RoadmapScrollShowcase") &&
         !viewSrc.includes("backdrop-blur") &&
         !viewSrc.includes("drop-shadow") &&

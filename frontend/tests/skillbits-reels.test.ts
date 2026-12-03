@@ -2,7 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveLearnMoreDestination } from '@/components/skillbits/SkillBitReelItem';
+import {
+  resolveLearnMoreDestination,
+  computeReelAudioPlaybackState,
+  shouldMountReelPlayer,
+  resolveClosestReelIndex,
+} from '@/components/skillbits/SkillBitReelItem';
 import type { StudentSkillBit } from '@/types/skillbits';
 
 describe('SkillBits Step 3: Reels-Style Student Experience Characterization', () => {
@@ -193,6 +198,89 @@ describe('SkillBits Step 3: Reels-Style Student Experience Characterization', ()
       assert.strictEqual(reelItemCode.includes('MUX_TOKEN_ID'), false);
       assert.strictEqual(reelItemCode.includes('MUX_TOKEN_SECRET'), false);
       assert.strictEqual(reelItemCode.includes('MUX_WEBHOOK_SECRET'), false);
+    });
+
+    it('verifies pause lock, audio isolation, and scroll-settle guards across SkillBits components', () => {
+      const pageCode = fs.readFileSync(
+        path.join(__dirname, '../app/skillbits/page.tsx'),
+        'utf8'
+      );
+      const reelItemCode = fs.readFileSync(
+        path.join(__dirname, '../components/skillbits/SkillBitReelItem.tsx'),
+        'utf8'
+      );
+
+      // Pure state matrix: paused or inactive slides must NEVER play or remain unmuted
+      assert.deepStrictEqual(
+        computeReelAudioPlaybackState({
+          isActive: true,
+          userPaused: false,
+          isEnded: false,
+          videoError: false,
+          isMuted: false,
+        }),
+        { shouldPlay: true, effectiveMuted: false }
+      );
+      assert.deepStrictEqual(
+        computeReelAudioPlaybackState({
+          isActive: true,
+          userPaused: true,
+          isEnded: false,
+          videoError: false,
+          isMuted: false,
+        }),
+        { shouldPlay: false, effectiveMuted: true },
+        'Paused reel must remain stopped and muted even when global sound is on'
+      );
+      assert.deepStrictEqual(
+        computeReelAudioPlaybackState({
+          isActive: false,
+          userPaused: false,
+          isEnded: false,
+          videoError: false,
+          isMuted: false,
+        }),
+        { shouldPlay: false, effectiveMuted: true },
+        'Inactive/off-screen reel must NEVER remain unmuted or playable'
+      );
+
+      // Windowed mounting mounts only active and adjacent reels
+      assert.strictEqual(shouldMountReelPlayer(0, 2), false);
+      assert.strictEqual(shouldMountReelPlayer(1, 2), true);
+      assert.strictEqual(shouldMountReelPlayer(2, 2), true);
+      assert.strictEqual(shouldMountReelPlayer(3, 2), true);
+      assert.strictEqual(shouldMountReelPlayer(4, 2), false);
+
+      // Scroll-settle index resolution
+      assert.strictEqual(resolveClosestReelIndex(1820, [0, 900, 1800, 2700], 900), 2);
+      assert.strictEqual(resolveClosestReelIndex(40, [0, 900, 1800], 900), 0);
+
+      // Regression source checks preventing WebComponent autoplay/hotkey/AbortError restart & unhandled NotAllowedError bugs
+      assert.ok(reelItemCode.includes('autoPlay={false}'), 'Must disable autonomous Mux autoPlay override');
+      assert.ok(
+        reelItemCode.includes('paused={shouldPlay ? undefined : true}'),
+        'Must pass undefined instead of false when playing so mux-player-react never fires uncaught play() calls'
+      );
+      assert.ok(reelItemCode.includes('safePlayMuxElement'), 'Must route all play() calls through caught safePlayMuxElement helper');
+      assert.ok(reelItemCode.includes('hasDocumentUserActivation'), 'Must check user activation before attempting unmuted autoplay');
+      assert.ok(reelItemCode.includes('muted={effectiveMuted}'), 'Must force muted when inactive or paused');
+      assert.ok(reelItemCode.includes('nohotkeys'), 'Must disable internal Mux hotkeys to prevent Space/K double-toggle');
+      assert.ok(reelItemCode.includes('AbortError'), 'Must ignore AbortError rejections instead of calling play() again');
+      assert.ok(pageCode.includes('pauseAllInactiveContainerMedia'), 'Feed page must sweep inactive media on scroll');
+      assert.ok(pageCode.includes('visibilitychange'), 'Feed page must pause audio when tab becomes hidden');
+
+      // Visual regression checks: no purple accents/gradients, liquid-glass controls, hidden Mux bottom bar controls
+      const forbiddenPurpleRe = /\b(bg|text|border|from|via|to|ring|shadow)-(purple|violet|indigo|fuchsia)-|#C084FC/i;
+      assert.strictEqual(reelItemCode.match(forbiddenPurpleRe), null, 'SkillBitReelItem must not use purple/indigo/violet/fuchsia colors');
+      assert.strictEqual(pageCode.match(forbiddenPurpleRe), null, 'SkillBitsPage must not use purple/indigo/violet/fuchsia colors');
+      assert.ok(reelItemCode.includes('SKILLBIT_LIQUID_GLASS_BUTTON_CLASS'), 'Must define transparent liquid-glass button styling');
+      assert.ok(reelItemCode.includes('"--controls": "none"'), 'Must disable built-in MuxPlayer control bars');
+      assert.ok(reelItemCode.includes('"--mute-button": "none"') && reelItemCode.includes('"--fullscreen-button": "none"'), 'Must hide Mux mute and fullscreen controls');
+      assert.ok(reelItemCode.includes('"--rendition-menu-button": "none"'), 'Must hide Mux three-dot menu controls');
+      assert.ok(reelItemCode.includes('data-testid="skillbit-progress-track"'), 'Must render clean minimal progress track');
+      assert.ok(!reelItemCode.includes('#{skillbit.topic}'), 'Must not render hashtag topic pill');
+      assert.ok(!reelItemCode.includes('{skillbit.difficulty}'), 'Must not render difficulty badge');
+      assert.ok(!reelItemCode.includes('{skillbit.duration_seconds}s'), 'Must not render timing pill');
     });
 
     it('verifies zero social media elements (no likes, comments, follower counters)', () => {

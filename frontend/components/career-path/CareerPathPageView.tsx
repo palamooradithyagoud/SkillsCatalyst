@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
   motion,
   MotionValue,
+  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -68,7 +69,7 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 6.6,
     pillOffsetClass: "translate-x-10 sm:translate-x-14 -rotate-2",
     tileRotateClass: "-rotate-6",
-    revealAt: 0.0,
+    revealAt: 0.074,
   },
   {
     id: "ordered-units",
@@ -82,7 +83,7 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 20.2,
     pillOffsetClass: "-translate-x-8 sm:-translate-x-12 -rotate-2",
     tileRotateClass: "rotate-6",
-    revealAt: 0.24,
+    revealAt: 0.246,
   },
   {
     id: "curated-lessons",
@@ -96,7 +97,7 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 33.2,
     pillOffsetClass: "translate-x-10 sm:translate-x-14 -rotate-2",
     tileRotateClass: "-rotate-6",
-    revealAt: 0.37,
+    revealAt: 0.347,
   },
   {
     id: "build-dsa",
@@ -110,7 +111,7 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 46.4,
     pillOffsetClass: "-translate-x-10 sm:-translate-x-14 rotate-2",
     tileRotateClass: "rotate-6",
-    revealAt: 0.49,
+    revealAt: 0.425,
   },
   {
     id: "catalyst-mentor",
@@ -124,7 +125,7 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 58.9,
     pillOffsetClass: "translate-x-10 sm:translate-x-14 -rotate-2",
     tileRotateClass: "-rotate-6",
-    revealAt: 0.61,
+    revealAt: 0.530,
   },
   {
     id: "timed-rounds",
@@ -138,10 +139,10 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 73.4,
     pillOffsetClass: "-translate-x-12 sm:-translate-x-16 -rotate-2",
     tileRotateClass: "rotate-6",
-    revealAt: 0.72,
+    revealAt: 0.641,
   },
   {
-    id: "offer-confidence",
+    id: "offer-ready",
     stepNumber: "07",
     labelLeft: "OFFER",
     labelRight: "READY",
@@ -152,7 +153,7 @@ export const SKILLS_PATH_MILESTONES: PathMilestoneNode[] = [
     topPct: 88.0,
     pillOffsetClass: "translate-x-10 sm:translate-x-14 -rotate-2",
     tileRotateClass: "-rotate-6",
-    revealAt: 0.86,
+    revealAt: 0.894,
   },
 ];
 
@@ -183,22 +184,32 @@ interface DesktopPathNodeProps {
 }
 
 function DesktopPathMilestone({ node, lineProgress, reducedMotion }: DesktopPathNodeProps) {
-  const isFirst = node.revealAt === 0;
-  const start = Math.max(0.08, node.revealAt - 0.075);
-  const end = Math.min(0.98, node.revealAt + 0.015);
+  const triggerThreshold = Math.max(0.02, node.revealAt - 0.012);
+  const [isReached, setIsReached] = useState<boolean>(
+    () => reducedMotion || lineProgress.get() >= triggerThreshold
+  );
 
-  const revealOpacity = useTransform(lineProgress, [start, end], [isFirst ? 1 : 0.16, 1]);
-  const revealY = useTransform(lineProgress, [start, end], [isFirst ? 0 : 18, 0]);
-  const tileScale = useTransform(lineProgress, [start, end], [isFirst ? 1 : 0.88, 1]);
+  useMotionValueEvent(lineProgress, "change", (latest) => {
+    if (reducedMotion) return;
+    const nextReached = latest >= triggerThreshold;
+    setIsReached((prev) => (prev === nextReached ? prev : nextReached));
+  });
+
+  const active = reducedMotion || isReached;
 
   return (
     <motion.div
       data-testid={`career-milestone-${node.id}`}
+      data-reached={active ? "true" : "false"}
+      initial={false}
+      animate={{
+        opacity: active ? 1 : 0.16,
+        y: active ? 0 : 8,
+      }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       style={{
         left: `${node.leftPct}%`,
         top: `${node.topPct}%`,
-        opacity: reducedMotion || isFirst ? 1 : revealOpacity,
-        y: reducedMotion || isFirst ? 0 : revealY,
       }}
       className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none select-none will-change-transform"
     >
@@ -206,15 +217,35 @@ function DesktopPathMilestone({ node, lineProgress, reducedMotion }: DesktopPath
         <span className="px-1.5 bg-[#121418] text-[30px] lg:text-[40px] font-black uppercase tracking-tight leading-none text-[#D5FF38] whitespace-nowrap">
           {node.labelLeft}
         </span>
-        {/* Two-layer flat solid square badge (outer matte olive plate + crisp acid-lime tile, zero blur/glow) */}
-        <motion.div
-          style={{ scale: reducedMotion || isFirst ? 1 : tileScale }}
-          className={`p-1.5 rounded-2xl bg-[#2A3312] ${node.tileRotateClass} will-change-transform`}
-        >
-          <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-[#D5FF38] border-2 border-[#121418] shadow-[0_3px_0_#090A0D] flex items-center justify-center">
-            <MilestoneIcon kind={node.icon} />
-          </div>
-        </motion.div>
+
+        {/* Center Anchor + Pop-Up Icon Tile (stays tucked as tiny waypoint dot until line reaches it, then springs up) */}
+        <div className="relative w-14 h-14 lg:w-16 lg:h-16 flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="w-3.5 h-3.5 rounded-full bg-[#293112] border-2 border-[#121418]"
+          />
+          <motion.div
+            data-testid={`career-milestone-icon-${node.id}`}
+            initial={false}
+            animate={{
+              scale: active ? 1 : 0,
+              opacity: active ? 1 : 0,
+            }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 460, damping: 18, mass: 0.7 }
+            }
+            className={`absolute inset-0 flex items-center justify-center will-change-transform`}
+          >
+            <div className={`p-1.5 rounded-2xl bg-[#2A3312] ${node.tileRotateClass}`}>
+              <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-[#D5FF38] border-2 border-[#121418] shadow-[0_3px_0_#090A0D] flex items-center justify-center">
+                <MilestoneIcon kind={node.icon} />
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
         <span className="px-1.5 bg-[#121418] text-[30px] lg:text-[40px] font-black uppercase tracking-tight leading-none text-[#D5FF38] whitespace-nowrap">
           {node.labelRight}
         </span>
@@ -248,13 +279,13 @@ export default function CareerPathPageView() {
     restDelta: 0.0002,
   });
 
-  // Start filled to 16% (just past Step 01 loop) at scroll=0; overshoot 1.02 at end so complex cubic bezier rounding hits the terminal ring cleanly
-  const lineProgress = useTransform(smoothScroll, [0, 0.96, 1], [0.16, 1.02, 1.02]);
+  // Start at 0 right on top-right terminal circle (1182, 42) and trace progressively along the curve as user scrolls
+  const lineProgress = useTransform(smoothScroll, [0, 0.96, 1], [0, 1.02, 1.02]);
 
   // Mobile vertical spine fill progress
   const { scrollYProgress: mobileScrollProgress } = useScroll({
     target: mobileSpineRef,
-    offset: ["start 75%", "end 85%"],
+    offset: ["start 68%", "end 72%"],
   });
   const smoothMobileSpine = useSpring(mobileScrollProgress, {
     stiffness: 120,
@@ -406,11 +437,17 @@ export default function CareerPathPageView() {
                   <span className="text-2xl font-black tracking-tight text-[#D5FF38]">
                     {item.labelLeft}
                   </span>
-                  <div className={`p-1 rounded-xl bg-[#2A3312] ${item.tileRotateClass}`}>
+                  <motion.div
+                    initial={shouldReduceMotion ? false : { scale: 0, opacity: 0 }}
+                    whileInView={{ scale: 1, opacity: 1 }}
+                    viewport={{ once: false, amount: 0.45 }}
+                    transition={{ type: "spring", stiffness: 460, damping: 18, mass: 0.7 }}
+                    className={`p-1 rounded-xl bg-[#2A3312] ${item.tileRotateClass} will-change-transform`}
+                  >
                     <div className="w-10 h-10 rounded-lg bg-[#D5FF38] border-2 border-[#121418] flex items-center justify-center">
                       <MilestoneIcon kind={item.icon} />
                     </div>
-                  </div>
+                  </motion.div>
                   <span className="text-2xl font-black tracking-tight text-[#D5FF38]">
                     {item.labelRight}
                   </span>

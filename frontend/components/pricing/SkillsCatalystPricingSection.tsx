@@ -1,11 +1,17 @@
 "use client";
 
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import NumberFlow from "@number-flow/react";
 import { CheckCheck } from "lucide-react";
-import { TimelineContent } from "@/components/ui/timeline-animation";
+import SmoothReveal from "@/components/landing/SmoothReveal";
 import { cn } from "@/lib/utils";
 
 const PricingSwitch = ({
@@ -33,7 +39,7 @@ const PricingSwitch = ({
   return (
     <div
       className={cn(
-        "relative z-10 w-full flex rounded-full bg-neutral-50 border border-gray-200 p-1",
+        "relative z-10 w-full flex rounded-full bg-neutral-100 border border-slate-200 p-1",
         className
       )}
     >
@@ -41,17 +47,17 @@ const PricingSwitch = ({
         type="button"
         onClick={() => handleSwitch("0")}
         className={cn(
-          "relative z-10 w-full sm:h-14 h-10 rounded-full sm:px-6 px-3 sm:py-2 py-1 font-medium transition-colors cursor-pointer text-xs sm:text-base whitespace-nowrap",
+          "relative z-10 w-full sm:h-14 h-10 rounded-full sm:px-6 px-3 sm:py-2 py-1 font-semibold transition-colors cursor-pointer text-xs sm:text-base whitespace-nowrap",
           selected === "0"
             ? "text-white"
-            : "text-muted-foreground hover:text-black"
+            : "text-slate-600 hover:text-slate-950"
         )}
       >
         {selected === "0" && (
           <motion.span
             layoutId={switchLayoutId}
-            className="absolute top-0 left-0 sm:h-14 h-10 w-full rounded-full border-4 shadow-sm shadow-black border-black bg-gradient-to-t from-neutral-900 via-neutral-800 to-neutral-900"
-            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+            className="absolute inset-0 rounded-full bg-[#121418]"
+            transition={{ type: "spring", stiffness: 500, damping: 32 }}
           />
         )}
         <span className="relative">{button1}</span>
@@ -61,17 +67,17 @@ const PricingSwitch = ({
         type="button"
         onClick={() => handleSwitch("1")}
         className={cn(
-          "relative z-10 w-full sm:h-14 h-10 flex-shrink-0 rounded-full sm:px-6 px-3 sm:py-2 py-1 font-medium transition-colors cursor-pointer text-xs sm:text-base whitespace-nowrap",
+          "relative z-10 w-full sm:h-14 h-10 flex-shrink-0 rounded-full sm:px-6 px-3 sm:py-2 py-1 font-semibold transition-colors cursor-pointer text-xs sm:text-base whitespace-nowrap",
           selected === "1"
             ? "text-white"
-            : "text-muted-foreground hover:text-black"
+            : "text-slate-600 hover:text-slate-950"
         )}
       >
         {selected === "1" && (
           <motion.span
             layoutId={switchLayoutId}
-            className="absolute top-0 left-0 sm:h-14 h-10 w-full rounded-full border-4 shadow-sm shadow-black border-black bg-gradient-to-t from-neutral-900 via-neutral-800 to-neutral-900"
-            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+            className="absolute inset-0 rounded-full bg-[#121418]"
+            transition={{ type: "spring", stiffness: 500, damping: 32 }}
           />
         )}
         <span className="relative flex justify-center items-center gap-1 sm:gap-2">
@@ -82,53 +88,45 @@ const PricingSwitch = ({
   );
 };
 
+export const PRICING_PLANS_CONFIG = {
+  monthly: { price: 299 },
+  threeMonths: { price: 897 },
+} as const;
+
 export default function SkillsCatalystPricingSection() {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion() ?? false;
   const [isThreeMonths, setIsThreeMonths] = useState(false);
   const pricingRef = useRef<HTMLDivElement>(null);
 
-  const revealVariants = {
-    visible: (i: number) => ({
-      y: 0,
-      opacity: 1,
-      filter: "blur(0px)",
-      transition: {
-        delay: i * 0.15,
-        duration: 0.5,
-      },
-    }),
-    hidden: {
-      filter: "blur(10px)",
-      y: -20,
-      opacity: 0,
-    },
-  };
+  // Enable smooth scroll behavior cleanly on the pricing route while honoring reduced motion
+  useEffect(() => {
+    if (shouldReduceMotion || typeof document === "undefined") return;
+    const html = document.documentElement;
+    const prevBehavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = "smooth";
+    return () => {
+      html.style.scrollBehavior = prevBehavior;
+    };
+  }, [shouldReduceMotion]);
 
-  const timelineVaraints = {
-    visible: (i: number) => ({
-      y: 0,
-      opacity: 1,
-      filter: "blur(0px)",
-      transition: {
-        delay: i * 0.08,
-        duration: 0.5,
-      },
-    }),
-    hidden: {
-      filter: "blur(10px)",
-      y: -20,
-      opacity: 0,
-    },
-  };
+  const { scrollYProgress } = useScroll({
+    target: pricingRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 26,
+    mass: 0.25,
+  });
+  const panelDriftY = useTransform(smoothScroll, [0, 1], [10, -10]);
 
   const toggleDuration = (value: string) =>
-    setIsThreeMonths(Number.parseInt(value) === 1);
+    setIsThreeMonths(Number.parseInt(value, 10) === 1);
 
-  const calculatePrice = () => (isThreeMonths ? 250 : 99);
-  const calculateOriginalPrice = () => (isThreeMonths ? 399 : 199);
-
-  const currentPrice = calculatePrice();
-  const originalPrice = calculateOriginalPrice();
+  const currentPrice = isThreeMonths
+    ? PRICING_PLANS_CONFIG.threeMonths.price
+    : PRICING_PLANS_CONFIG.monthly.price;
 
   // SkillsCatalyst Placement Prep Features (Exact 9 Context Items)
   const features = [
@@ -148,51 +146,50 @@ export default function SkillsCatalystPricingSection() {
   };
 
   return (
-    <div className="px-4 pb-20 w-full mx-auto relative bg-transparent" ref={pricingRef}>
+    <section
+      data-testid="pricing-section"
+      className="px-4 pt-6 sm:pt-10 pb-24 w-full mx-auto relative bg-transparent"
+      ref={pricingRef}
+    >
       {/* Product Features & Pricing Switcher Grid */}
-      <div className="px-4 relative z-10">
+      <div className="px-2 sm:px-4 relative z-10">
         <div className="max-w-6xl mx-auto">
-          <div className="grid sm:grid-cols-2 md:gap-12 gap-8 items-center">
-            {/* Left: What's inside (Description shown down on mobile, left on desktop) */}
+          <div className="grid sm:grid-cols-2 lg:gap-16 md:gap-12 gap-10 items-start sm:items-center">
+            {/* Left: What's inside */}
             <div className="order-2 sm:order-1">
-              <TimelineContent
-                as="h3"
-                animationNum={0}
-                timelineRef={pricingRef}
-                customVariants={revealVariants}
-                className="text-3xl font-medium text-gray-900 mb-6"
-              >
-                What&apos;s inside
-              </TimelineContent>
+              <SmoothReveal y={20} duration={0.6}>
+                <h3 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-7">
+                  What&apos;s inside
+                </h3>
+              </SmoothReveal>
 
               <div className="space-y-4">
                 {features.map((feature, index) => (
-                  <TimelineContent
-                    key={index}
-                    as="div"
-                    animationNum={1 + index}
-                    timelineRef={pricingRef}
-                    customVariants={timelineVaraints}
+                  <SmoothReveal
+                    key={feature}
+                    delay={0.04 * index}
+                    y={16}
+                    duration={0.55}
                     className="flex items-center"
                   >
-                    <div className="w-6 h-6 bg-blue-500 shadow-md shadow-blue-500 rounded-full flex items-center justify-center mr-3 shrink-0">
-                      <CheckCheck className="h-4 w-4 text-white" />
+                    <div className="w-6 h-6 bg-[#D5FF38] border border-[#121418]/15 rounded-full flex items-center justify-center mr-3.5 shrink-0">
+                      <CheckCheck className="h-3.5 w-3.5 text-[#121418] stroke-[2.5]" />
                     </div>
-                    <span className="text-gray-700">{feature}</span>
-                  </TimelineContent>
+                    <span className="text-slate-700 font-medium text-sm sm:text-base leading-snug">
+                      {feature}
+                    </span>
+                  </SmoothReveal>
                 ))}
               </div>
             </div>
 
-            {/* Right: Switcher & Pricing Purchase (Shown first on mobile, right on desktop) */}
-            <div className="space-y-8 order-1 sm:order-2">
-              <TimelineContent
-                as="div"
-                animationNum={1}
-                timelineRef={pricingRef}
-                customVariants={revealVariants}
-              >
-                <h4 className="font-semibold text-gray-900 mb-2">
+            {/* Right: Switcher & Pricing Purchase */}
+            <motion.div
+              style={{ y: shouldReduceMotion ? 0 : panelDriftY }}
+              className="space-y-8 order-1 sm:order-2 will-change-transform"
+            >
+              <SmoothReveal delay={0.06} y={20} duration={0.6}>
+                <h4 className="font-bold text-slate-900 mb-3 text-sm sm:text-base tracking-tight">
                   Plan Duration
                 </h4>
                 <PricingSwitch
@@ -201,46 +198,40 @@ export default function SkillsCatalystPricingSection() {
                   onSwitch={toggleDuration}
                   className="grid grid-cols-2 w-full"
                 />
-              </TimelineContent>
+              </SmoothReveal>
 
-              <TimelineContent
-                as="div"
-                animationNum={2}
-                timelineRef={pricingRef}
-                customVariants={revealVariants}
-                className="text-center grid grid-cols-2 items-center gap-2 px-2"
+              <SmoothReveal
+                delay={0.14}
+                y={20}
+                duration={0.6}
+                className="flex flex-col xs:flex-row sm:grid sm:grid-cols-2 items-start sm:items-center gap-5 sm:gap-4 px-1"
               >
-                <div className="flex items-center mb-4">
-                  <span className="text-4xl sm:text-5xl font-semibold text-gray-900 flex items-baseline">
+                <div className="flex items-baseline">
+                  <span
+                    data-testid="pricing-current-price"
+                    className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 flex items-baseline"
+                  >
                     <span>₹</span>
                     <NumberFlow
                       value={currentPrice}
-                      className="text-4xl sm:text-5xl font-semibold"
-                    />
-                  </span>
-                  <span className="text-lg sm:text-xl text-gray-600 line-through ml-2 relative before:content-[''] before:absolute before:left-0 before:top-3.5 before:w-full before:h-0.5 before:bg-gray-800 before:z-10 flex items-baseline">
-                    <span>₹</span>
-                    <NumberFlow
-                      value={originalPrice}
-                      className="text-lg sm:text-xl font-semibold line-through"
+                      className="text-4xl sm:text-5xl font-black tabular-nums"
                     />
                   </span>
                 </div>
-                <TimelineContent
-                  as="button"
-                  animationNum={3}
-                  timelineRef={pricingRef}
-                  customVariants={revealVariants}
+
+                <button
+                  type="button"
                   onClick={handlePurchase}
-                  className="text-white text-xl font-semibold h-10 sm:h-16 w-full rounded-full border-4 shadow-sm shadow-blue-600 border-blue-600 bg-gradient-to-t from-blue-600 via-blue-500 to-blue-600 cursor-pointer flex items-center justify-center transition-transform active:scale-95"
+                  data-testid="pricing-purchase-btn"
+                  className="bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418] text-lg sm:text-xl font-extrabold h-13 sm:h-16 w-full rounded-full border-2 border-[#121418] cursor-pointer flex items-center justify-center transition-colors active:scale-95"
                 >
                   Purchase
-                </TimelineContent>
-              </TimelineContent>
-            </div>
+                </button>
+              </SmoothReveal>
+            </motion.div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
