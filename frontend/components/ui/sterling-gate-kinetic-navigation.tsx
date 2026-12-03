@@ -688,8 +688,7 @@ export function Component({
                     type="button"
                     onClick={async () => {
                       closeMenu();
-                      if (logout) logout();
-                      router.push("/login");
+                      if (logout) await logout();
                     }}
                     aria-label="Sign out"
                     className="p-2 rounded-xl bg-slate-100 dark:bg-[#18191E] hover:bg-red-50 dark:hover:bg-red-950/50 text-slate-700 dark:text-neutral-300 hover:text-red-600 dark:hover:text-red-400 transition-colors border border-slate-200/60 dark:border-[#24271F] hover:border-red-200 dark:hover:border-red-800/50"

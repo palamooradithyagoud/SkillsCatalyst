@@ -35,13 +35,27 @@ describe("Navigation Performance & Auth Middleware Optimizations Suite", () => {
     const pubRes = await updateSession(buildReq("/pricing"));
     assert.equal(pubRes.headers.get("location"), null);
 
-    // Protected route without sb- cookie redirects immediately to /login
-    const privRes = await updateSession(buildReq("/explore"));
-    assert.ok(privRes.headers.get("location")?.includes("/login"));
+    // Cookieless landing route returns immediately without redirect
+    const landingRes = await updateSession(buildReq("/"));
+    assert.equal(landingRes.headers.get("location"), null);
+
+    // Protected routes without sb- cookie redirect immediately to /login
+    for (const protectedPath of ["/explore", "/tasks", "/practice", "/notifications"]) {
+      const privRes = await updateSession(buildReq(protectedPath));
+      assert.ok(
+        privRes.headers.get("location")?.includes("/login"),
+        `${protectedPath} without sb- cookie must redirect to /login`
+      );
+    }
 
     // Admin route without sb- cookie redirects immediately to /login
     const adminRes = await updateSession(buildReq("/admin"));
     assert.ok(adminRes.headers.get("location")?.includes("/login"));
+
+    assert.ok(
+      mwSrc.includes("isLandingPage") && mwSrc.includes("(isAuthPage || isLandingPage)"),
+      "Middleware must redirect authenticated landing page visits directly to /dashboard"
+    );
   });
 
   it("avoids Explore tab server round-trips and sidebar prefetch stampedes", () => {

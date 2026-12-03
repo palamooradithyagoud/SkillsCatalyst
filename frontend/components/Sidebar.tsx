@@ -237,8 +237,7 @@ export default function Sidebar() {
       href: "#",
       icon: LogOut,
       onClick: () => {
-        logout();
-        router.push("/login");
+        void logout();
       },
     },
   ];

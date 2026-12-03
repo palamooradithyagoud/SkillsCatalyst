@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
@@ -24,6 +24,7 @@ export interface UserSession {
 interface AuthContextValue {
   session: UserSession | null;
   isLoading: boolean;
+  isLoggingOut: boolean;
   unverifiedEmail: string | null;
   role: UserRole;
   isOwner: boolean;
@@ -31,7 +32,7 @@ interface AuthContextValue {
   appMode: AppMode;
   setAppMode: (mode: AppMode) => void;
   login: (email: string, userId: string, name?: string, role?: UserRole) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   clearUnverifiedEmail: () => void;
   setUnverifiedEmail: (email: string | null) => void;
 }
@@ -39,6 +40,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({
   session: null,
   isLoading: true,
+  isLoggingOut: false,
   unverifiedEmail: null,
   role: "student",
   isOwner: false,
@@ -46,10 +48,57 @@ const AuthContext = createContext<AuthContextValue>({
   appMode: "student",
   setAppMode: () => {},
   login: () => {},
-  logout: () => {},
+  logout: async () => {},
   clearUnverifiedEmail: () => {},
   setUnverifiedEmail: () => {},
 });
+
+function isPublicPathname(pathname: string | null): boolean {
+  if (!pathname) return false;
+  const isCareerPathPage = pathname === "/career-path" || pathname.startsWith("/career-path/");
+  return (
+    pathname === "/login" ||
+    pathname === "/" ||
+    pathname === "/signup" ||
+    pathname === "/reset-password" ||
+    pathname === "/pricing" ||
+    pathname.startsWith("/pricing/") ||
+    isCareerPathPage ||
+    pathname.startsWith("/verify") ||
+    pathname.startsWith("/certificate-preview") ||
+    pathname.startsWith("/career/resume-builder") ||
+    pathname.startsWith("/privacy") ||
+    pathname.startsWith("/terms") ||
+    pathname.startsWith("/cookie") ||
+    pathname.startsWith("/support") ||
+    pathname.startsWith("/ai-mentor")
+  );
+}
+
+function clearSupabaseAuthCookies(): void {
+  if (typeof document === "undefined") return;
+  try {
+    const cookies = document.cookie ? document.cookie.split(";") : [];
+    const hostname = typeof window !== "undefined" ? window.location.hostname : "";
+    const hostParts = hostname ? hostname.split(".") : [];
+    const domainCandidates = ["", hostname];
+    if (hostParts.length >= 2) {
+      const apex = hostParts.slice(-2).join(".");
+      domainCandidates.push(`.${apex}`, apex);
+    }
+
+    for (const cookie of cookies) {
+      const eqIdx = cookie.indexOf("=");
+      const name = (eqIdx >= 0 ? cookie.slice(0, eqIdx) : cookie).trim();
+      if (!name || (!name.startsWith("sb-") && name !== "sc_recovery_flow")) continue;
+
+      for (const domain of domainCandidates) {
+        const domainAttr = domain ? `; domain=${domain}` : "";
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/${domainAttr}`;
+      }
+    }
+  } catch {}
+}
 
 // In-memory set to prevent duplicate dispatches caused by React re-renders in the same session
 const _welcomeEmailDispatched = new Set<string>();
@@ -133,6 +182,8 @@ async function syncUserToSupabase(
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<UserSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const isLoggingOutRef = useRef(false);
   const [unverifiedEmail, setUnverifiedEmailState] = useState<string | null>(null);
   const [appMode, setAppModeState] = useState<AppMode>("student");
   const router = useRouter();
@@ -309,7 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event: AuthChangeEvent, supaSession: Session | null) => {
-      if (!mounted) return;
+      if (!mounted || isLoggingOutRef.current) return;
 
       if (supaSession?.user) {
         await applySupabaseUser(supaSession.user);
@@ -327,34 +378,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Strict route guard
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isLoggingOutRef.current) return;
 
     const isLoginPage = pathname === "/login";
-    const isLandingPage = pathname === "/";
     const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
-    const isVerifyPage = pathname.startsWith("/verify");
-    const isPreviewPage = pathname.startsWith("/certificate-preview");
-    const isResumeBuilderPage = pathname.startsWith("/career/resume-builder");
-    const isLegalPage =
-      pathname.startsWith("/privacy") ||
-      pathname.startsWith("/terms") ||
-      pathname.startsWith("/cookie") ||
-      pathname.startsWith("/support");
     const isResetPasswordPage = pathname === "/reset-password";
-    const isAiMentorPage = pathname.startsWith("/ai-mentor");
-    const isPricingPage = pathname === "/pricing" || pathname.startsWith("/pricing/");
-    const isCareerPathPage = pathname === "/career-path" || pathname.startsWith("/career-path/");
-    const isPublicPage =
-      isLoginPage ||
-      isLandingPage ||
-      isPricingPage ||
-      isCareerPathPage ||
-      isVerifyPage ||
-      isPreviewPage ||
-      isResumeBuilderPage ||
-      isLegalPage ||
-      isResetPasswordPage ||
-      isAiMentorPage;
+    const isPublicPage = isPublicPathname(pathname);
 
     const hasRecoveryCookie = typeof document !== "undefined" && document.cookie.includes("sc_recovery_flow=true");
     const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
@@ -414,14 +443,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
   const logout = useCallback(async () => {
-    clearSessionLocal();
+    if (isLoggingOutRef.current) return;
+    isLoggingOutRef.current = true;
+    setIsLoggingOut(true);
+    setIsLoading(true);
     try {
       queryClient.clear();
-      await supabase.auth.signOut();
+      // Complete local/session signOut (with timeout fallback) BEFORE navigating to /login so middleware never sees stale sb-* cookies
+      await Promise.race([
+        supabase.auth.signOut({ scope: "local" }).catch(() => {}),
+        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+      ]);
     } catch {}
-    setSession(null);
+    clearSupabaseAuthCookies();
+    clearSessionLocal();
     setAppModeState("student");
     setUnverifiedEmailState(null);
+    if (typeof window !== "undefined") {
+      window.location.replace("/login");
+      return;
+    }
     router.replace("/login");
   }, [router, queryClient, clearSessionLocal]);
 
@@ -439,6 +480,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const contextValue: AuthContextValue = {
     session,
     isLoading,
+    isLoggingOut,
     unverifiedEmail,
     role: session?.role || "student",
     isOwner,
@@ -451,21 +493,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUnverifiedEmail,
   };
 
-  // On /login, / landing page, /pricing, /career-path, /career/resume-builder, and legal pages: ALWAYS render children immediately
-  if (
-    pathname === "/login" ||
-    pathname === "/" ||
-    pathname === "/pricing" ||
-    pathname.startsWith("/pricing/") ||
-    pathname === "/career-path" ||
-    pathname.startsWith("/career-path/") ||
-    pathname.startsWith("/career/resume-builder") ||
-    pathname.startsWith("/privacy") ||
-    pathname.startsWith("/terms") ||
-    pathname.startsWith("/cookie") ||
-    pathname.startsWith("/support") ||
-    pathname.startsWith("/verify")
-  ) {
+  if (isLoggingOut && pathname !== "/login") {
+    return (
+      <AuthContext.Provider value={contextValue}>
+        <div className="min-h-screen w-full bg-white dark:bg-[#06070d]" />
+      </AuthContext.Provider>
+    );
+  }
+
+  // On public pages (/login, /, /pricing, /career-path, /career/resume-builder, /ai-mentor, /reset-password, legal): render children immediately
+  if (isPublicPathname(pathname)) {
     return (
       <AuthContext.Provider value={contextValue}>
         {children}
@@ -473,11 +510,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // On protected pages: if loading or unauthenticated, render provider tree while router handles redirect
-  if (isLoading || !session) {
+  // On protected pages: if auth finished with no session, hold dark guard while redirect to /login executes (prevents Guest User UI)
+  if (!isLoading && !session) {
     return (
       <AuthContext.Provider value={contextValue}>
-        {children}
+        <div className="min-h-screen w-full bg-white dark:bg-[#06070d]" />
       </AuthContext.Provider>
     );
   }

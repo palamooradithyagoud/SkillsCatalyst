@@ -11,10 +11,12 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
+  const isLandingPage = pathname === "/";
   const isAuthPage = pathname === "/login";
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isExplicitProtectedRoute =
     pathname === "/dashboard" || pathname.startsWith("/dashboard/") ||
+    pathname === "/tasks" || pathname.startsWith("/tasks/") ||
     pathname === "/learning" || pathname.startsWith("/learning/") ||
     pathname === "/roadmaps" || pathname.startsWith("/roadmaps/") ||
     pathname === "/skillbits" || pathname.startsWith("/skillbits/") ||
@@ -25,6 +27,8 @@ export async function updateSession(request: NextRequest) {
     pathname === "/analytics" || pathname.startsWith("/analytics/") ||
     pathname === "/certificates" || pathname.startsWith("/certificates/") ||
     pathname === "/explore" || pathname.startsWith("/explore/") ||
+    pathname === "/practice" || pathname.startsWith("/practice/") ||
+    pathname === "/notifications" || pathname.startsWith("/notifications/") ||
     pathname === "/resume-review" || pathname.startsWith("/resume-review/") ||
     (
       (pathname === "/career" || pathname.startsWith("/career/")) &&
@@ -32,7 +36,7 @@ export async function updateSession(request: NextRequest) {
     );
 
   // Fast path: public pages and API routes do not require middleware session verification
-  if (!isAdminRoute && !isExplicitProtectedRoute && !isAuthPage) {
+  if (!isAdminRoute && !isExplicitProtectedRoute && !isAuthPage && !isLandingPage) {
     return supabaseResponse;
   }
 
@@ -77,6 +81,16 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
+  const redirectWithCookies = (url: URL) => {
+    const redirectResponse = NextResponse.redirect(url);
+    if (typeof supabaseResponse.cookies?.getAll === "function") {
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        redirectResponse.cookies.set(cookie);
+      });
+    }
+    return redirectResponse;
+  };
+
   // 1. Admin route protection: always verify authoritatively via getUser() on Supabase Auth server
   if (isAdminRoute) {
     const {
@@ -87,7 +101,7 @@ export async function updateSession(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/login";
       url.searchParams.set("next", pathname);
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url);
     }
 
     const userRole = (user.app_metadata?.role || "").toString().toLowerCase();
@@ -95,7 +109,7 @@ export async function updateSession(request: NextRequest) {
     if (!isAuthorized) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url);
     }
 
     return supabaseResponse;
@@ -110,19 +124,19 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    return redirectWithCookies(url);
   }
 
   // 2b. Recovery containment check: contain active recovery sessions to password reset until completed
-  if (hasVerifiedSession && isExplicitProtectedRoute && request.cookies.get("sc_recovery_flow")?.value === "true") {
+  if (hasVerifiedSession && (isExplicitProtectedRoute || isLandingPage) && request.cookies.get("sc_recovery_flow")?.value === "true") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("mode", "reset");
-    return NextResponse.redirect(url);
+    return redirectWithCookies(url);
   }
 
-  // 3. If already authenticated and accessing login page, redirect to dashboard UNLESS in recovery reset mode
-  if (hasVerifiedSession && isAuthPage) {
+  // 3. If already authenticated and accessing landing page or login page, redirect to dashboard UNLESS in recovery reset mode
+  if (hasVerifiedSession && (isAuthPage || isLandingPage)) {
     const isRecoveryMode =
       request.nextUrl.searchParams.get("mode") === "reset" ||
       request.cookies.get("sc_recovery_flow")?.value === "true";
@@ -130,7 +144,7 @@ export async function updateSession(request: NextRequest) {
     if (!isRecoveryMode) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url);
     }
   }
 

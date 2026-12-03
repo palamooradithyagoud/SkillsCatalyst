@@ -1752,8 +1752,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => {
                   setIsMobileSettingsOpen(false);
-                  if (logout) logout();
-                  router.push("/login");
+                  if (logout) void logout();
                 }}
                 className="w-full py-3.5 px-6 rounded-2xl bg-white hover:bg-neutral-100 text-[#DF1C41] font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95 transition-all mt-6"
               >
