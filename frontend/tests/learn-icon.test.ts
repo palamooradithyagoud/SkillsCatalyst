@@ -19,11 +19,10 @@ describe("Learn Notebook Spine Icon Suite", () => {
     assert.ok(src.includes("M 9 17.5 L 16 17.5"), "LearnIcon must render the inner page divider line");
   });
 
-  it("wires LearnIcon into CareerDownbar, Sidebar, DashboardMobileDock, MobileNav, MobileQuickDock, and KineticNav", () => {
+  it("wires LearnIcon into CareerDownbar, Sidebar, MobileNav, MobileQuickDock, and KineticNav", () => {
     const targets = [
       "components/career/CareerDownbar.tsx",
       "components/Sidebar.tsx",
-      "components/dashboard/DashboardMobileDock.tsx",
       "components/MobileNav.tsx",
       "components/MobileQuickDock.tsx",
       "components/ui/sterling-gate-kinetic-navigation.tsx",

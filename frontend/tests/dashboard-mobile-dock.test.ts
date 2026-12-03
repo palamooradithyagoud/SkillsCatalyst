@@ -39,16 +39,34 @@ describe("Dashboard Mobile Dock (Capsule + FAB) Suite", () => {
     assert.ok(content.includes("flex-col"), "Must stack icon on top and label underneath");
     assert.ok(content.includes("{item.name}"), "Must render labels underneath each item");
 
-    // Must define quick actions sheet
+    // Must define Career Companion bottom sheet & 2x2 quick actions grid
+    assert.ok(content.includes("Your Career"), "Must display Your Career headline in bottom sheet");
+    assert.ok(content.includes("Companion"), "Must display Companion highlighted headline in bottom sheet");
+    assert.ok(content.includes("Learn • Plan • Apply • Grow"), "Must display Career Companion subtitle");
+    assert.ok(content.includes("bg-[#161822]"), "Must style Career Companion card in dark charcoal");
+    assert.ok(content.includes("rgba(196,181,253"), "Must include left-side lilac gradient on Career Companion card");
+    assert.ok(content.includes("companionLilacBrush"), "Must use lilac gradient brush highlight behind Companion text");
+    assert.ok(content.includes("min-h-[60dvh]"), "Must size the Quick Actions bottom sheet generously");
+    assert.ok(!content.includes("ArrowRight"), "Must omit arrow buttons from action cards");
+    assert.ok(!content.includes("Briefcase"), "Must remove top-left briefcase header badge");
+    assert.ok(content.includes("/images/career-companion-girl.png"), "Must render girl companion illustration asset");
+    assert.ok(
+      fs.existsSync(path.join(process.cwd(), "public", "images", "career-companion-girl.png")),
+      "career-companion-girl.png asset must exist in public/images"
+    );
     assert.ok(content.includes("/ai-mentor"), "Must support AI Mentor quick action");
-    assert.ok(content.includes("/tasks"), "Must support To-Do Checklist quick action");
-    assert.ok(content.includes("/practice"), "Must support Daily Practice quick action");
-    assert.ok(content.includes("/learning"), "Must support Learning Tracks quick action");
-
-    // Quick action clean styling: no flower icon, no colored glass square tiles
-    assert.ok(!content.includes("Sparkles"), "Must remove flower/sparkles icon from Quick Actions header");
-    assert.ok(!content.includes("text-purple-400"), "Must remove colored glass tiles below the icons");
-    assert.ok(!content.includes("bg-purple-500/10"), "Must remove colored background below the icons");
+    assert.ok(content.includes("/tasks"), "Must support To-Do List quick action");
+    assert.ok(content.includes('title: "Jobs"') && content.includes("comingSoon: true"), "Jobs card must trigger Coming Soon state");
+    assert.ok(
+      content.includes('title: "Internships"') && content.includes("comingSoon: true"),
+      "Internships card must trigger Coming Soon state"
+    );
+    assert.ok(content.includes("Coming Soon"), "Must display Coming Soon feedback when Jobs or Internships is pressed");
+    assert.ok(!content.includes("Get personalized guidance, anytime"), "Must keep only card names without long subtitles");
+    assert.ok(!content.includes("Plan, track and get things done"), "Must keep only card names without long subtitles");
+    assert.ok(!content.includes("Explore job openings"), "Must keep only card names without long subtitles");
+    assert.ok(!content.includes("Find the right internships"), "Must keep only card names without long subtitles");
+    assert.ok(!content.includes("Sparkles"), "Must not use flower/sparkles icon in Quick Actions header");
 
     // Acid lime FAB without glow effect
     assert.ok(content.includes("#D5FF38"), "Must use acid lime color #D5FF38 for FAB button");
