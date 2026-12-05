@@ -1471,4 +1471,136 @@ input:-webkit-autofill:active {
   pointer-events: none !important;
 }
 
+/* ────────────── FRAMER STORY EFFECTS (Tech News & Stories) ────────────── */
+.sc-fs-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.sc-fs-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.sc-fs-thumb-ring {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease;
+}
+
+.sc-fs-thumb-ring:hover {
+  transform: scale(1.06);
+}
+
+.sc-fs-icon-btn {
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  will-change: transform;
+}
+
+.sc-fs-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.26) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  transform: translateZ(0) scale(1.05);
+}
+
+.sc-fs-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 30;
+  pointer-events: auto;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.sc-fs-nav:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.sc-fs-nav-left {
+  left: 18px;
+}
+
+.sc-fs-nav-right {
+  right: 18px;
+}
+
+@media (min-width: 768px) {
+  .sc-fs-nav {
+    display: inline-flex;
+  }
+}
+
+.sc-fs-cta-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(213, 255, 56, 0.18), rgba(255, 255, 255, 0));
+  transform: translateX(-100%);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+
+a:hover .sc-fs-cta-shimmer,
+button:hover .sc-fs-cta-shimmer,
+.group:hover .sc-fs-cta-shimmer {
+  transform: translateX(100%);
+}
+
+@keyframes sc-fs-heart-burst {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.36);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.sc-fs-heart-burst {
+  animation: sc-fs-heart-burst 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes sc-fs-media-zoom {
+  0% {
+    transform: scale(1) translateZ(0);
+  }
+  50% {
+    transform: scale(1.06) translateZ(0);
+  }
+  100% {
+    transform: scale(1) translateZ(0);
+  }
+}
+
+.sc-fs-media-img {
+  animation-name: sc-fs-media-zoom;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-fs-media-img,
+  .sc-fs-heart-burst {
+    animation: none !important;
+  }
+  .sc-fs-thumb-ring,
+  .sc-fs-nav,
+  .sc-fs-icon-btn {
+    transition: none !important;
+  }
+}
+
+
 

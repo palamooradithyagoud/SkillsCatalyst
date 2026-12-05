@@ -2,18 +2,21 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   X,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock,
   Pause,
+  Play,
+  Heart,
+  ArrowUpRight,
 } from "lucide-react";
 import type { GroupedTechNewsSource, TechNewsStory } from "@/types/tech_news";
-import { TechNewsStoryProgress } from "./TechNewsStoryProgress";
 import { useWatchedStories } from "@/hooks/useWatchedStories";
 
 interface TechNewsStoryViewerProps {
@@ -22,6 +25,10 @@ interface TechNewsStoryViewerProps {
   initialStoryIndex?: number;
   onClose: () => void;
 }
+
+const SLIDE_DURATION_MS = 12000;
+const HOLD_TO_PAUSE_MS = 200;
+const FRAMER_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function getHoursRemaining(visibleUntil?: string | null): string {
   if (!visibleUntil) return "48h window";
@@ -51,79 +58,133 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
   onClose,
 }) => {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const { markStoryAsWatched } = useWatchedStories();
+
   const [mounted, setMounted] = useState(false);
   const [sourceIdx, setSourceIdx] = useState(initialSourceIndex);
   const [storyIdx, setStoryIdx] = useState(initialStoryIndex);
-  const [isPaused, setIsPaused] = useState(false);
+  const [isManualPaused, setIsManualPaused] = useState(false);
+  const [isHolding, setIsHolding] = useState(false);
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [bgLoaded, setBgLoaded] = useState(false);
   const [coverError, setCoverError] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
-  // Clean up body overflow and mount safely
+  const isManualPausedRef = useRef(false);
+  const isHoldingRef = useRef(false);
+  const holdActivatedRef = useRef(false);
+  const holdTimeoutRef = useRef<number | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const barsRef = useRef<(HTMLDivElement | null)[]>([]);
+  const rafRef = useRef<number | null>(null);
+  const startTimeRef = useRef(0);
+  const pausedAtRef = useRef(0);
+  const heartWrapRef = useRef<HTMLSpanElement>(null);
+  const touchStartY = useRef<number>(0);
+  const touchStartX = useRef<number>(0);
+
+  useEffect(() => {
+    isManualPausedRef.current = isManualPaused;
+  }, [isManualPaused]);
+
   useEffect(() => {
     setMounted(true);
     if (typeof document !== "undefined") {
-      document.body.style.overflow = "";
+      document.body.style.overflow = "hidden";
+      document.body.setAttribute("data-hide-bottombar", "true");
+      document.body.setAttribute("data-hide-appbars", "true");
     }
     return () => {
       setMounted(false);
       if (typeof document !== "undefined") {
         document.body.style.overflow = "";
+        document.body.removeAttribute("data-hide-bottombar");
+        document.body.removeAttribute("data-hide-appbars");
       }
     };
   }, []);
 
-  const currentSource: GroupedTechNewsSource | undefined = sources[sourceIdx];
+  const currentSource: GroupedTechNewsSource | undefined =
+    sources[Math.max(0, Math.min(sources.length - 1, sourceIdx))];
   const stories: TechNewsStory[] = currentSource?.stories || [];
-  const currentStory: TechNewsStory | undefined = stories[storyIdx];
+  const currentStory: TechNewsStory | undefined =
+    stories[Math.max(0, Math.min(stories.length - 1, storyIdx))];
 
-  // Mark current story as watched when viewed
+  const currentCoverUrl = !coverError ? currentStory?.cover_image_url || "" : "";
+  const isLiked = currentStory ? Boolean(likedIds[currentStory.id]) : false;
+
+  // Mark viewed & reset per-slide transition states
   useEffect(() => {
+    setMediaLoaded(false);
     if (currentStory?.id) {
       markStoryAsWatched(currentStory.id);
     }
-  }, [currentStory?.id, markStoryAsWatched]);
+  }, [currentStory?.id, storyIdx, sourceIdx, markStoryAsWatched]);
+
+  // Preload active ambient background & next slide artwork seamlessly
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!currentCoverUrl) {
+      setBgLoaded(true);
+      setMediaLoaded(true);
+    } else {
+      setBgLoaded(false);
+      const bgImg = new window.Image();
+      bgImg.decoding = "async";
+      bgImg.onload = () => setBgLoaded(true);
+      bgImg.onerror = () => setBgLoaded(true);
+      bgImg.src = currentCoverUrl;
+    }
+
+    const nextInSource = stories[storyIdx + 1]?.cover_image_url;
+    const nextChannelCover = sources[sourceIdx + 1]?.stories?.[0]?.cover_image_url;
+    for (const preloadUrl of [nextInSource, nextChannelCover]) {
+      if (preloadUrl) {
+        const pre = new window.Image();
+        pre.decoding = "async";
+        pre.src = preloadUrl;
+      }
+    }
+  }, [currentCoverUrl, stories, storyIdx, sources, sourceIdx]);
+
+  const stopRaf = useCallback(() => {
+    if (rafRef.current != null && typeof window !== "undefined") {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const updateBarsImmediate = useCallback(
+    (progress01: number) => {
+      for (let i = 0; i < stories.length; i++) {
+        const el = barsRef.current[i];
+        if (!el) continue;
+        let width = 0;
+        if (i < storyIdx) width = 100;
+        else if (i === storyIdx) width = Math.max(0, Math.min(100, progress01 * 100));
+        el.style.width = `${width}%`;
+      }
+    },
+    [stories.length, storyIdx]
+  );
 
   const handleRedirectToNews = useCallback(() => {
     if (!currentStory?.id) return;
+    stopRaf();
     markStoryAsWatched(currentStory.id);
     onClose();
     router.push(`/tech-news/${currentStory.id}`);
-  }, [currentStory?.id, markStoryAsWatched, onClose, router]);
+  }, [currentStory?.id, markStoryAsWatched, onClose, router, stopRaf]);
 
-  // Touch tracking for swipe-up (to read) and swipe-down (to dismiss)
-  const touchStartY = useRef<number>(0);
-  const touchStartX = useRef<number>(0);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setIsPaused(true);
-    touchStartY.current = e.touches[0].clientY;
-    touchStartX.current = e.touches[0].clientX;
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    setIsPaused(false);
-    const touchEndY = e.changedTouches[0].clientY;
-    const touchEndX = e.changedTouches[0].clientX;
-    const diffY = touchEndY - touchStartY.current;
-    const diffX = touchEndX - touchStartX.current;
-
-    // Dominant vertical gesture
-    if (Math.abs(diffY) > Math.abs(diffX)) {
-      if (diffY < -50) {
-        // Swipe up gesture triggers direct navigation into Tech News
-        handleRedirectToNews();
-        return;
-      } else if (diffY > 80) {
-        // Swipe down gesture dismisses viewer
-        onClose();
-        return;
-      }
-    }
-  };
-
-  // Navigate to next story or next source
   const handleNext = useCallback(() => {
+    stopRaf();
+    const currentBar = barsRef.current[storyIdx];
+    if (currentBar) currentBar.style.width = "100%";
+
+    setIsManualPaused(false);
     if (currentStory?.id) {
       markStoryAsWatched(currentStory.id);
     }
@@ -136,13 +197,25 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
       setCoverError(false);
       setLogoError(false);
     } else {
-      // Reached the end of all stories in all sources
       onClose();
     }
-  }, [currentStory?.id, markStoryAsWatched, storyIdx, stories.length, sourceIdx, sources.length, onClose]);
+  }, [
+    currentStory?.id,
+    markStoryAsWatched,
+    onClose,
+    sourceIdx,
+    sources.length,
+    stopRaf,
+    stories.length,
+    storyIdx,
+  ]);
 
-  // Navigate to previous story or previous source
   const handlePrev = useCallback(() => {
+    stopRaf();
+    const currentBar = barsRef.current[storyIdx];
+    if (currentBar) currentBar.style.width = "0%";
+
+    setIsManualPaused(false);
     if (storyIdx > 0) {
       setStoryIdx((prev) => prev - 1);
       setCoverError(false);
@@ -153,10 +226,56 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
       setStoryIdx(prevStoriesCount - 1);
       setCoverError(false);
       setLogoError(false);
+    } else {
+      startTimeRef.current = Date.now();
+      pausedAtRef.current = 0;
+      updateBarsImmediate(0);
     }
-  }, [storyIdx, sourceIdx, sources]);
+  }, [sourceIdx, sources, stopRaf, storyIdx, updateBarsImmediate]);
 
-  // Keyboard accessibility: Left, Right, Up, Escape
+  // 60fps RAF segmented story progress timer
+  useEffect(() => {
+    if (!mounted || !currentStory || typeof window === "undefined") {
+      stopRaf();
+      return;
+    }
+
+    holdActivatedRef.current = false;
+    isHoldingRef.current = false;
+    pausedAtRef.current = 0;
+    startTimeRef.current = Date.now();
+    updateBarsImmediate(0);
+
+    const tick = () => {
+      if (isHoldingRef.current || isManualPausedRef.current) {
+        if (pausedAtRef.current === 0) pausedAtRef.current = Date.now();
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+      if (pausedAtRef.current > 0) {
+        startTimeRef.current += Date.now() - pausedAtRef.current;
+        pausedAtRef.current = 0;
+      }
+      const progress = Math.min(1, (Date.now() - startTimeRef.current) / SLIDE_DURATION_MS);
+      updateBarsImmediate(progress);
+      if (progress >= 1) {
+        handleNext();
+        return;
+      }
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+    return () => {
+      stopRaf();
+      if (holdTimeoutRef.current !== null) {
+        window.clearTimeout(holdTimeoutRef.current);
+        holdTimeoutRef.current = null;
+      }
+    };
+  }, [mounted, currentStory, storyIdx, sourceIdx, handleNext, stopRaf, updateBarsImmediate]);
+
+  // Keyboard accessibility: Escape, Left, Right, Up, Space
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -168,7 +287,8 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
       } else if (e.key === "ArrowUp") {
         handleRedirectToNews();
       } else if (e.key === " ") {
-        setIsPaused((p) => !p);
+        e.preventDefault();
+        setIsManualPaused((p) => !p);
       }
     };
 
@@ -176,214 +296,382 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleNext, handlePrev, handleRedirectToNews, onClose]);
 
+  const handleHoldStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    touchStartY.current = e.clientY;
+    touchStartX.current = e.clientX;
+    isHoldingRef.current = true;
+    holdActivatedRef.current = false;
+    setIsHolding(true);
+
+    if (holdTimeoutRef.current !== null) {
+      window.clearTimeout(holdTimeoutRef.current);
+    }
+    holdTimeoutRef.current = window.setTimeout(() => {
+      holdActivatedRef.current = true;
+      if (cardRef.current && !shouldReduceMotion) {
+        cardRef.current.style.transition = "transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)";
+        cardRef.current.style.transform = "scale(0.98)";
+      }
+    }, HOLD_TO_PAUSE_MS);
+  };
+
+  const handleHoldEnd = (e: React.PointerEvent<HTMLDivElement>, isRightZone: boolean) => {
+    e.stopPropagation();
+    if (holdTimeoutRef.current !== null) {
+      window.clearTimeout(holdTimeoutRef.current);
+      holdTimeoutRef.current = null;
+    }
+    if (cardRef.current) {
+      cardRef.current.style.transition = "transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)";
+      cardRef.current.style.transform = "scale(1)";
+    }
+
+    const diffY = e.clientY - touchStartY.current;
+    const diffX = e.clientX - touchStartX.current;
+    const wasHoldPause = holdActivatedRef.current;
+
+    isHoldingRef.current = false;
+    holdActivatedRef.current = false;
+    setIsHolding(false);
+
+    // Dominant vertical swipe gesture (up -> read briefing, down -> dismiss)
+    if (Math.abs(diffY) > Math.abs(diffX) && Math.abs(diffY) > 50) {
+      if (diffY < -50) {
+        handleRedirectToNews();
+        return;
+      }
+      if (diffY > 80) {
+        onClose();
+        return;
+      }
+    }
+
+    if (!wasHoldPause && !isManualPaused) {
+      if (isRightZone) handleNext();
+      else handlePrev();
+    }
+  };
+
+  const handleLikeToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!currentStory) return;
+    const nextLiked = !isLiked;
+    setLikedIds((prev) => ({ ...prev, [currentStory.id]: nextLiked }));
+    if (nextLiked && heartWrapRef.current) {
+      heartWrapRef.current.classList.remove("sc-fs-heart-burst");
+      void heartWrapRef.current.offsetWidth;
+      heartWrapRef.current.classList.add("sc-fs-heart-burst");
+    }
+  };
+
   if (!mounted || !currentSource || !currentStory) {
     return null;
   }
 
   const hoursRemaining = getHoursRemaining(currentStory.visible_until);
   const timeAgo = getRelativeTime(currentStory.published_at || currentStory.created_at);
+  const slideDurationSec = SLIDE_DURATION_MS / 1000;
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${currentSource.name} Tech News Story`}
-      onClick={onClose}
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/90 backdrop-blur-2xl p-2 sm:p-4 select-none animate-in fade-in duration-200"
-    >
-      {/* Desktop Floating Close Button */}
-      <button
-        onClick={onClose}
-        aria-label="Close story viewer"
-        className="hidden md:flex absolute top-5 right-6 z-[100000] w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 border border-white/20 text-white items-center justify-center cursor-pointer transition-all hover:scale-105 shadow-xl"
-      >
-        <X className="w-5 h-5" />
-      </button>
-
-      {/* Desktop Prev Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handlePrev();
+    <AnimatePresence>
+      <motion.div
+        ref={overlayRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${currentSource.name} Tech News Story`}
+        initial={shouldReduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.28, ease: FRAMER_EASE }}
+        onMouseDown={(e) => {
+          if (e.target === overlayRef.current) onClose();
         }}
-        disabled={sourceIdx === 0 && storyIdx === 0}
-        aria-label="Previous story"
-        className="hidden md:flex items-center justify-center w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white disabled:opacity-20 disabled:cursor-not-allowed transition-all mr-4 cursor-pointer focus:outline-none shrink-0"
+        className="fixed inset-0 z-[99999] flex items-center justify-center md:p-5 select-none bg-black/80"
       >
-        <ChevronLeft className="w-6 h-6" />
-      </button>
+        {/* Ambient Blurred Backdrop synced to active cover */}
+        {currentCoverUrl ? (
+          <motion.div
+            key={`bg-${currentStory.id}`}
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: bgLoaded ? 1 : 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, ease: FRAMER_EASE }}
+            className="absolute inset-0 bg-cover bg-center scale-110 blur-[28px] pointer-events-none"
+            style={{ backgroundImage: `url(${currentCoverUrl})` }}
+          />
+        ) : null}
+        <div aria-hidden="true" className="absolute inset-0 bg-black/55 pointer-events-none" />
 
-      {/* Main Story Phone / Card Frame */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[420px] h-[88vh] sm:h-[90vh] max-h-[740px] rounded-3xl overflow-hidden shadow-2xl bg-[#090D16] border border-white/10 flex flex-col justify-between"
-        onMouseDown={() => setIsPaused(true)}
-        onMouseUp={() => setIsPaused(false)}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* Background Visual Layer */}
-        <div className="absolute inset-0 z-0">
-          {currentStory.cover_image_url && !coverError ? (
-            <Image
-              src={currentStory.cover_image_url}
-              alt={currentStory.title || currentStory.headline || "Story Cover"}
-              fill
-              onError={() => setCoverError(true)}
-              className="object-cover"
-              priority
-              unoptimized
-            />
-          ) : (
-            // High-tech futuristic abstract gradient fallback
-            <div className="w-full h-full bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#311042] flex items-center justify-center p-6 text-center">
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-indigo-500/15 via-purple-500/10 to-transparent" />
-            </div>
-          )}
-          {/* Subtle gradient scrim overlays for top header and bottom swipe up */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-transparent to-black/80 pointer-events-none" />
-        </div>
+        {/* Desktop Side Chevron Controls (.sc-fs-nav) */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePrev();
+          }}
+          disabled={sourceIdx === 0 && storyIdx === 0}
+          aria-label="Previous story"
+          className="sc-fs-nav sc-fs-nav-left disabled:opacity-25 disabled:cursor-not-allowed"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
 
-        {/* ── TOP HEADER SECTION ── */}
-        <div className="relative z-20 flex flex-col space-y-2">
-          {/* Progress Bar Segments */}
-          <TechNewsStoryProgress
-            count={stories.length}
-            currentIndex={storyIdx}
-            isPaused={isPaused}
-            onComplete={handleNext}
-            durationMs={25000}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleNext();
+          }}
+          aria-label="Next story"
+          className="sc-fs-nav sc-fs-nav-right"
+        >
+          <ChevronRight className="w-5 h-5" />
+        </button>
+
+        {/* FramerStory Phone / Card Surface */}
+        <motion.div
+          ref={cardRef}
+          initial={shouldReduceMotion ? false : { scale: 0.95, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={shouldReduceMotion ? { opacity: 0 } : { scale: 0.95, opacity: 0 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.32, ease: FRAMER_EASE }}
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full h-full md:max-w-[400px] md:h-[92vh] md:max-h-[740px] rounded-none md:rounded-[32px] overflow-hidden bg-[#0B0D11] shadow-[0_28px_90px_rgba(0,0,0,0.72)] ring-1 ring-white/15 flex flex-col justify-between"
+        >
+          {/* Edge-to-Edge Media Layer with Ken Burns Zoom + Fade */}
+          <div className="absolute inset-0 z-0 bg-[#07080B] overflow-hidden">
+            {currentCoverUrl ? (
+              <motion.div
+                key={`media-${currentStory.id}`}
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: mediaLoaded ? 1 : 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, ease: FRAMER_EASE }}
+                className="w-full h-full relative"
+              >
+                <Image
+                  src={currentCoverUrl}
+                  alt={currentStory.title || currentStory.headline || "Story Cover"}
+                  fill
+                  priority
+                  unoptimized
+                  onLoad={() => setMediaLoaded(true)}
+                  onError={() => {
+                    setCoverError(true);
+                    setMediaLoaded(true);
+                  }}
+                  className="sc-fs-media-img object-cover"
+                  style={
+                    shouldReduceMotion
+                      ? { animationName: "none" }
+                      : {
+                          animationDuration: `${slideDurationSec}s`,
+                          animationPlayState: isManualPaused || isHolding ? "paused" : "running",
+                        }
+                  }
+                />
+              </motion.div>
+            ) : (
+              <div className="w-full h-full bg-[linear-gradient(145deg,#14171D_0%,#0B0D11_100%)]" />
+            )}
+          </div>
+
+          {/* FramerStory Top & Bottom Vignette Scrims */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/70 via-black/25 to-transparent pointer-events-none z-10"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/90 via-black/45 to-transparent pointer-events-none z-10"
           />
 
-          {/* Publisher Info & Close Button */}
-          <div className="flex items-center justify-between px-4 pt-2">
-            <div className="flex items-center gap-2.5">
-              {/* Publisher Avatar */}
-              <div className="w-9 h-9 rounded-full bg-slate-900 border border-white/20 p-0.5 overflow-hidden shadow-sm flex items-center justify-center">
-                {currentSource.logo_url && !logoError ? (
-                  <Image
-                    src={currentSource.logo_url}
-                    alt={currentSource.name}
-                    width={34}
-                    height={34}
-                    onError={() => setLogoError(true)}
-                    className="w-full h-full object-cover rounded-full"
-                    unoptimized
+          {/* Top 60fps Segmented Progress + Publisher Header */}
+          <div className="relative z-20 px-4 pt-3.5 pb-2 flex flex-col gap-3 pointer-events-auto">
+            <div
+              role="progressbar"
+              aria-label={`Story ${storyIdx + 1} of ${stories.length}`}
+              className="flex gap-1.5 h-1 w-full"
+            >
+              {stories.map((slide, i) => (
+                <div key={slide.id || i} className="flex-1 bg-white/25 rounded-full overflow-hidden">
+                  <div
+                    ref={(el) => {
+                      barsRef.current[i] = el;
+                    }}
+                    className="h-full bg-[#D5FF38] rounded-full shadow-[0_0_8px_rgba(213,255,56,0.45)]"
+                    style={{ width: i < storyIdx ? "100%" : "0%" }}
                   />
-                ) : (
-                  <div className="w-full h-full rounded-full bg-purple-900/60 flex items-center justify-center text-xs font-bold text-purple-200">
-                    {currentSource.name.slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold text-white tracking-tight drop-shadow">
-                    {currentSource.name}
-                  </span>
-                  <span className="text-white/60 text-xs">&bull;</span>
-                  <span className="text-xs text-white/70 font-medium">{timeAgo}</span>
                 </div>
-                {/* 48-Hour Active Badge */}
-                <div className="flex items-center gap-1 text-[11px] text-cyan-300 font-semibold drop-shadow-sm">
-                  <Clock className="w-3 h-3 text-cyan-400" />
-                  <span>{hoursRemaining}</span>
-                </div>
-              </div>
+              ))}
             </div>
 
-            {/* Top Right Controls: Pause Indicator & Close */}
-            <div className="flex items-center gap-2">
-              {isPaused && (
-                <div className="px-2 py-0.5 rounded-full bg-black/60 border border-white/20 text-white/80 text-[10px] font-semibold flex items-center gap-1 animate-pulse">
-                  <Pause className="w-2.5 h-2.5" />
-                  <span>Paused</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative w-9 h-9 rounded-full overflow-hidden border border-white/20 bg-white/15 backdrop-blur-md flex items-center justify-center shrink-0">
+                  {currentSource.logo_url && !logoError ? (
+                    <Image
+                      src={currentSource.logo_url}
+                      alt={currentSource.name}
+                      width={36}
+                      height={36}
+                      onError={() => setLogoError(true)}
+                      className="w-full h-full object-contain rounded-full bg-white p-0.5"
+                      unoptimized
+                    />
+                  ) : (
+                    <span className="text-[11px] font-black text-white">
+                      {currentSource.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
                 </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[14px] font-bold text-white tracking-tight truncate drop-shadow">
+                      {currentSource.name}
+                    </span>
+                    <span className="text-white/50 text-xs">&bull;</span>
+                    <span className="text-[11px] font-medium text-neutral-300 shrink-0">{timeAgo}</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[10.5px] font-semibold text-[#D5FF38] mt-0.5">
+                    <Clock className="w-2.5 h-2.5 shrink-0" />
+                    <span>{hoursRemaining}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsManualPaused((prev) => !prev);
+                  }}
+                  aria-label={isManualPaused ? "Play story" : "Pause story"}
+                  className="sc-fs-icon-btn w-9 h-9 rounded-full bg-white/15 border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+                >
+                  {isManualPaused ? (
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                  ) : (
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose();
+                  }}
+                  aria-label="Close story viewer"
+                  className="sc-fs-icon-btn w-9 h-9 rounded-full bg-white/15 border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Tap & Hold Navigation Zones (Left 33% Prev / Right 67% Next) */}
+          <div
+            className="absolute inset-0 z-15 flex"
+            onPointerLeave={() => {
+              if (!isHoldingRef.current) return;
+              isHoldingRef.current = false;
+              holdActivatedRef.current = false;
+              setIsHolding(false);
+              if (holdTimeoutRef.current !== null) {
+                window.clearTimeout(holdTimeoutRef.current);
+                holdTimeoutRef.current = null;
+              }
+              if (cardRef.current) {
+                cardRef.current.style.transition = "transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)";
+                cardRef.current.style.transform = "scale(1)";
+              }
+            }}
+          >
+            <div
+              role="button"
+              tabIndex={-1}
+              aria-label="Previous story tap zone"
+              className="w-1/3 h-full cursor-pointer"
+              onPointerDown={handleHoldStart}
+              onPointerUp={(e) => handleHoldEnd(e, false)}
+              onPointerCancel={() => {
+                isHoldingRef.current = false;
+                setIsHolding(false);
+              }}
+            />
+            <div
+              role="button"
+              tabIndex={-1}
+              aria-label="Next story tap zone"
+              className="w-2/3 h-full cursor-pointer"
+              onPointerDown={handleHoldStart}
+              onPointerUp={(e) => handleHoldEnd(e, true)}
+              onPointerCancel={() => {
+                isHoldingRef.current = false;
+                setIsHolding(false);
+              }}
+            />
+          </div>
+
+          {/* Bottom Caption + Frosted CTA Shimmer Pill & Heart Burst */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-20 px-4 pb-5 pt-3 space-y-3 pointer-events-auto"
+          >
+            <div className="space-y-1 pointer-events-none">
+              <h3 className="text-[15px] font-extrabold text-white leading-snug tracking-tight line-clamp-2 drop-shadow">
+                {currentStory.title || currentStory.headline}
+              </h3>
+              {(currentStory.summary || currentStory.why_it_matters) && (
+                <p className="text-xs text-neutral-300 leading-relaxed line-clamp-2 drop-shadow-sm">
+                  {currentStory.summary || currentStory.why_it_matters}
+                </p>
               )}
-              <button
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <Link
+                href={`/tech-news/${currentStory.id}`}
                 onClick={(e) => {
                   e.stopPropagation();
+                  markStoryAsWatched(currentStory.id);
                   onClose();
                 }}
-                aria-label="Close story viewer"
-                className="w-8 h-8 rounded-full bg-black/40 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+                aria-label="Read full story"
+                className="relative flex-1 h-11 rounded-full bg-white/14 hover:bg-white/22 border border-white/18 backdrop-blur-md flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-white overflow-hidden transition-colors"
               >
-                <X className="w-4 h-4" />
+                <div className="sc-fs-cta-shimmer" />
+                <span>Read Briefing</span>
+                <ArrowUpRight className="w-4 h-4 text-[#D5FF38]" aria-hidden="true" />
+              </Link>
+
+              <button
+                type="button"
+                id="like-btn"
+                onClick={handleLikeToggle}
+                aria-pressed={isLiked}
+                aria-label={isLiked ? "Unlike story" : "Like story"}
+                className={`sc-fs-icon-btn w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center cursor-pointer ${
+                  isLiked
+                    ? "bg-rose-500/20 border-rose-400/40 text-rose-400"
+                    : "bg-white/14 border-white/15 text-white"
+                }`}
+              >
+                <span ref={heartWrapRef} className="inline-flex">
+                  <Heart
+                    className={`w-4 h-4 ${isLiked ? "fill-rose-400 text-rose-400" : ""}`}
+                    aria-hidden="true"
+                  />
+                </span>
               </button>
             </div>
           </div>
-        </div>
-
-        {/* ── INTERACTIVE TAP ZONES ── */}
-        <div className="absolute top-20 bottom-28 inset-x-0 z-10 flex">
-          {/* Left 35% tap area: Previous */}
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              handlePrev();
-            }}
-            aria-label="Previous story tap zone"
-            className="w-[35%] h-full cursor-pointer"
-          />
-          {/* Right 65% tap area: Next */}
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              handleNext();
-            }}
-            aria-label="Next story tap zone"
-            className="w-[65%] h-full cursor-pointer"
-          />
-        </div>
-
-        {/* ── BOTTOM SWIPE UP REDIRECT SECTION ── */}
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="relative z-20 pb-8 pt-4 px-6 flex flex-col items-center justify-center text-center"
-        >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              handleRedirectToNews();
-            }}
-            aria-label="Swipe up to read full tech news"
-            className="group/swipe flex flex-col items-center gap-1.5 focus:outline-none transition-all duration-300 hover:-translate-y-1 active:scale-95 cursor-pointer"
-          >
-            {/* Animated Bouncing Upward Indicator */}
-            <div className="flex flex-col items-center -space-y-2 text-white/90 group-hover/swipe:text-purple-300 transition-colors">
-              <ChevronUp className="w-5 h-5 animate-bounce" />
-            </div>
-
-            {/* Glowing Glassmorphic Pill */}
-            <div className="px-5 py-2.5 rounded-full bg-black/40 hover:bg-black/60 active:bg-black/70 backdrop-blur-xl border border-white/25 group-hover/swipe:border-purple-400/60 shadow-[0_8px_30px_rgba(0,0,0,0.5)] group-hover/swipe:shadow-[0_0_25px_rgba(168,85,247,0.4)] flex items-center gap-2.5 transition-all duration-300">
-              <span className="text-xs sm:text-sm font-bold text-white tracking-wider uppercase">
-                Swipe Up
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-purple-400 group-hover/swipe:animate-ping" />
-              <span className="text-[11px] sm:text-xs font-semibold text-purple-200">
-                Read News
-              </span>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* Desktop Next Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handleNext();
-        }}
-        disabled={
-          sourceIdx === sources.length - 1 && storyIdx === stories.length - 1
-        }
-        aria-label="Next story"
-        className="hidden md:flex items-center justify-center w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white disabled:opacity-20 disabled:cursor-not-allowed transition-all ml-4 cursor-pointer focus:outline-none shrink-0"
-      >
-        <ChevronRight className="w-6 h-6" />
-      </button>
-    </div>,
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>,
     document.body
   );
 };
