@@ -54,6 +54,10 @@ describe("Dashboard Mobile Dock (Capsule + FAB) Suite", () => {
       fs.existsSync(path.join(process.cwd(), "public", "images", "career-companion-girl.png")),
       "career-companion-girl.png asset must exist in public/images"
     );
+    assert.ok(
+      content.includes("<motion.img") && content.includes("useReducedMotion"),
+      "Companion illustration must animate with Framer Motion pop-up + continuous motion and honor reduced motion"
+    );
     assert.ok(content.includes("/ai-mentor"), "Must support AI Mentor quick action");
     assert.ok(content.includes("/tasks"), "Must support To-Do List quick action");
     assert.ok(content.includes('title: "Jobs"') && content.includes("comingSoon: true"), "Jobs card must trigger Coming Soon state");

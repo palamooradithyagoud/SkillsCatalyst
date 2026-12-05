@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Plus,
   Clock,
@@ -141,6 +141,7 @@ const QUICK_ACTIONS: QuickActionCard[] = [
 export default function DashboardMobileDock({ className = "" }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
 
@@ -277,9 +278,28 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
                   </div>
 
                   {/* Micro Lilac Accent Rays left of character head */}
-                  <svg
+                  <motion.svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"
+                    initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.4, rotate: -14 }}
+                    animate={
+                      shouldReduceMotion
+                        ? { opacity: 1, scale: 1, rotate: 0 }
+                        : {
+                            opacity: [0, 1, 0.72, 1],
+                            scale: [0.4, 1.15, 0.96, 1.12, 0.96],
+                            rotate: [-14, 4, -4, 4, -4],
+                          }
+                    }
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : {
+                            opacity: { duration: 0.35, delay: 0.24 },
+                            scale: { duration: 2.6, repeat: Infinity, ease: "easeInOut", delay: 0.24 },
+                            rotate: { duration: 2.6, repeat: Infinity, ease: "easeInOut", delay: 0.24 },
+                          }
+                    }
                     className="absolute -top-6 right-[128px] min-[390px]:right-[142px] z-20 w-5 h-5 text-[#C4B5FD] pointer-events-none"
                     fill="none"
                     stroke="currentColor"
@@ -288,14 +308,44 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
                   >
                     <line x1="15" y1="4" x2="21" y2="9" />
                     <line x1="6" y1="13" x2="14" y2="14" />
-                  </svg>
+                  </motion.svg>
 
-                  {/* Overhanging Girl Illustration */}
-                  <img
-                    src="/images/career-companion-girl.png"
-                    alt="Student career companion"
-                    className="absolute bottom-0 right-1 z-20 w-[148px] min-[390px]:w-[162px] sm:w-[172px] h-auto object-contain pointer-events-none select-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
-                  />
+                  {/* Clipped bottom/sides frame (-top-20 lets head pop cleanly above card edge without bottom gap) */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 -top-24 z-20 overflow-hidden rounded-b-[26px]">
+                    <motion.div
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: 92, scale: 0.84 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={shouldReduceMotion ? undefined : { opacity: 0, y: 64, scale: 0.9 }}
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 360, damping: 18, mass: 0.82, delay: 0.12 }
+                      }
+                      style={{ transformOrigin: "bottom center" }}
+                      className="absolute -bottom-2.5 right-1 w-[148px] min-[390px]:w-[162px] sm:w-[172px]"
+                    >
+                      <motion.img
+                        src="/images/career-companion-girl.png"
+                        alt="Student career companion"
+                        animate={
+                          shouldReduceMotion
+                            ? undefined
+                            : {
+                                y: [0, -6, 0],
+                                rotate: [0, -1.5, 1.1, 0],
+                                scale: [1, 1.015, 1],
+                              }
+                        }
+                        transition={
+                          shouldReduceMotion
+                            ? undefined
+                            : { duration: 3.2, repeat: Infinity, ease: "easeInOut", delay: 0.45 }
+                        }
+                        style={{ transformOrigin: "bottom center" }}
+                        className="w-full h-auto object-contain select-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+                      />
+                    </motion.div>
+                  </div>
                 </div>
               </div>
 
