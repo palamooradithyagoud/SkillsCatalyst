@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use } from "react";
+import React, { use, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -10,11 +10,9 @@ import {
   ExternalLink,
   Clock,
   Building,
-  Sparkles,
-  AlertCircle,
+  Newspaper,
   Share2,
-  CheckCircle2,
-  Zap,
+  Check,
 } from "lucide-react";
 import { fetchStudentStoryById } from "@/lib/api/tech_news";
 import { PremiumLockCard } from "@/components/premium";
@@ -23,20 +21,130 @@ interface TechNewsDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-function getHoursRemaining(visibleUntil?: string | null): string {
-  if (!visibleUntil) return "48-Hour Story";
-  const diffMs = new Date(visibleUntil).getTime() - Date.now();
-  if (diffMs <= 0) return "Expired";
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours} hours remaining`;
-  return `${mins} minutes remaining`;
+function formatPublishedLabel(dateStr?: string | null): string | null {
+  if (!dateStr) return null;
+  try {
+    const dt = new Date(dateStr);
+    if (isNaN(dt.getTime())) return null;
+    return dt.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return null;
+  }
+}
+
+function getSafeExternalUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return null;
+}
+
+/** Renders bold **spans** safely in pure JSX without HTML injection. */
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-slate-900 dark:text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+/** Safely renders light markdown (# Headings, ## Subheadings, - bullets, **bold**) in pure React elements. */
+function FormattedBriefingBody({ content }: { content: string }) {
+  const lines = content.split("\n");
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return;
+    const items = [...listItems];
+    listItems = [];
+    blocks.push(
+      <ul key={`list-${keyPrefix}`} className="space-y-1.5 pl-4">
+        {items.map((item, i) => (
+          <li
+            key={i}
+            className="text-sm sm:text-[15px] text-slate-700 dark:text-neutral-200 leading-relaxed flex items-start gap-2.5"
+          >
+            <span
+              className="mt-2 w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-[#D5FF38] shrink-0"
+              aria-hidden="true"
+            />
+            <span>{renderInlineFormatting(item)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  lines.forEach((rawLine, index) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      flushList(index);
+      return;
+    }
+
+    if (trimmed.startsWith("### ")) {
+      flushList(index);
+      blocks.push(
+        <h4 key={`h4-${index}`} className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white pt-1">
+          {renderInlineFormatting(trimmed.slice(4))}
+        </h4>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("## ")) {
+      flushList(index);
+      blocks.push(
+        <h3 key={`h3-${index}`} className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white pt-1.5">
+          {renderInlineFormatting(trimmed.slice(3))}
+        </h3>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("# ")) {
+      flushList(index);
+      blocks.push(
+        <h3 key={`h1-${index}`} className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+          {renderInlineFormatting(trimmed.slice(2))}
+        </h3>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+      listItems.push(trimmed.slice(2).trim());
+      return;
+    }
+
+    flushList(index);
+    blocks.push(
+      <p key={`p-${index}`} className="text-sm sm:text-[15px] text-slate-700 dark:text-neutral-200 leading-relaxed">
+        {renderInlineFormatting(trimmed)}
+      </p>
+    );
+  });
+
+  flushList(lines.length);
+  return <div className="space-y-3">{blocks}</div>;
 }
 
 export default function TechNewsDetailPage({ params }: TechNewsDetailPageProps) {
   const router = useRouter();
   const resolvedParams = use(params);
   const storyId = resolvedParams.id;
+  const [copied, setCopied] = useState(false);
 
   const {
     data: story,
@@ -49,42 +157,88 @@ export default function TechNewsDetailPage({ params }: TechNewsDetailPageProps) 
     staleTime: 60 * 1000,
   });
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.setAttribute("data-hide-bottombar", "true");
+    return () => {
+      document.body.removeAttribute("data-hide-bottombar");
+    };
+  }, []);
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/explore?tab=news");
+    }
+  };
+
+  const handleShare = async () => {
+    if (!story) return;
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: story.title || story.headline || "Tech Story",
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // User canceled share dialog
+      }
+    }
+    if (typeof navigator !== "undefined" && navigator.clipboard && shareUrl) {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
   if (isLoading) {
     return (
-      <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-6 animate-pulse">
-        <div className="h-6 bg-slate-200 rounded w-36" />
-        <div className="h-64 bg-slate-200 rounded-3xl" />
-        <div className="space-y-3">
-          <div className="h-8 bg-slate-200 rounded w-4/5" />
-          <div className="h-4 bg-slate-200 rounded w-1/3" />
+      <div className="min-h-screen bg-white dark:bg-[#0B0D11] text-slate-900 dark:text-white">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-6 space-y-6 md:space-y-8 animate-pulse">
+          <div className="h-6 bg-slate-200 dark:bg-white/10 rounded w-28" />
+          <div className="grid grid-cols-[120px_1fr] sm:grid-cols-[180px_1fr] md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr] gap-4 sm:gap-6 md:gap-8 lg:gap-10">
+            <div className="w-full aspect-[9/16] bg-slate-200 dark:bg-white/10 rounded-xl md:rounded-2xl" />
+            <div className="space-y-3 sm:space-y-4">
+              <div className="h-5 bg-slate-200 dark:bg-white/10 rounded w-32 sm:w-40" />
+              <div className="h-7 sm:h-9 bg-slate-200 dark:bg-white/10 rounded w-full" />
+              <div className="h-7 sm:h-9 bg-slate-200 dark:bg-white/10 rounded w-4/5" />
+              <div className="hidden md:block h-24 bg-slate-100 dark:bg-white/5 rounded w-full" />
+            </div>
+          </div>
+          <div className="pt-6 border-t border-slate-200/80 dark:border-white/[0.08] space-y-3">
+            <div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-32" />
+            <div className="h-4 bg-slate-100 dark:bg-white/5 rounded w-full" />
+            <div className="h-4 bg-slate-100 dark:bg-white/5 rounded w-5/6" />
+          </div>
         </div>
-        <div className="h-32 bg-slate-100 rounded-2xl" />
-        <div className="h-48 bg-slate-100 rounded-2xl" />
       </div>
     );
   }
 
   if (isError || !story) {
     const isLimit =
-      (error as any)?.status === 403 ||
-      (error as any)?.code === "LIMIT_REACHED" ||
-      (error as any)?.detail?.code === "LIMIT_REACHED";
+      (error as { status?: number; code?: string; detail?: { code?: string } })?.status === 403 ||
+      (error as { code?: string })?.code === "LIMIT_REACHED" ||
+      (error as { detail?: { code?: string } })?.detail?.code === "LIMIT_REACHED";
 
     if (isLimit) {
       return (
         <div className="max-w-2xl mx-auto my-12 p-4">
           <PremiumLockCard
             title="Daily Tech News Limit Reached"
-            description="Free accounts can read up to 2 curated technical stories per day. Upgrade to Premium for unlimited daily stories, full 48-hour archive access, and real-time tech company briefings."
+            description="Free accounts can read up to 2 curated technical stories per day. Upgrade to Premium for unlimited daily stories and real-time tech company briefings."
             benefits={[
               "Unlimited daily technical story drops",
-              "Full 48-hour archive access without daily throttling",
+              "Full archive access without daily throttling",
               "Exclusive product engineering & executive summaries",
               "Direct original source & company announcement links",
             ]}
             secondaryAction={{
-              label: "Return to Dashboard",
-              onClick: () => router.push("/dashboard"),
+              label: "Return to Explore",
+              onClick: () => router.push("/explore?tab=news"),
             }}
           />
         </div>
@@ -92,160 +246,229 @@ export default function TechNewsDetailPage({ params }: TechNewsDetailPageProps) 
     }
 
     return (
-      <div className="max-w-lg mx-auto my-14 p-8 text-center bg-white rounded-3xl border border-slate-200 shadow-sm space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
-          <Clock className="w-7 h-7" />
-        </div>
-        <h2 className="text-xl font-black text-slate-900">Story Expired or Unavailable</h2>
-        <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-          {error instanceof Error
-            ? error.message
-            : "Tech News stories run on a strict 48-hour lifecycle to preserve fresh, timely industry information. This story is no longer active."}
-        </p>
-        <div className="pt-2">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold hover:bg-purple-700 transition-colors shadow-sm"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Return to Dashboard</span>
-          </Link>
+      <div className="min-h-screen bg-white dark:bg-[#0B0D11] px-4 py-14">
+        <div className="max-w-lg mx-auto p-8 text-center bg-white dark:bg-[#111317] rounded-3xl border border-slate-200 dark:border-white/[0.08] shadow-sm space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-[#1E222B] border border-amber-200 dark:border-white/[0.08] text-amber-600 dark:text-[#D5FF38] flex items-center justify-center mx-auto">
+            <Clock className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-black text-slate-900 dark:text-white">
+            Story Unavailable
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-neutral-400 leading-relaxed">
+            {error instanceof Error
+              ? error.message
+              : "This technical news story could not be loaded or is no longer active."}
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/explore?tab=news"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D5FF38] text-[#0D0F12] text-xs font-extrabold hover:brightness-105 transition-all shadow-sm"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Return to Tech News</span>
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  const hoursRemaining = getHoursRemaining(story.visible_until);
+  const headline = story.title || story.headline || "";
+  const whyItMattersText = (story.why_it_matters || story.content || "").trim();
+  const summaryText = (story.summary || "").trim();
+  const showDistinctSummary = Boolean(summaryText && summaryText !== whyItMattersText);
+  const publishedLabel = formatPublishedLabel(story.published_at || story.created_at);
+  const safeSourceUrl = getSafeExternalUrl(story.source_url);
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-6 pb-24">
-      {/* ── Top Breadcrumbs & 48h Badge ── */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-purple-600 transition-colors"
+    <div className="min-h-screen bg-white dark:bg-[#0B0D11] text-slate-900 dark:text-white">
+      {/* ── Top Header Bar ── */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 pt-5 pb-4 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label="Go back"
+          className="-ml-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.08] text-xs sm:text-sm font-bold text-slate-700 dark:text-neutral-200 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Dashboard</span>
-        </Link>
+          <span>Back</span>
+        </button>
 
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-extrabold">
-          <Zap className="w-3.5 h-3.5 text-purple-600" />
-          <span>48h Curated Story</span>
-        </span>
+        <div className="flex items-center gap-2">
+          {safeSourceUrl && (
+            <a
+              href={safeSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open original source article"
+              className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.08] flex items-center justify-center text-slate-600 dark:text-neutral-300 transition-colors"
+            >
+              <ExternalLink className="w-[18px] h-[18px]" />
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share story"
+            className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.08] flex items-center justify-center text-slate-600 dark:text-neutral-300 transition-colors cursor-pointer relative"
+          >
+            {copied ? (
+              <Check className="w-[18px] h-[18px] text-[#D5FF38]" />
+            ) : (
+              <Share2 className="w-[18px] h-[18px]" />
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* ── Story Hero Card ── */}
-      <article className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden space-y-6">
-        {/* Cover Banner */}
-        {story.cover_image_url ? (
-          <div className="w-full h-64 sm:h-80 relative bg-slate-900 border-b border-slate-100">
-            <Image
-              src={story.cover_image_url}
-              alt={story.title}
-              fill
-              className="object-cover"
-              priority
-              unoptimized
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
-          </div>
-        ) : (
-          <div className="w-full h-44 sm:h-52 bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-950 p-6 flex flex-col justify-end text-white relative overflow-hidden">
-            <div className="absolute -right-10 -bottom-10 w-48 h-48 rounded-full bg-purple-500/20 blur-2xl" />
-            <div className="relative z-10 space-y-1">
-              <span className="text-xs font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                <span>Industry Technical Briefing</span>
-              </span>
+      {/* ── Main Content: Responsive 9:16 Left Cover + Aligned Editorial Flow ── */}
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 pt-1 md:pt-2 pb-16 md:pb-24 space-y-5 md:space-y-8">
+        <div className="grid grid-cols-[120px_1fr] min-[400px]:grid-cols-[136px_1fr] sm:grid-cols-[180px_1fr] md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr] gap-4 sm:gap-6 md:gap-8 lg:gap-10 items-start md:items-stretch">
+          {/* LEFT: 9:16 Portrait Cover Picture */}
+          <div className="w-full shrink-0">
+            <div className="relative w-full aspect-[9/16] rounded-xl md:rounded-2xl overflow-hidden bg-[#0B0D11] border border-slate-200/80 dark:border-white/[0.08] shadow-xl">
+              {story.cover_image_url ? (
+                <>
+                  <Image
+                    src={story.cover_image_url}
+                    alt=""
+                    fill
+                    aria-hidden="true"
+                    className="object-cover object-center scale-110 blur-xl opacity-45 pointer-events-none select-none"
+                    unoptimized
+                  />
+                  <Image
+                    src={story.cover_image_url}
+                    alt={headline}
+                    fill
+                    className="z-10 object-contain object-center"
+                    priority
+                    unoptimized
+                  />
+                </>
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-[#1B1F27] via-[#14171D] to-[#0B0D11] flex flex-col items-center justify-center text-neutral-400 gap-2 p-4 md:p-6">
+                  <Newspaper className="w-8 h-8 md:w-10 md:h-10 text-[#D5FF38]/80" />
+                  <span className="text-[11px] md:text-xs font-bold tracking-tight text-neutral-300 text-center">
+                    {story.source_name || "Tech News"}
+                  </span>
+                </div>
+              )}
             </div>
+          </div>
+
+          {/* RIGHT: Publisher & Headline Above Fold on Mobile; Full Column on Tablet/Desktop */}
+          <div className="min-w-0 flex flex-col justify-between gap-4 md:gap-6">
+            <div className="space-y-3 md:space-y-5">
+              {/* Publisher Info */}
+              <div className="flex items-center gap-2.5 md:gap-3 border-b border-slate-200/80 dark:border-white/[0.08] pb-3 md:pb-4">
+                {story.source_logo_url ? (
+                  <div className="w-8 h-8 md:w-10 md:h-10 rounded-full border border-slate-200 dark:border-white/15 p-0.5 overflow-hidden bg-slate-50 dark:bg-[#181B22] flex items-center justify-center shrink-0">
+                    <Image
+                      src={story.source_logo_url}
+                      alt={story.source_name || "Publisher"}
+                      width={38}
+                      height={38}
+                      className="w-full h-full object-contain rounded-full"
+                      unoptimized
+                    />
+                  </div>
+                ) : (
+                  <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-slate-100 dark:bg-[#1E222B] text-slate-700 dark:text-[#D5FF38] font-black text-xs md:text-sm flex items-center justify-center border border-slate-200 dark:border-white/10 shrink-0">
+                    <Building className="w-4 h-4 md:w-5 md:h-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                    {story.source_name || "Tech News Partner"}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-neutral-400 font-medium truncate">
+                    Verified Publisher{publishedLabel ? ` • ${publishedLabel}` : ""}
+                  </p>
+                </div>
+              </div>
+
+              {/* Headline */}
+              <h1 className="text-[17px] min-[400px]:text-[19px] sm:text-2xl md:text-3xl lg:text-[34px] font-black text-slate-900 dark:text-white tracking-tight leading-snug md:leading-[1.15]">
+                {headline}
+              </h1>
+
+              {/* Briefing Summary (Desktop right column) */}
+              {showDistinctSummary && (
+                <p className="hidden md:block text-base text-slate-600 dark:text-neutral-300 leading-relaxed whitespace-pre-line">
+                  {summaryText}
+                </p>
+              )}
+            </div>
+
+            {/* Original Source Action (Desktop bottom of right column) */}
+            {safeSourceUrl && (
+              <div className="hidden md:flex pt-4 border-t border-slate-200/80 dark:border-white/[0.08] items-center justify-between gap-4">
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
+                  Original article published by{" "}
+                  <strong className="text-slate-800 dark:text-white">
+                    {story.source_name || "source publication"}
+                  </strong>
+                  .
+                </p>
+                <a
+                  href={safeSourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#D5FF38] hover:brightness-105 text-[#0D0F12] text-xs font-extrabold shadow-sm transition-all cursor-pointer shrink-0"
+                >
+                  <span>Read Original Source</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* MOBILE ONLY: Comfortable Full-Width Summary & Thumb CTA Below Hero */}
+        {(showDistinctSummary || safeSourceUrl) && (
+          <div className="md:hidden space-y-4">
+            {showDistinctSummary && (
+              <p className="text-[15px] text-slate-600 dark:text-neutral-300 leading-relaxed whitespace-pre-line">
+                {summaryText}
+              </p>
+            )}
+            {safeSourceUrl && (
+              <div className="space-y-2.5 pt-1">
+                <a
+                  href={safeSourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#D5FF38] hover:brightness-105 text-[#0D0F12] text-xs font-extrabold shadow-sm transition-all cursor-pointer"
+                >
+                  <span>Read Original Source</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+                <p className="text-[11px] text-slate-500 dark:text-neutral-400 text-center">
+                  Original article published by{" "}
+                  <strong className="text-slate-700 dark:text-neutral-200">
+                    {story.source_name || "source publication"}
+                  </strong>
+                  .
+                </p>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Content Body */}
-        <div className="p-6 sm:p-8 space-y-6">
-          {/* Company Source & Time Remaining Meta */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
-            <div className="flex items-center gap-3">
-              {story.source_logo_url ? (
-                <div className="w-10 h-10 rounded-full border border-slate-200 p-0.5 overflow-hidden bg-slate-50 flex items-center justify-center">
-                  <Image
-                    src={story.source_logo_url}
-                    alt={story.source_name || "Company"}
-                    width={38}
-                    height={38}
-                    className="w-full h-full object-cover rounded-full"
-                    unoptimized
-                  />
-                </div>
-              ) : (
-                <div className="w-10 h-10 rounded-full bg-purple-100 text-purple-700 font-black text-sm flex items-center justify-center border border-purple-200">
-                  <Building className="w-5 h-5" />
-                </div>
-              )}
-              <div>
-                <h3 className="text-sm font-black text-slate-900">
-                  {story.source_name || "Tech News Partner"}
-                </h3>
-                <p className="text-xs text-slate-500 font-medium">Verified Publisher</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-50 border border-cyan-200/80 text-cyan-800 text-xs font-bold">
-              <Clock className="w-3.5 h-3.5 text-cyan-600" />
-              <span>{hoursRemaining}</span>
-            </div>
-          </div>
-
-          {/* Headline */}
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
-            {story.title}
-          </h1>
-
-          {/* Key Summary Callout */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border-l-4 border-purple-600 text-slate-700 text-sm leading-relaxed font-medium">
-            <p className="font-bold text-xs uppercase tracking-wider text-purple-700 mb-1">
-              Executive Summary
-            </p>
-            {story.summary}
-          </div>
-
-          {/* Full Article Content */}
-          <div className="text-slate-800 text-sm sm:text-base leading-relaxed space-y-4 font-normal whitespace-pre-line">
-            {story.content}
-          </div>
-
-          {/* External Source Action Box */}
-          {story.source_url && (
-            <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs text-slate-500">
-                <span>Original article published by </span>
-                <strong className="text-slate-700">{story.source_name || "source publication"}</strong>.
-              </div>
-              <a
-                href={story.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-black shadow-md shadow-purple-500/20 transition-all cursor-pointer"
-              >
-                <span>Read Original Source</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
-            </div>
-          )}
-        </div>
-      </article>
-
-      {/* ── Footer Navigation ── */}
-      <div className="flex items-center justify-center pt-2">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Return to Dashboard Stories</span>
-        </Link>
-      </div>
+        {/* DOWNSIDE THE PICTURE: Full-Width Open Editorial Why It Matters (No Card Box) */}
+        {whyItMattersText && (
+          <section
+            aria-label="Why it matters"
+            className="w-full pt-6 md:pt-7 border-t border-slate-200/80 dark:border-white/[0.08] space-y-3"
+          >
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-[#D5FF38] tracking-tight">
+              Why it matters
+            </h2>
+            <FormattedBriefingBody content={whyItMattersText} />
+          </section>
+        )}
+      </main>
     </div>
   );
 }

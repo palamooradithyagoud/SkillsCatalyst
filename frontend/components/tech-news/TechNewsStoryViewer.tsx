@@ -10,7 +10,6 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Pause,
   Play,
   Heart,
@@ -29,16 +28,6 @@ interface TechNewsStoryViewerProps {
 const SLIDE_DURATION_MS = 12000;
 const HOLD_TO_PAUSE_MS = 200;
 const FRAMER_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-
-function getHoursRemaining(visibleUntil?: string | null): string {
-  if (!visibleUntil) return "48h window";
-  const diffMs = new Date(visibleUntil).getTime() - Date.now();
-  if (diffMs <= 0) return "Expiring soon";
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours}h left`;
-  return `${mins}m left`;
-}
 
 function getRelativeTime(dateStr?: string | null): string {
   if (!dateStr) return "Just now";
@@ -369,7 +358,6 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
     return null;
   }
 
-  const hoursRemaining = getHoursRemaining(currentStory.visible_until);
   const timeAgo = getRelativeTime(currentStory.published_at || currentStory.created_at);
   const slideDurationSec = SLIDE_DURATION_MS / 1000;
 
@@ -534,10 +522,6 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
                     <span className="text-white/50 text-xs">&bull;</span>
                     <span className="text-[11px] font-medium text-neutral-300 shrink-0">{timeAgo}</span>
                   </div>
-                  <div className="flex items-center gap-1 text-[10.5px] font-semibold text-[#D5FF38] mt-0.5">
-                    <Clock className="w-2.5 h-2.5 shrink-0" />
-                    <span>{hoursRemaining}</span>
-                  </div>
                 </div>
               </div>
 
@@ -621,15 +605,10 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="relative z-20 px-4 pb-5 pt-3 space-y-3 pointer-events-auto"
           >
-            <div className="space-y-1 pointer-events-none">
-              <h3 className="text-[15px] font-extrabold text-white leading-snug tracking-tight line-clamp-2 drop-shadow">
+            <div className="pointer-events-none">
+              <h3 className="text-base sm:text-[17px] font-extrabold text-white leading-snug tracking-tight line-clamp-3 drop-shadow">
                 {currentStory.title || currentStory.headline}
               </h3>
-              {(currentStory.summary || currentStory.why_it_matters) && (
-                <p className="text-xs text-neutral-300 leading-relaxed line-clamp-2 drop-shadow-sm">
-                  {currentStory.summary || currentStory.why_it_matters}
-                </p>
-              )}
             </div>
 
             <div className="flex items-center gap-2.5">

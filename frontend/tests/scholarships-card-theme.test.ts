@@ -21,12 +21,18 @@ describe("Explore Scholarships Horizontal Card Layout & Events-Matched Theme Sui
       assert.ok(!/purple|indigo|violet|#C084FC|#EDE9FE/i.test(src), `${name} must not contain any purple/indigo theme colors`);
     }
 
-    // Horizontal split card structure matching EventsWidget
+    // Horizontal split card structure matching EventsWidget, displaying only scholarship name & last date
     assert.ok(widgetSrc.includes("md:grid-cols-2"), "Must render compact 2-column grid on tablet/desktop");
     assert.ok(widgetSrc.includes("flex-row"), "Must use compact horizontal split card layout");
     assert.ok(widgetSrc.includes("rounded-none"), "Scholarship poster container must stay rectangular without rounded corners");
     assert.ok(widgetSrc.includes("object-contain"), "Scholarship poster image must fit cleanly without cropping banner edges");
-    assert.ok(widgetSrc.includes("bg-[#D5FF38]"), "Must style Scholarship pill and Details CTA in brand acid lime");
+    assert.ok(widgetSrc.includes("bg-[#D5FF38]"), "Must preserve brand acid lime styling");
+    assert.ok(widgetSrc.includes("{item.name}"), "Scholarship card must render scholarship name");
+    assert.ok(widgetSrc.includes("Last date:"), "Scholarship card must render last date to apply");
+    assert.ok(!widgetSrc.includes("{item.eligibility}"), "Scholarship card must omit eligibility snippet");
+    assert.ok(!widgetSrc.includes("{item.provided_by}"), "Scholarship card must omit provider line");
+    assert.ok(!widgetSrc.includes("{item.qualification_required}"), "Scholarship card must omit qualification pill");
+    assert.ok(!widgetSrc.includes("Applications Closing"), "Scholarship card must omit status clutter");
     assert.ok(widgetSrc.includes("bg-[#14171D]") || widgetSrc.includes('backgroundColor: "#14171D"'), "Mobile hero must use dark charcoal base matching Events");
 
     // Preserve accessibility & count contracts

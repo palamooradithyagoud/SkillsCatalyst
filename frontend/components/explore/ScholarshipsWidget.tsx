@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   GraduationCap,
   Calendar,
-  ArrowRight,
   Search,
   AlertCircle,
   RefreshCw,
@@ -314,11 +313,20 @@ export default function ScholarshipsWidget() {
           {scholarships.map((item, idx) => (
             <article
               key={item.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`${item.name} — Last date: ${item.visible_until ? formatDateShort(item.visible_until) : "Open"}`}
               onClick={() => setSelectedScholarship(item)}
-              className="rounded-[16px] sm:rounded-[20px] bg-white dark:bg-[#111317] border border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.16] p-2.5 sm:p-3 shadow-sm dark:shadow-[0_10px_24px_rgba(0,0,0,0.35)] transition-all flex flex-row items-stretch gap-3 sm:gap-3.5 group cursor-pointer"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedScholarship(item);
+                }
+              }}
+              className="rounded-[16px] sm:rounded-[20px] bg-white dark:bg-[#111317] border border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-[#D5FF38]/40 p-2.5 sm:p-3 shadow-sm dark:shadow-[0_10px_24px_rgba(0,0,0,0.35)] transition-all flex flex-row items-center gap-3 sm:gap-4 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38]"
             >
               {/* Rectangular Left Scholarship Poster Frame (non-rounded, full banner fit) */}
-              <div className="relative w-[104px] sm:w-[162px] md:w-[152px] lg:w-[184px] min-h-[76px] sm:min-h-[98px] rounded-none bg-[#0B0D11] border border-slate-200/70 dark:border-white/[0.08] overflow-hidden shrink-0">
+              <div className="relative w-[104px] sm:w-[152px] md:w-[144px] lg:w-[172px] h-[72px] sm:h-[88px] rounded-none bg-[#0B0D11] border border-slate-200/70 dark:border-white/[0.08] overflow-hidden shrink-0">
                 {item.image_url ? (
                   <>
                     <Image
@@ -345,70 +353,20 @@ export default function ScholarshipsWidget() {
                 )}
               </div>
 
-              {/* Right Details Column */}
-              <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
-                <div className="space-y-1">
-                  {/* Top Pills Row */}
-                  <div className="flex items-center flex-wrap gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold bg-slate-100 dark:bg-[#1E222B] text-slate-800 dark:text-white border border-slate-200/90 dark:border-white/[0.08] truncate max-w-[130px] sm:max-w-[175px]">
-                      {item.qualification_required}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-extrabold bg-[#D5FF38] text-[#0D0F12] shrink-0">
-                      Scholarship
-                    </span>
-                  </div>
+              {/* Right Details Column: Only Scholarship Name & Last Date to Apply */}
+              <div className="flex-1 min-w-0 flex flex-col justify-center gap-2 py-0.5">
+                <h3 className="text-sm sm:text-[15px] font-black text-slate-900 dark:text-white tracking-tight leading-snug line-clamp-2">
+                  {item.name}
+                </h3>
 
-                  {/* Title & Eligibility Summary */}
-                  <div className="space-y-0.5">
-                    <h3 className="text-sm sm:text-[15px] font-black text-slate-900 dark:text-white tracking-tight leading-snug line-clamp-2">
-                      {item.name}
-                    </h3>
-                    {item.eligibility && (
-                      <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-neutral-400 leading-snug line-clamp-1">
-                        {item.eligibility}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Provider & Deadline Row */}
-                  <div className="flex items-center gap-2 text-[11px] sm:text-xs pt-0.5">
-                    <span className="font-bold text-slate-900 dark:text-white truncate max-w-[110px] sm:max-w-[165px]">
-                      {item.provided_by}
-                    </span>
-                    <span
-                      className="w-px h-3 bg-slate-300 dark:bg-white/20 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-neutral-200 whitespace-nowrap">
-                      <Calendar
-                        className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500 dark:text-neutral-300 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{item.visible_until ? formatDateShort(item.visible_until) : "Open"}</span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Bottom Status & Details CTA Footer */}
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-neutral-400 truncate">
-                    {item.visible_until ? "Applications Closing" : "Applications Open"}
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-neutral-300">
+                  <Calendar
+                    className="w-3.5 h-3.5 text-slate-500 dark:text-[#D5FF38] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Last date: {item.visible_until ? formatDateShort(item.visible_until) : "Open"}
                   </span>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedScholarship(item);
-                    }}
-                    className="px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-[#D5FF38] text-[#0D0F12] font-bold text-[11px] sm:text-xs inline-flex items-center gap-1 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer shrink-0"
-                  >
-                    <span>Details</span>
-                    <ArrowRight
-                      className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.2] transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
                 </div>
               </div>
             </article>

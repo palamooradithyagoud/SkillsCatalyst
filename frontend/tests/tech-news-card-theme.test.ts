@@ -108,5 +108,30 @@ describe("Tech News Card Theme & Parity with Learn Card Suite", () => {
     ]) {
       assert.ok(viewerSrc.includes(token), `TechNewsStoryViewer must include ${token}`);
     }
+    assert.ok(!viewerSrc.includes("getHoursRemaining"), "TechNewsStoryViewer must not render time-left badge");
+    assert.ok(!viewerSrc.includes("currentStory.summary"), "TechNewsStoryViewer must show only headline without description");
+  });
+
+  it("verifies TechNewsWidget renders headline-only side-by-side mobile cards and detail page removes purple with left image + Why it matters below", () => {
+    const widgetSrc = fs.readFileSync(
+      path.resolve(__dirname, "../components/explore/TechNewsWidget.tsx"),
+      "utf-8"
+    );
+    assert.ok(widgetSrc.includes("grid-cols-2"), "TechNewsWidget must keep stories side-by-side in 2 columns on mobile");
+    assert.ok(!widgetSrc.includes("48h Curated Story"), "TechNewsWidget must not render 48h Curated Story badge");
+    assert.ok(!widgetSrc.includes("getHoursRemaining"), "TechNewsWidget must not render time-left badge");
+    assert.ok(!widgetSrc.includes("{story.summary}"), "TechNewsWidget cards must show only headline without summary description");
+
+    const detailSrc = fs.readFileSync(
+      path.resolve(__dirname, "../app/tech-news/[id]/page.tsx"),
+      "utf-8"
+    );
+    assert.ok(!/purple|indigo|violet/i.test(detailSrc), "Tech News detail page must not contain any purple/indigo/violet classes");
+    assert.ok(detailSrc.includes("Why it matters"), "Tech News detail page must render Why it matters section");
+    assert.ok(detailSrc.includes("aspect-[9/16]"), "Tech News detail page must keep cover image in 9:16 portrait aspect ratio");
+    assert.ok(detailSrc.includes("grid-cols-[120px_1fr]"), "Tech News detail page must keep 9:16 image and headline side by side on mobile above the fold");
+    assert.ok(detailSrc.includes("data-hide-bottombar"), "Tech News detail page must hide bottom dock on mobile for distraction-free reading");
+    assert.ok(detailSrc.includes("md:grid-cols-[240px_1fr]"), "Tech News detail page must place 9:16 image on the left column aligned cleanly with open typography");
+    assert.ok(!detailSrc.includes("border-l-[#D5FF38]"), "Why it matters must render directly on the page canvas without a card box");
   });
 });

@@ -5,8 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Sparkles,
-  Clock,
   Play,
   ArrowRight,
   RefreshCw,
@@ -16,16 +14,6 @@ import { fetchStudentTechNews } from "@/lib/api/tech_news";
 import { useWatchedStories } from "@/hooks/useWatchedStories";
 import { TechNewsSourceCircle } from "@/components/tech-news/TechNewsSourceCircle";
 import { TechNewsStoryViewer } from "@/components/tech-news/TechNewsStoryViewer";
-
-function getHoursRemaining(visibleUntil?: string | null): string {
-  if (!visibleUntil) return "48h drop";
-  const diffMs = new Date(visibleUntil).getTime() - Date.now();
-  if (diffMs <= 0) return "Expiring soon";
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  if (hours > 0) return `${hours}h left`;
-  return `${mins}m left`;
-}
 
 function getRelativeTime(dateStr?: string | null): string {
   if (!dateStr) return "Just now";
@@ -102,7 +90,7 @@ export default function TechNewsWidget() {
   const filteredStories = allStories;
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+    <div className="space-y-6 max-w-6xl mx-auto pb-28 md:pb-12">
       {/* ── Stories Feed Grid (Uploaded Tech News Story Reels) ── */}
       <div>
         <div className="flex items-center justify-between mb-4 px-1">
@@ -146,23 +134,22 @@ export default function TechNewsWidget() {
 
         {/* Loading Skeletons */}
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="h-[340px] rounded-2xl bg-slate-100 dark:bg-[#1D1D1D] border border-slate-200 dark:border-white/[0.08] animate-pulse p-4 flex flex-col justify-between"
+                className="h-[245px] sm:h-[320px] lg:h-[350px] rounded-xl sm:rounded-2xl bg-slate-100 dark:bg-[#1D1D1D] border border-slate-200 dark:border-white/[0.08] animate-pulse p-3 sm:p-4 flex flex-col justify-between"
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-neutral-800" />
+                  <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-neutral-800" />
                   <div className="space-y-1">
-                    <div className="w-20 h-3 rounded bg-slate-200 dark:bg-neutral-800" />
-                    <div className="w-12 h-2 rounded bg-slate-200 dark:bg-neutral-800" />
+                    <div className="w-16 sm:w-20 h-2.5 sm:h-3 rounded bg-slate-200 dark:bg-neutral-800" />
+                    <div className="w-10 sm:w-12 h-2 rounded bg-slate-200 dark:bg-neutral-800" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <div className="w-full h-4 rounded bg-slate-200 dark:bg-neutral-800" />
-                  <div className="w-3/4 h-3 rounded bg-slate-200 dark:bg-neutral-800" />
-                  <div className="w-1/2 h-3 rounded bg-slate-200 dark:bg-neutral-800" />
+                  <div className="w-full h-3.5 sm:h-4 rounded bg-slate-200 dark:bg-neutral-800" />
+                  <div className="w-2/3 h-3 rounded bg-slate-200 dark:bg-neutral-800" />
                 </div>
               </div>
             ))}
@@ -186,14 +173,13 @@ export default function TechNewsWidget() {
                 No Active Stories Found
               </h4>
               <p className="text-xs text-slate-500 dark:text-neutral-400 leading-relaxed">
-                Stories expire automatically after 48 hours. Check back soon when new stories are published by tech teams!
+                Check back soon when new stories are published by tech teams!
               </p>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
             {filteredStories.map((story, idx) => {
-              const hoursLeft = getHoursRemaining(story.visible_until);
               const timeAgo = getRelativeTime(story.published_at || story.created_at);
               const publisher = story.parentSource;
 
@@ -210,7 +196,7 @@ export default function TechNewsWidget() {
                     ease: [0.16, 1, 0.3, 1],
                   }}
                   onClick={() => openStoryViewer(story.sourceIdx, story.storyIdx)}
-                  className="group relative h-[360px] sm:h-[380px] rounded-2xl overflow-hidden bg-slate-900 dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] shadow-sm hover:shadow-2xl transition-shadow duration-300 flex flex-col justify-between cursor-pointer select-none"
+                  className="group relative h-[245px] min-[400px]:h-[268px] sm:h-[330px] lg:h-[355px] rounded-xl sm:rounded-2xl overflow-hidden bg-slate-900 dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] shadow-sm hover:shadow-2xl transition-shadow duration-300 flex flex-col justify-between cursor-pointer select-none"
                 >
                   {/* Background Cover Image / FramerStory Motion Visual */}
                   <div className="absolute inset-0 z-0 overflow-hidden">
@@ -228,81 +214,64 @@ export default function TechNewsWidget() {
                         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#D5FF38]/15 via-emerald-500/10 to-transparent" />
                       </div>
                     )}
-                    {/* Dark gradient scrim */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95 group-hover:from-black/70 group-hover:to-black/90 transition-colors" />
+                    {/* Balanced top & bottom contrast scrim */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/30 to-black/95 group-hover:from-black/75 group-hover:to-black/90 transition-colors" />
                   </div>
 
-                  {/* ── Top Header: Publisher Info & 48h Countdown Badge ── */}
-                  <div className="relative z-10 p-3.5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-[#1D1D1D] border border-white/25 p-0.5 overflow-hidden shadow-xs flex items-center justify-center shrink-0">
-                        {publisher?.logo_url ? (
-                          <Image
-                            src={publisher.logo_url}
-                            alt={publisher.name}
-                            width={30}
-                            height={30}
-                            className="w-full h-full object-contain rounded-full"
-                            unoptimized
-                          />
-                        ) : (
-                          <span className="text-[10px] font-black text-[#D5FF38]">
-                            {(publisher?.name || "SC").slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white tracking-tight drop-shadow leading-tight">
-                          {publisher?.name || story.source_name || "Tech News"}
+                  {/* ── Top Header: Publisher Info Only ── */}
+                  <div className="relative z-10 p-2.5 sm:p-3.5 flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1D1D1D] border border-white/25 p-0.5 overflow-hidden shadow-xs flex items-center justify-center shrink-0">
+                      {publisher?.logo_url ? (
+                        <Image
+                          src={publisher.logo_url}
+                          alt={publisher.name}
+                          width={30}
+                          height={30}
+                          className="w-full h-full object-contain rounded-full"
+                          unoptimized
+                        />
+                      ) : (
+                        <span className="text-[9px] sm:text-[10px] font-black text-[#D5FF38]">
+                          {(publisher?.name || "SC").slice(0, 2).toUpperCase()}
                         </span>
-                        <span className="text-[10px] text-zinc-300 font-medium leading-tight">
-                          {timeAgo}
-                        </span>
-                      </div>
+                      )}
                     </div>
-
-                    {/* 48h Countdown Pill */}
-                    <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[#D5FF38] text-[10px] font-bold flex items-center gap-1 shrink-0 drop-shadow-sm">
-                      <Clock className="w-2.5 h-2.5 text-[#D5FF38]" />
-                      <span>{hoursLeft}</span>
-                    </span>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-[11px] sm:text-xs font-bold text-white tracking-tight drop-shadow leading-tight truncate">
+                        {publisher?.name || story.source_name || "Tech News"}
+                      </span>
+                      <span className="text-[9px] sm:text-[10px] text-zinc-300 font-medium leading-tight">
+                        {timeAgo}
+                      </span>
+                    </div>
                   </div>
 
                   {/* ── Center Hover Play Icon (FramerStory Frosted Ring) ── */}
                   <div className="relative z-10 flex items-center justify-center my-auto pointer-events-none">
-                    <div className="sc-fs-icon-btn w-12 h-12 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:!bg-[#D5FF38] group-hover:text-[#111315] group-hover:!border-[#D5FF38] transition-all duration-300">
-                      <Play className="w-5 h-5 fill-current translate-x-0.5" />
+                    <div className="sc-fs-icon-btn w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:!bg-[#D5FF38] group-hover:text-[#111315] group-hover:!border-[#D5FF38] transition-all duration-300">
+                      <Play className="w-3.5 h-3.5 sm:w-5 sm:h-5 fill-current translate-x-0.5" />
                     </div>
                   </div>
 
-                  {/* ── Bottom Content & CTAs ── */}
-                  <div className="relative z-10 p-4 space-y-2.5 bg-gradient-to-t from-black/95 via-black/80 to-transparent pt-6">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#D5FF38] uppercase tracking-wider">
-                      <Sparkles className="w-3 h-3 text-[#D5FF38]" />
-                      <span>48h Curated Story</span>
-                    </div>
-
-                    <h4 className="text-sm font-bold text-white tracking-tight leading-snug line-clamp-2 drop-shadow">
+                  {/* ── Bottom Headline & CTAs ── */}
+                  <div className="relative z-10 p-2.5 sm:p-4 space-y-2 sm:space-y-2.5 bg-gradient-to-t from-black via-black/80 to-transparent pt-6 sm:pt-8">
+                    <h4 className="text-[12px] sm:text-[14px] font-extrabold text-white tracking-tight leading-snug line-clamp-2 sm:line-clamp-3 drop-shadow">
                       {story.title || story.headline}
                     </h4>
 
-                    <p className="text-[11px] text-zinc-300 font-normal line-clamp-2 leading-relaxed">
-                      {story.summary}
-                    </p>
-
                     {/* Action Buttons */}
-                    <div className="pt-1 flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           openStoryViewer(story.sourceIdx, story.storyIdx);
                         }}
-                        className="relative overflow-hidden flex-1 py-1.5 px-3 rounded-full bg-white/14 hover:bg-[#D5FF38] text-white hover:text-[#111315] border border-white/20 hover:border-[#D5FF38] backdrop-blur-md text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors duration-200 cursor-pointer"
+                        className="relative overflow-hidden flex-1 min-w-0 py-1.5 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-[#D5FF38] text-white hover:text-[#111315] border border-white/20 hover:border-[#D5FF38] backdrop-blur-md text-[10px] sm:text-[11px] font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-sm transition-colors duration-200 cursor-pointer whitespace-nowrap"
                       >
                         <div className="sc-fs-cta-shimmer" />
-                        <Play className="relative z-10 w-3 h-3 fill-current" />
-                        <span className="relative z-10">Watch Story</span>
+                        <Play className="relative z-10 w-2.5 h-2.5 sm:w-3 sm:h-3 fill-current shrink-0" />
+                        <span className="relative z-10 truncate">Watch Story</span>
                       </button>
 
                       <Link
@@ -310,7 +279,7 @@ export default function TechNewsWidget() {
                         onClick={(e) => e.stopPropagation()}
                         title="Read full article"
                         aria-label={`Read full article: ${story.title || story.headline}`}
-                        className="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11px] font-medium flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
