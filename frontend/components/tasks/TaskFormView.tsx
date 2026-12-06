@@ -34,6 +34,19 @@ const TIME_RANGE_PRESETS = [
   "06:30-08:00 PM",
 ];
 
+const FIELD_INTERACTIVE_CLASS =
+  "border-[#2A2C32] hover:border-[#3E414A] focus:outline-none focus:border-white/45 focus:ring-2 focus:ring-white/[0.08] transition-all";
+
+const FIELD_INPUT_CLASS = `w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-[#111214] border text-white placeholder-neutral-500 ${FIELD_INTERACTIVE_CLASS}`;
+
+const FIELD_SELECT_CLASS = `w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border text-white [color-scheme:dark] cursor-pointer ${FIELD_INTERACTIVE_CLASS}`;
+
+const PRIMARY_SUBMIT_BTN_CLASS =
+  "inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold text-[#111315] bg-[#F4F5F7] hover:bg-white active:scale-[0.98] shadow-[0_1px_2px_rgba(0,0,0,0.45)] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed";
+
+const SECONDARY_CANCEL_BTN_CLASS =
+  "px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-neutral-300 bg-[#1C1E22] hover:text-white hover:bg-[#262930] border border-[#2C2F36] active:scale-[0.98] transition-all cursor-pointer";
+
 /**
  * Shared create/edit task form used both on the full-page `/tasks/new` route
  * and inside `TaskModal` (preserving consistent validation and dark-charcoal UI).
@@ -158,9 +171,9 @@ export default function TaskFormView({
           }}
           className={`w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-[#111214] border ${
             errors.title
-              ? "border-rose-500 focus:border-rose-400"
-              : "border-[#26272B] focus:border-[#D5FF38]"
-          } text-white placeholder-neutral-500 focus:outline-none transition-colors`}
+              ? "border-rose-500 focus:outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15"
+              : FIELD_INTERACTIVE_CLASS
+          } text-white placeholder-neutral-500`}
         />
         {errors.title && (
           <p className="mt-1 text-xs text-rose-400 font-medium">{errors.title}</p>
@@ -182,7 +195,7 @@ export default function TaskFormView({
           placeholder="Short notes or topic details"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-[#111214] border border-[#26272B] text-white placeholder-neutral-500 focus:outline-none focus:border-[#D5FF38] transition-colors"
+          className={FIELD_INPUT_CLASS}
         />
       </div>
 
@@ -193,7 +206,7 @@ export default function TaskFormView({
             htmlFor="task-time-range-input"
             className="text-xs font-bold text-white flex items-center gap-1.5"
           >
-            <Clock className="w-3.5 h-3.5 text-[#D5FF38]" />
+            <Clock className="w-3.5 h-3.5 text-neutral-300" />
             <span>Time Range / Schedule</span>
           </label>
           <span className="text-[10px] text-neutral-400">
@@ -207,7 +220,7 @@ export default function TaskFormView({
           placeholder="e.g. 10:00-11:30 PM"
           value={timeRange}
           onChange={(e) => setTimeRange(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-[#161719] border border-[#26272B] text-white placeholder-neutral-500 focus:outline-none focus:border-[#D5FF38] transition-colors"
+          className={`w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-[#161719] border text-white placeholder-neutral-500 ${FIELD_INTERACTIVE_CLASS}`}
         />
 
         {/* Presets */}
@@ -220,10 +233,10 @@ export default function TaskFormView({
               key={preset}
               type="button"
               onClick={() => setTimeRange(preset)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all cursor-pointer ${
                 timeRange === preset
-                  ? "bg-[#D5FF38] text-[#111315] font-bold"
-                  : "bg-[#161719] text-neutral-300 border border-[#26272B] hover:border-neutral-500"
+                  ? "bg-[#F4F5F7] text-[#111315] border border-[#F4F5F7] font-bold"
+                  : "bg-[#161719] text-neutral-300 border border-[#2A2C32] hover:border-[#454852] hover:text-white"
               }`}
             >
               {preset}
@@ -245,7 +258,7 @@ export default function TaskFormView({
             id="task-category-select"
             value={category}
             onChange={(e) => setCategory(e.target.value as TaskCategory)}
-            className="w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border border-[#26272B] text-white [color-scheme:dark] focus:outline-none focus:border-[#D5FF38] cursor-pointer"
+            className={FIELD_SELECT_CLASS}
           >
             {TASK_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -266,7 +279,7 @@ export default function TaskFormView({
             id="task-priority-select"
             value={priority}
             onChange={(e) => setPriority(e.target.value as TaskPriority)}
-            className="w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border border-[#26272B] text-white [color-scheme:dark] focus:outline-none focus:border-[#D5FF38] cursor-pointer"
+            className={FIELD_SELECT_CLASS}
           >
             {TASK_PRIORITIES.map((pr) => (
               <option key={pr} value={pr}>
@@ -294,7 +307,7 @@ export default function TaskFormView({
               setDueAt(e.target.value);
               if (errors.due_at) setErrors((prev) => ({ ...prev, due_at: "" }));
             }}
-            className="w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border border-[#26272B] text-white [color-scheme:dark] focus:outline-none focus:border-[#D5FF38] cursor-pointer"
+            className={`w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border text-white [color-scheme:dark] cursor-pointer ${FIELD_INTERACTIVE_CLASS}`}
           />
         </div>
 
@@ -315,7 +328,7 @@ export default function TaskFormView({
               placeholder="Minutes"
               value={estimatedMinutes}
               onChange={(e) => setEstimatedMinutes(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border border-[#26272B] text-white placeholder-neutral-500 focus:outline-none focus:border-[#D5FF38]"
+              className={`w-full px-3 py-2.5 rounded-xl text-xs bg-[#111214] border text-white placeholder-neutral-500 ${FIELD_INTERACTIVE_CLASS}`}
             />
           </div>
 
@@ -331,7 +344,7 @@ export default function TaskFormView({
                 id="task-status-select"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full px-2.5 py-2.5 rounded-xl text-xs bg-[#111214] border border-[#26272B] text-white [color-scheme:dark] focus:outline-none focus:border-[#D5FF38] cursor-pointer"
+                className={`w-full px-2.5 py-2.5 rounded-xl text-xs bg-[#111214] border text-white [color-scheme:dark] cursor-pointer ${FIELD_INTERACTIVE_CLASS}`}
               >
                 {TASK_STATUSES.map((st) => (
                   <option key={st} value={st}>
@@ -381,14 +394,14 @@ export default function TaskFormView({
               type="button"
               onClick={onCancel}
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-neutral-400 hover:text-white hover:bg-[#222428] transition-colors cursor-pointer"
+              className={SECONDARY_CANCEL_BTN_CLASS}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold text-[#111315] bg-[#D5FF38] hover:bg-[#c8f526] shadow-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className={PRIMARY_SUBMIT_BTN_CLASS}
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{isEditing ? "Save Changes" : "Create Task"}</span>
@@ -412,7 +425,7 @@ export default function TaskFormView({
           type="button"
           onClick={onCancel}
           disabled={isSubmitting}
-          className="px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-neutral-300 bg-[#222428] hover:text-white hover:bg-[#2A2D33] transition-colors cursor-pointer"
+          className={SECONDARY_CANCEL_BTN_CLASS}
         >
           Cancel
         </button>
@@ -420,7 +433,7 @@ export default function TaskFormView({
           type="submit"
           disabled={isSubmitting}
           data-testid="task-form-submit-btn"
-          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold text-[#111315] bg-[#D5FF38] hover:bg-[#c8f526] shadow-none transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className={PRIMARY_SUBMIT_BTN_CLASS}
         >
           {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
           <span>{isEditing ? "Save Changes" : "Create Task"}</span>

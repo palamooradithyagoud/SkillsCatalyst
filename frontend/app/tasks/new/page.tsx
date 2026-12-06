@@ -59,7 +59,7 @@ function NewTaskPageContent() {
           <button
             type="button"
             onClick={handleBackToTasks}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#161719] border border-[#26272B] text-xs font-semibold text-neutral-300 hover:text-white hover:border-neutral-600 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#161719] hover:bg-[#1E2025] border border-[#26272B] hover:border-[#3E414A] text-xs font-semibold text-neutral-300 hover:text-white transition-all cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to tasks</span>
@@ -79,7 +79,7 @@ function NewTaskPageContent() {
 
         {isWaitingForEditRecord ? (
           <div className="py-16 rounded-[24px] bg-[#161719] border border-[#26272B] text-center space-y-3">
-            <Loader2 className="w-6 h-6 text-[#D5FF38] animate-spin mx-auto" />
+            <Loader2 className="w-6 h-6 text-neutral-200 animate-spin mx-auto" />
             <p className="text-xs sm:text-sm font-medium text-neutral-400">
               Loading task details...
             </p>
@@ -113,7 +113,7 @@ export default function NewTaskPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-black flex items-center justify-center">
-          <Loader2 className="w-6 h-6 text-[#D5FF38] animate-spin" />
+          <Loader2 className="w-6 h-6 text-neutral-200 animate-spin" />
         </div>
       }
     >

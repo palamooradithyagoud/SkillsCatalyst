@@ -61,7 +61,7 @@ export default function TasksBottomNav({
         onClick={onNewTask}
         data-testid="tasks-fab-add-btn"
         aria-label="New Task"
-        className="px-4 sm:px-5 py-2 rounded-full bg-[#D5FF38] hover:bg-[#c8f526] text-[#111315] text-xs sm:text-sm font-bold tracking-tight shadow-none whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38]"
+        className="px-4 sm:px-5 py-2 rounded-full bg-[#222428] hover:bg-[#2E3036] border border-[#2E3036] text-white text-xs sm:text-sm font-bold tracking-tight shadow-none whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
         <span>New Task</span>
       </button>

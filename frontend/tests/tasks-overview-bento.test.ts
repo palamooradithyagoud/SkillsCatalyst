@@ -124,6 +124,12 @@ describe("TaskDashboardOverview 3-Card Bento Layout", () => {
     assert.ok(bottomNavHtml.includes("Calendar"));
     assert.ok(bottomNavHtml.includes('data-testid="tasks-fab-add-btn"'));
     assert.ok(bottomNavHtml.includes("<span>New Task</span>"));
+    const fabMatch = bottomNavHtml.match(/<button[^>]*data-testid="tasks-fab-add-btn"[\s\S]*?<\/button>/);
+    assert.ok(fabMatch, "Expected rendered New Task button");
+    assert.ok(fabMatch[0].includes("bg-[#222428]"), "New Task button must use dark charcoal background");
+    assert.ok(fabMatch[0].includes("border-[#2E3036]"), "New Task button must use dark charcoal border");
+    assert.ok(!fabMatch[0].includes("#D5FF38"), "New Task button must not use acid lime #D5FF38");
+    assert.ok(!fabMatch[0].includes("#c8f526"), "New Task button must not use acid lime hover #c8f526");
   });
 
   it("renders TaskCalendarView in dark charcoal tracking completed to-dos dynamically", () => {
@@ -266,7 +272,9 @@ describe("TaskDashboardOverview 3-Card Bento Layout", () => {
     assert.ok(html.includes('data-testid="task-modal"'));
     assert.ok(html.includes("Create New Task"));
     assert.ok(html.includes("bg-[#161719]"), "Modal surface must use matte dark charcoal");
-    assert.ok(html.includes("focus:border-[#D5FF38]"), "Inputs must use acid-lime focus border");
+    assert.ok(html.includes("focus:border-white/45"), "Inputs must use neutral monochrome focus border");
+    assert.ok(!html.includes("#D5FF38"), "Must remove acid lime #D5FF38 from TaskModal");
+    assert.ok(!html.includes("#c8f526"), "Must remove acid lime hover #c8f526 from TaskModal");
     assert.ok(!html.includes("Study Buddies"), "Must remove Study Buddies section");
     assert.ok(!html.includes("Coming Soon"), "Must remove Coming Soon placeholder block");
     assert.ok(!html.includes("#B892FF"), "Must remove purple focus/accent tokens from TaskModal");
@@ -289,9 +297,15 @@ describe("TaskDashboardOverview 3-Card Bento Layout", () => {
     assert.ok(html.includes('data-testid="task-form-page"'));
     assert.ok(html.includes('data-testid="task-form-submit-btn"'));
     assert.ok(html.includes("bg-[#161719]"));
-    assert.ok(html.includes("focus:border-[#D5FF38]"));
+    assert.ok(html.includes("focus:border-white/45"));
+    assert.ok(!html.includes("#D5FF38"), "Must remove acid lime #D5FF38 from TaskFormView");
+    assert.ok(!html.includes("#c8f526"), "Must remove acid lime hover #c8f526 from TaskFormView");
     assert.ok(!html.includes("Study Buddies"));
     assert.ok(!html.includes("#B892FF"));
+
+    const newTaskPageSource = fs.readFileSync(path.join(process.cwd(), "app", "tasks", "new", "page.tsx"), "utf8");
+    assert.ok(!newTaskPageSource.includes("#D5FF38"), "Must remove acid lime #D5FF38 from /tasks/new page");
+    assert.ok(!newTaskPageSource.includes("#c8f526"), "Must remove acid lime hover #c8f526 from /tasks/new page");
 
     const tasksPageSource = fs.readFileSync(path.join(process.cwd(), "app", "tasks", "page.tsx"), "utf8");
     assert.ok(tasksPageSource.includes('router.push("/tasks/new")'), "New Task must route to /tasks/new");
