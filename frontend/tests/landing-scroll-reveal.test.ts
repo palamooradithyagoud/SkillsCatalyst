@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   computeCardTargetScale,
   DEFAULT_ITEMS,
+  resolveActiveAnchorIndex,
 } from "@/components/landing/VerticalArcFlowSection";
 import { SHOWCASE_FALLBACK_EVENTS } from "@/components/landing/LiveEventsShowcaseSection";
 import {
@@ -89,30 +90,43 @@ describe("Landing page smooth scroll reveal system", () => {
     assert.ok(!src.includes("Open-Source GitHub"), "Footer TRUST & SUPPORT must not display Open-Source GitHub");
   });
 
-  it("renders scroll-stacking sticky cards with left-origin pop-up text and real screenshots on black canvas", () => {
+  it("renders split left pop-up text on black canvas alongside right stacked image cards with colored backdrops", () => {
     const src = readLandingFile("components/landing/VerticalArcFlowSection.tsx");
     assert.ok(src.includes('surfaceColor = "#000000"'), "Must use black background surfaceColor");
     assert.ok(src.includes("LEFT_POP_SPRING"), "Must define snappy spring pop-up physics from the left");
     assert.ok(
       src.includes("useScroll") &&
         src.includes("useTransform") &&
-        src.includes("sticky") &&
+        src.includes("useMotionValueEvent") &&
+        src.includes("lg:sticky") &&
         src.includes("overflow-x-clip") &&
+        src.includes("resolveActiveAnchorIndex") &&
         src.includes("computeCardTargetScale"),
-      "Must stack sticky showcase cards smoothly on vertical scroll without breaking sticky container rules"
+      "Must separate sticky left pop-up copy from right-side sticky stacked image cards driven by scroll"
     );
     assert.ok(src.includes("useReducedMotion"), "Must honor reduced motion preferences");
     assert.ok(src.includes("Your student command center"), "First card must showcase About our Dashboard copy");
     assert.ok(
-      src.includes("whileInView") &&
-        src.includes("x: -48") &&
+      src.includes("left-popup-text-column") &&
+        src.includes("AnimatePresence") &&
+        src.includes("x: -56") &&
         src.includes('transformOrigin: "left center"') &&
         src.includes("ArrowUpRight"),
-      "Left editorial copy must pop in from the left edge with scale spring physics and clean CTA arrow"
+      "Left text must sit independently on the left and pop out from the left edge as you scroll"
     );
 
     assert.ok(computeCardTargetScale(0, 7) < computeCardTargetScale(5, 7), "Earlier covered cards must recede gently in scale behind newer cards");
     assert.strictEqual(computeCardTargetScale(6, 7), 1, "Final stacked card must hold full 1.0 scale");
+    assert.strictEqual(
+      resolveActiveAnchorIndex([100, 500, 900], 430),
+      0,
+      "Scroll before second card threshold keeps first item active"
+    );
+    assert.strictEqual(
+      resolveActiveAnchorIndex([-300, 220, 680], 430),
+      1,
+      "Scroll crossing second anchor flips left pop-up copy to second item"
+    );
     assert.ok(src.includes("isolate"), "Must isolate internal card z-index from floating header");
     assert.strictEqual(DEFAULT_ITEMS.length, 7, "Must render the 7 showcase screenshots");
     for (const item of DEFAULT_ITEMS) {
