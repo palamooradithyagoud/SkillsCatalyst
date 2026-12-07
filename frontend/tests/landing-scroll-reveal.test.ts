@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  computeVerticalArcLayout,
+  computeCardTargetScale,
   DEFAULT_ITEMS,
 } from "@/components/landing/VerticalArcFlowSection";
 import { SHOWCASE_FALLBACK_EVENTS } from "@/components/landing/LiveEventsShowcaseSection";
@@ -89,24 +89,30 @@ describe("Landing page smooth scroll reveal system", () => {
     assert.ok(!src.includes("Open-Source GitHub"), "Footer TRUST & SUPPORT must not display Open-Source GitHub");
   });
 
-  it("rotates Hyperiux Arc Flow carousel 90deg anticlockwise along the right edge on a black background", () => {
+  it("renders scroll-stacking sticky cards with left-origin pop-up text and real screenshots on black canvas", () => {
     const src = readLandingFile("components/landing/VerticalArcFlowSection.tsx");
     assert.ok(src.includes('surfaceColor = "#000000"'), "Must use black background surfaceColor");
-    assert.ok(src.includes("gsap.ticker.add"), "Must drive smooth inertia physics via GSAP ticker");
-    assert.ok(src.includes("STAGGER_LAG_STRENGTH = 0.85"), "Must preserve Hyperiux ripple follow lag");
-    assert.ok(src.includes("prefers-reduced-motion: reduce"), "Must honor reduced motion preferences");
-    assert.ok(src.includes("Your student command center"), "Left editorial block must showcase About our Dashboard copy by default");
-    assert.ok(src.includes("scrollToItem"), "Module selector tabs must rotate carousel to chosen screenshot");
+    assert.ok(src.includes("LEFT_POP_SPRING"), "Must define snappy spring pop-up physics from the left");
     assert.ok(
-      src.includes("AnimatePresence") && src.includes("SMOOTH_EASE") && src.includes("x: -44"),
-      "Left editorial copy must slide in smoothly from the left on scroll and module switches"
+      src.includes("useScroll") &&
+        src.includes("useTransform") &&
+        src.includes("sticky") &&
+        src.includes("overflow-x-clip") &&
+        src.includes("computeCardTargetScale"),
+      "Must stack sticky showcase cards smoothly on vertical scroll without breaking sticky container rules"
+    );
+    assert.ok(src.includes("useReducedMotion"), "Must honor reduced motion preferences");
+    assert.ok(src.includes("Your student command center"), "First card must showcase About our Dashboard copy");
+    assert.ok(
+      src.includes("whileInView") &&
+        src.includes("x: -48") &&
+        src.includes('transformOrigin: "left center"') &&
+        src.includes("ArrowUpRight"),
+      "Left editorial copy must pop in from the left edge with scale spring physics and clean CTA arrow"
     );
 
-    const layout = computeVerticalArcLayout(1440, 900);
-    assert.ok(layout.centerX > 1440, "Off-stage circle center must sit to the right edge so the arc leaves the left empty");
-    assert.strictEqual(layout.centerY, 450, "Vertical arc must be centered along the right edge height");
-    assert.ok(layout.cardLength > layout.cardThickness, "Rotated 90deg card span along X must exceed vertical thickness");
-    assert.ok(layout.radius >= layout.cardThickness * 4.19, "Must preserve 4.2x wheel curvature ratio");
+    assert.ok(computeCardTargetScale(0, 7) < computeCardTargetScale(5, 7), "Earlier covered cards must recede gently in scale behind newer cards");
+    assert.strictEqual(computeCardTargetScale(6, 7), 1, "Final stacked card must hold full 1.0 scale");
     assert.ok(src.includes("isolate"), "Must isolate internal card z-index from floating header");
     assert.strictEqual(DEFAULT_ITEMS.length, 7, "Must render the 7 showcase screenshots");
     for (const item of DEFAULT_ITEMS) {
