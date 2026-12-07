@@ -2,9 +2,11 @@ import os
 import json
 import re
 import time
+import uuid
 import logging
 import fnmatch
-from typing import Any, Optional, Tuple, Dict, List
+import threading
+from typing import Any, Callable, Optional, Tuple, Dict, List
 from backend.config import REDIS_URL
 from backend.services.observability import (
     record_redis_hit,
@@ -14,75 +16,168 @@ from backend.services.observability import (
 
 logger = logging.getLogger("skillscatalyst.cache")
 
-# Shared Redis Connection Pool
+# Shared Redis Connection Pool & reconnect state (never permanently latches off on startup blip)
 _redis_pool = None
 _redis_client = None
-_redis_initialized = False
+_redis_retry_after = 0.0
+REDIS_RECONNECT_COOLDOWN_SEC = 30.0
+_redis_init_lock = threading.Lock()
 _cached_redis_status = "unconfigured" if not (REDIS_URL or os.getenv("REDIS_URL", "").strip()) else "unknown"
+
+_LUA_RELEASE_LOCK = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+    return redis.call('DEL', KEYS[1])
+end
+return 0
+"""
+
+_local_dist_locks_guard = threading.Lock()
+_local_dist_locks: Dict[str, Tuple[str, float]] = {}
+
+_singleflight_guard_lock = threading.Lock()
+_singleflight_inflight: Dict[str, Any] = {}
+
+
+class _SingleflightCall:
+    __slots__ = ("event", "result", "exc")
+
+    def __init__(self) -> None:
+        self.event = threading.Event()
+        self.result: Any = None
+        self.exc: Optional[BaseException] = None
+
+
+def run_singleflight(key: str, fn: Callable[[], Any]) -> Any:
+    """Coalesces concurrent identical loaders for `key` within this process to prevent DB stampedes."""
+    with _singleflight_guard_lock:
+        call = _singleflight_inflight.get(key)
+        if call is None:
+            call = _SingleflightCall()
+            _singleflight_inflight[key] = call
+            is_leader = True
+        else:
+            is_leader = False
+
+    if not is_leader:
+        call.event.wait(timeout=30.0)
+        if call.exc is not None:
+            raise call.exc
+        if call.event.is_set():
+            return call.result
+        return fn()
+
+    try:
+        call.result = fn()
+        return call.result
+    except BaseException as exc:
+        call.exc = exc
+        raise
+    finally:
+        with _singleflight_guard_lock:
+            if _singleflight_inflight.get(key) is call:
+                _singleflight_inflight.pop(key, None)
+        call.event.set()
 
 
 def _init_redis_pool():
-    """Initializes a shared connection pool with timeouts and retry safety."""
-    global _redis_pool, _redis_client, _redis_initialized, _cached_redis_status
-    if _redis_initialized:
-        return _redis_client
+    """Initializes a shared connection pool with timeouts and cooldown-bounded reconnection."""
+    global _redis_pool, _redis_client, _redis_retry_after, _cached_redis_status
+    with _redis_init_lock:
+        if _redis_client is not None:
+            return _redis_client
 
-    _redis_url = REDIS_URL or os.getenv("REDIS_URL", "").strip()
-    if not _redis_url:
-        _redis_initialized = True
-        _redis_client = None
-        _cached_redis_status = "unconfigured"
-        return None
+        now_mono = time.monotonic()
+        if now_mono < _redis_retry_after:
+            return None
 
-    try:
-        import redis
-        # Connection pool with strict timeouts
-        _redis_pool = redis.ConnectionPool.from_url(
-            _redis_url,
-            decode_responses=True,
-            socket_timeout=2.0,
-            socket_connect_timeout=2.0,
-            retry_on_timeout=True,
-            max_connections=50,
-        )
-        client = redis.Redis(connection_pool=_redis_pool)
-        client.ping()
-        _redis_client = client
-        _redis_initialized = True
-        _cached_redis_status = "connected"
-        logger.info("Connected to Upstash Redis Cache using pooled connections.")
-        return _redis_client
-    except Exception as e:
-        record_redis_error()
-        logger.warning(f"Could not connect to Redis ({type(e).__name__}) — running with in-memory fallback.")
-        _redis_initialized = True
+        _redis_url = REDIS_URL or os.getenv("REDIS_URL", "").strip()
+        if not _redis_url or _redis_url.lower() == "offline":
+            _redis_client = None
+            _cached_redis_status = "unconfigured" if not _redis_url else "degraded/fallback"
+            _redis_retry_after = now_mono + REDIS_RECONNECT_COOLDOWN_SEC
+            return None
+
+        try:
+            import redis
+            if _redis_pool is not None:
+                try:
+                    _redis_pool.disconnect()
+                except Exception:
+                    pass
+                _redis_pool = None
+
+            _redis_pool = redis.ConnectionPool.from_url(
+                _redis_url,
+                decode_responses=True,
+                socket_timeout=2.0,
+                socket_connect_timeout=2.0,
+                retry_on_timeout=True,
+                max_connections=50,
+            )
+            client = redis.Redis(connection_pool=_redis_pool)
+            client.ping()
+            _redis_client = client
+            _redis_retry_after = 0.0
+            _cached_redis_status = "connected"
+            logger.info("Connected to Upstash Redis Cache using pooled connections.")
+            return _redis_client
+        except Exception as e:
+            record_redis_error()
+            logger.warning(f"Could not connect to Redis ({type(e).__name__}) — running with in-memory fallback.")
+            _redis_client = None
+            _redis_retry_after = now_mono + REDIS_RECONNECT_COOLDOWN_SEC
+            _cached_redis_status = "degraded/fallback"
+            return None
+
+
+def _mark_redis_degraded():
+    """Drops broken cached client handle so Redis can reconnect after cooldown without permanent latch."""
+    global _redis_client, _redis_retry_after, _cached_redis_status
+    with _redis_init_lock:
         _redis_client = None
+        _redis_retry_after = time.monotonic() + REDIS_RECONNECT_COOLDOWN_SEC
         _cached_redis_status = "degraded/fallback"
-        return None
+
+
+def close_redis_pool() -> None:
+    """Closes the shared Redis connection pool cleanly on application shutdown."""
+    global _redis_pool, _redis_client, _redis_retry_after
+    with _redis_init_lock:
+        _redis_client = None
+        _redis_retry_after = 0.0
+        if _redis_pool is not None:
+            try:
+                _redis_pool.disconnect()
+            except Exception:
+                pass
+            _redis_pool = None
 
 
 def get_redis_client():
-    """Returns the shared Redis client instance or None."""
-    global _redis_client
-    if not _redis_initialized:
-        _init_redis_pool()
-    return _redis_client
+    """Returns the shared Redis client instance or None, retrying automatically after cooldown."""
+    client = _redis_client
+    if client is not None:
+        return client
+    return _init_redis_pool()
 
 
 def refresh_cached_redis_status() -> str:
-    """Actively probes Redis connection and updates cached health status."""
+    """Actively probes Redis connection, allowing automatic recovery after outages."""
     global _cached_redis_status
     _redis_url = REDIS_URL or os.getenv("REDIS_URL", "").strip()
     if not _redis_url:
         _cached_redis_status = "unconfigured"
         return "unconfigured"
+    if _redis_url.lower() == "offline":
+        _cached_redis_status = "degraded/fallback"
+        return "degraded/fallback"
     try:
         r = get_redis_client()
         if r and r.ping():
             _cached_redis_status = "connected"
             return "connected"
     except Exception:
-        pass
+        _mark_redis_degraded()
     _cached_redis_status = "degraded/fallback"
     return "degraded/fallback"
 
@@ -105,11 +200,12 @@ def get_redis_health_status(force_ping: bool = True) -> str:
 
 # ── Thread-Safe In-Memory Cache with TTL & Size Limit ─────────────────────────
 _in_memory_cache: Dict[str, Tuple[Any, float]] = {}
+_in_memory_lock = threading.Lock()
 _MAX_IN_MEMORY_ITEMS = 2000
 
 
 def _evict_stale_in_memory():
-    """Evicts expired items if in-memory cache exceeds size limit."""
+    """Evicts expired items if in-memory cache exceeds size limit. Caller must hold _in_memory_lock."""
     now = time.time()
     if len(_in_memory_cache) > _MAX_IN_MEMORY_ITEMS:
         expired_keys = [k for k, (_, exp) in _in_memory_cache.items() if exp < now]
@@ -120,6 +216,52 @@ def _evict_stale_in_memory():
             oldest_keys = sorted(_in_memory_cache.keys(), key=lambda k: _in_memory_cache[k][1])[:200]
             for k in oldest_keys:
                 _in_memory_cache.pop(k, None)
+
+
+def acquire_distributed_lock(lock_key: str, ttl_seconds: int = 120) -> Optional[str]:
+    """
+    Acquires a cluster-wide mutex via Redis SET NX EX (with token-guarded fallback in single-worker mode).
+    Returns lock token if acquired, or None if already held by another worker.
+    """
+    token = uuid.uuid4().hex
+    try:
+        r = get_redis_client()
+        if r:
+            acquired = bool(r.set(lock_key, token, nx=True, ex=max(1, int(ttl_seconds))))
+            return token if acquired else None
+    except Exception as e:
+        record_redis_error()
+        logger.warning(f"Redis acquire_distributed_lock error for '{lock_key}': {type(e).__name__}")
+
+    now = time.monotonic()
+    with _local_dist_locks_guard:
+        existing = _local_dist_locks.get(lock_key)
+        if existing and existing[1] > now:
+            return None
+        _local_dist_locks[lock_key] = (token, now + max(1, int(ttl_seconds)))
+        return token
+
+
+def release_distributed_lock(lock_key: str, token: Optional[str]) -> bool:
+    """Releases a distributed lock only if owned by `token`."""
+    if not token:
+        return False
+    released = False
+    try:
+        r = get_redis_client()
+        if r:
+            res = r.eval(_LUA_RELEASE_LOCK, 1, lock_key, token)
+            released = bool(res)
+    except Exception as e:
+        record_redis_error()
+        logger.warning(f"Redis release_distributed_lock error for '{lock_key}': {type(e).__name__}")
+
+    with _local_dist_locks_guard:
+        existing = _local_dist_locks.get(lock_key)
+        if existing and existing[0] == token:
+            _local_dist_locks.pop(lock_key, None)
+            released = True
+    return released
 
 
 # ── Generic Cache Accessors ───────────────────────────────────────────────────
@@ -144,17 +286,20 @@ def get_json(key: str) -> Optional[Any]:
                     record_redis_miss()
                     return None
             record_redis_miss()
+            return None
     except Exception as e:
         record_redis_error()
         logger.warning(f"Redis get_json error for key '{key}': {type(e).__name__}")
+        _mark_redis_degraded()
 
-    # In-memory fallback
+    # In-memory fallback (only when Redis unavailable)
     now = time.time()
-    if key in _in_memory_cache:
-        val, expiry = _in_memory_cache[key]
-        if now < expiry:
-            return val
-        del _in_memory_cache[key]
+    with _in_memory_lock:
+        if key in _in_memory_cache:
+            val, expiry = _in_memory_cache[key]
+            if now < expiry:
+                return val
+            del _in_memory_cache[key]
 
     return None
 
@@ -166,14 +311,18 @@ def set_json(key: str, value: Any, ttl_seconds: int = 86400) -> bool:
         if r:
             payload = json.dumps(value, ensure_ascii=False)
             r.set(key, payload, ex=ttl_seconds)
+            with _in_memory_lock:
+                _in_memory_cache.pop(key, None)
             return True
     except Exception as e:
         record_redis_error()
         logger.warning(f"Redis set_json error for key '{key}': {type(e).__name__}")
+        _mark_redis_degraded()
 
-    # In-memory fallback
-    _evict_stale_in_memory()
-    _in_memory_cache[key] = (value, time.time() + ttl_seconds)
+    # In-memory fallback (only when Redis unavailable)
+    with _in_memory_lock:
+        _evict_stale_in_memory()
+        _in_memory_cache[key] = (value, time.time() + ttl_seconds)
     return True
 
 
@@ -183,10 +332,11 @@ def delete_key(key: str) -> bool:
         r = get_redis_client()
         if r:
             r.delete(key)
-    except Exception as e:
+    except Exception:
         record_redis_error()
 
-    _in_memory_cache.pop(key, None)
+    with _in_memory_lock:
+        _in_memory_cache.pop(key, None)
     return True
 
 
@@ -202,8 +352,9 @@ def delete_many(keys: List[str]) -> bool:
         record_redis_error()
         logger.warning(f"Redis delete_many error: {type(e).__name__}")
 
-    for k in keys:
-        _in_memory_cache.pop(k, None)
+    with _in_memory_lock:
+        for k in keys:
+            _in_memory_cache.pop(k, None)
     return True
 
 
@@ -229,10 +380,11 @@ def delete_pattern(pattern: str) -> int:
         logger.warning(f"Redis delete_pattern error for '{pattern}': {type(e).__name__}")
 
     # Synchronize in-memory fallback
-    matching_in_mem = [k for k in list(_in_memory_cache.keys()) if fnmatch.fnmatch(k, pattern)]
-    for k in matching_in_mem:
-        _in_memory_cache.pop(k, None)
-        count += 1
+    with _in_memory_lock:
+        matching_in_mem = [k for k in list(_in_memory_cache.keys()) if fnmatch.fnmatch(k, pattern)]
+        for k in matching_in_mem:
+            _in_memory_cache.pop(k, None)
+            count += 1
 
     return count
 

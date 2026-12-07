@@ -14,6 +14,7 @@ Security & Invariant Rules:
   7. Public verification: exposes safe fields only via verification_id.
 """
 
+import asyncio
 import os
 import uuid
 import secrets
@@ -267,16 +268,19 @@ async def upload_certificate_background(file: UploadFile, user_id: str) -> str:
     storage_path = f"backgrounds/{file_id}{ext}"
 
     try:
-        sb.storage.from_("certificate-templates").upload(
-            path=storage_path,
-            file=contents,
-            file_options={"content-type": mime, "cache-control": "31536000"}
-        )
+        def _upload_bg_sync() -> str:
+            sb.storage.from_("certificate-templates").upload(
+                path=storage_path,
+                file=contents,
+                file_options={"content-type": mime, "cache-control": "31536000"}
+            )
+            return sb.storage.from_("certificate-templates").get_public_url(storage_path)
+
+        public_url = await asyncio.to_thread(_upload_bg_sync)
     except Exception as e:
         logger.error(f"Failed to upload certificate background: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to store background asset.")
 
-    public_url = sb.storage.from_("certificate-templates").get_public_url(storage_path)
     logger.info(f"Certificate background uploaded: path={storage_path} by={user_id}")
     return public_url
 

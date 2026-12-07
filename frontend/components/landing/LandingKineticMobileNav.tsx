@@ -40,13 +40,13 @@ const MENU_ITEMS = [
   {
     id: "features",
     label: "Features",
-    subtitle: "Structured tracks & AI technical rounds",
+    subtitle: "Roadmaps, 660+ company DSA & ATS reviews",
     shapeIndex: "1",
   },
   {
-    id: "community",
-    label: "Community",
-    subtitle: "Tech study pods, Discord & alumni network",
+    id: "explore",
+    label: "Explore",
+    subtitle: "Hackathons, scholarships & tech news radar",
     shapeIndex: "2",
   },
   {
@@ -58,7 +58,7 @@ const MENU_ITEMS = [
   {
     id: "resources",
     label: "Resources",
-    subtitle: "Developer cheat sheets & ATS templates",
+    subtitle: "DSA sheets, aptitude drills & ATS templates",
     shapeIndex: "4",
   },
   {
@@ -272,6 +272,8 @@ export default function LandingKineticMobileNav({
       router.push("/about");
     } else if (id === "contact") {
       router.push("/contact");
+    } else if (id === "explore") {
+      router.push("/explore");
     } else if (id === "career-path") {
       router.push("/career-path");
     } else if (id === "pricing") {

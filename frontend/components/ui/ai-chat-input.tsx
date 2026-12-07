@@ -875,7 +875,6 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           ref={(node) => {
             if (typeof ref === "function") ref(node);
             else if (ref) ref.current = node;
-            // @ts-ignore
             internalContainerRef.current = node;
           }}
           onBlur={handleBlur}

@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List, Union
 from fastapi import HTTPException, status
 
+from backend.config import IS_PRODUCTION
 from backend.services.supabase_service import get_supabase
 from backend.services.subscription_service import SubscriptionService, _parse_timestamp
 from backend.services.phonepe_service import PhonePeService
@@ -120,8 +121,14 @@ class PaymentService:
         sb = get_supabase()
         db_plan_id = plan.id
 
-        # Insert pending record in payment_transactions
+        # Insert pending record in payment_transactions (fail closed in production or on DB failure)
         tx_row_id = None
+        if not sb and IS_PRODUCTION:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Payment persistence service is unavailable in production.",
+            )
+
         if sb:
             try:
                 # If plan.id is not a valid UUID (e.g. fallback string), resolve real DB plan ID
@@ -153,6 +160,17 @@ class PaymentService:
                     tx_row_id = str(res.data[0]["id"])
             except Exception as e:
                 logger.error(f"Failed to record pending transaction in database: {e}", exc_info=True)
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Unable to persist payment order safely. Please try again.",
+                )
+
+            if not tx_row_id:
+                logger.error(f"payment_transactions insert returned no row ID for {merchant_order_id}")
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Unable to persist payment order safely. Please try again.",
+                )
 
         # Handle 100% Free Promotional Pass (amount_in_paise == 0)
         if amount_in_paise == 0:
@@ -494,6 +512,16 @@ class PaymentService:
                                 "merchant_order_id": merchant_order_id,
                                 "status": t_status,
                             }
+                        elif rpc_res.data.get("error") == "COUPON_EXHAUSTED_OR_INVALID":
+                            logger.warning(
+                                f"RPC rejected order {merchant_order_id}: coupon exhausted or invalid ({rpc_res.data.get('message')})"
+                            )
+                            return {
+                                "success": False,
+                                "message": rpc_res.data.get("message") or "Coupon exhausted or invalid.",
+                                "merchant_order_id": merchant_order_id,
+                                "status": "failed",
+                            }
                         else:
                             logger.warning(
                                 f"RPC claim_and_provision_payment returned unsuccessful status for {merchant_order_id}: "
@@ -600,7 +628,16 @@ class PaymentService:
                             logger.critical(f"Failed to revert transaction status to pending: {rev_err}")
                     raise
         else:
-            # Payment failed or cancelled
+            # Payment failed or cancelled: never overwrite an already succeeded transaction
+            if tx.get("status") == PaymentStatus.SUCCESS.value:
+                logger.warning(f"Ignoring stale FAILED callback for already-succeeded order {merchant_order_id}")
+                return {
+                    "success": True,
+                    "message": "Payment already succeeded. Delayed failure event ignored.",
+                    "merchant_order_id": merchant_order_id,
+                    "status": "success",
+                }
+
             logger.info(f"PhonePe payment FAILED for order: {merchant_order_id} (State: {state})")
             if sb:
                 try:
@@ -610,7 +647,7 @@ class PaymentService:
                         "failure_message": callback.get("detailed_error_code") or f"Payment state: {state}",
                         "provider_response": callback.get("raw_payload", {}),
                         "updated_at": now.isoformat(),
-                    }).eq("id", tx["id"]).execute()
+                    }).eq("id", tx["id"]).eq("status", PaymentStatus.PENDING.value).execute()
                 except Exception as e:
                     logger.error(f"Error marking transaction as failed: {e}")
 

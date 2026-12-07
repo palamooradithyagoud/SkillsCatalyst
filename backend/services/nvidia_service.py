@@ -187,4 +187,4 @@ def chat_with_nvidia(
         latency_ms = round((time.monotonic() - t_start) * 1000, 1)
         logger.warning(f"NVIDIA API unexpected error on model '{target_model}': {e}")
         record_ai_call(success=False, provider="nvidia", model=target_model, error_category=type(e).__name__.lower())
-        raise AIProviderUnavailableError(f"NVIDIA AI provider error: {str(e)}")
+        raise AIProviderUnavailableError("NVIDIA AI provider error. Please try again shortly.")

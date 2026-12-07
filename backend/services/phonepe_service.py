@@ -13,6 +13,7 @@ import logging
 from typing import Optional, Dict, Any, Tuple
 
 from backend.config import (
+    IS_PRODUCTION,
     PHONEPE_ENV,
     PHONEPE_CLIENT_ID,
     PHONEPE_CLIENT_SECRET,
@@ -26,6 +27,18 @@ from backend.config import (
 logger = logging.getLogger(__name__)
 
 _phonepe_client_instance = None
+
+
+def close_phonepe_client() -> None:
+    """Closes the singleton PhonePe client (APScheduler, token refresh thread, and HTTP pools)."""
+    global _phonepe_client_instance
+    client = _phonepe_client_instance
+    _phonepe_client_instance = None
+    if client is not None and hasattr(client, "close"):
+        try:
+            client.close()
+        except Exception as e:
+            logger.debug(f"PhonePe client close notice: {e}")
 
 
 def get_phonepe_client():
@@ -49,25 +62,12 @@ def get_phonepe_client():
         from phonepe.sdk.pg.env import Env
 
         env = Env.PRODUCTION if PHONEPE_ENV == "PRODUCTION" else Env.SANDBOX
-        try:
-            _phonepe_client_instance = StandardCheckoutClient.get_instance(
-                client_id=PHONEPE_CLIENT_ID,
-                client_secret=PHONEPE_CLIENT_SECRET,
-                client_version=PHONEPE_CLIENT_VERSION,
-                env=env,
-            )
-        except Exception as init_err:
-            if env == Env.SANDBOX and ("401" in str(init_err) or "Unauthorized" in str(init_err)):
-                logger.info("Sandbox auth failed (401). Retrying with Env.PRODUCTION...")
-                StandardCheckoutClient._instance = None
-                _phonepe_client_instance = StandardCheckoutClient.get_instance(
-                    client_id=PHONEPE_CLIENT_ID,
-                    client_secret=PHONEPE_CLIENT_SECRET,
-                    client_version=PHONEPE_CLIENT_VERSION,
-                    env=Env.PRODUCTION,
-                )
-            else:
-                raise init_err
+        _phonepe_client_instance = StandardCheckoutClient.get_instance(
+            client_id=PHONEPE_CLIENT_ID,
+            client_secret=PHONEPE_CLIENT_SECRET,
+            client_version=PHONEPE_CLIENT_VERSION,
+            env=env,
+        )
         logger.info(f"PhonePe StandardCheckoutClient initialized (Environment: {PHONEPE_ENV}).")
         return _phonepe_client_instance
     except Exception as e:
@@ -114,8 +114,16 @@ class PhonePeService:
         else:
             target_redirect_url = cleaned_base
 
+        if IS_PRODUCTION:
+            if PHONEPE_ENV != "PRODUCTION":
+                raise RuntimeError("PHONEPE_ENV must be 'PRODUCTION' when IS_PRODUCTION is true.")
+            if not target_redirect_url.lower().startswith("https://"):
+                raise ValueError("PhonePe redirect_url must use HTTPS in production.")
+
         if client is None:
-            # When sandbox credentials are not yet configured in environment, return clean test payload
+            if IS_PRODUCTION:
+                raise RuntimeError("PhonePe payment gateway credentials are not configured in production.")
+            # When sandbox credentials are not yet configured in dev/test environment, return clean test payload
             logger.info(f"Creating mock/stub checkout session for {merchant_order_id} ({amount_in_paise} paise)")
             mock_url = (
                 f"https://mercury-uat.phonepe.com/transact/pg?token=test_session_{merchant_order_id}"
@@ -175,7 +183,7 @@ class PhonePeService:
             logger.warning(f"PhonePe get_order_status query failed for {merchant_order_id}: {e}")
             return {
                 "state": "ERROR",
-                "error": str(e),
+                "error": "Payment gateway status check failed. Please retry shortly.",
             }
 
     @staticmethod

@@ -15,6 +15,7 @@ import datetime
 import logging
 import re
 from typing import Optional, List, Dict, Any, Tuple
+from backend.services.ai_mentor.context_sanitizer import sanitize_text, sanitize_xml_comment
 
 from backend.models.ai_mentor_tasks import (
     ScheduledPlanItem,
@@ -450,7 +451,7 @@ def format_smart_planner_context(
 
     lines = [
         f'<smart_planning_analysis pending_count="{total_pending_count}" overdue_count="{len(overdue_tasks)}">',
-        f"  <!-- REFERENCE TIME: {effective_now.strftime('%A, %d %B %Y, %H:%M:%S')} ({client_tz}) -->",
+        f"  <!-- REFERENCE TIME: {effective_now.strftime('%A, %d %B %Y, %H:%M:%S')} ({sanitize_xml_comment(client_tz, 60)}) -->",
         f"  <!-- TOTAL PENDING TASKS: {total_pending_count} | KNOWN ESTIMATED TIME: {total_known_minutes} minutes ({round(total_known_minutes / 60, 1)} hrs) -->",
     ]
 
@@ -462,9 +463,9 @@ def format_smart_planner_context(
         lines.append(f'  <overdue_alert count="{len(overdue_tasks)}">')
         for ot in overdue_tasks:
             lines.append(
-                f'    <task id="{ot["id"]}" title="{ot["title"]}" is_overdue="{ot["is_overdue"]}" '
-                f'priority="{ot["authentic_priority"]}" ai_priority="{ot["ai_recommended_priority"]}" '
-                f'reason="{ot["urgency_reason"]}" />'
+                f'    <task id="{sanitize_text(str(ot["id"]), 64)}" title="{sanitize_text(ot["title"], 120)}" is_overdue="{ot["is_overdue"]}" '
+                f'priority="{sanitize_text(str(ot["authentic_priority"]), 24)}" ai_priority="{sanitize_text(str(ot["ai_recommended_priority"]), 24)}" '
+                f'reason="{sanitize_text(ot["urgency_reason"], 120)}" />'
             )
         lines.append("  </overdue_alert>")
 
@@ -473,23 +474,23 @@ def format_smart_planner_context(
         lines.append(f'  <due_today count="{len(due_today_tasks)}">')
         for dt in due_today_tasks:
             lines.append(
-                f'    <task id="{dt["id"]}" title="{dt["title"]}" priority="{dt["authentic_priority"]}" '
-                f'ai_priority="{dt["ai_recommended_priority"]}" est_mins="{dt["estimated_minutes"] or "unestimated"}" />'
+                f'    <task id="{sanitize_text(str(dt["id"]), 64)}" title="{sanitize_text(dt["title"], 120)}" priority="{sanitize_text(str(dt["authentic_priority"]), 24)}" '
+                f'ai_priority="{sanitize_text(str(dt["ai_recommended_priority"]), 24)}" est_mins="{dt["estimated_minutes"] or "unestimated"}" />'
             )
         lines.append("  </due_today>")
 
     # Unestimated notice
     if unestimated_tasks:
-        unest_titles = ", ".join(f"'{t['title']}'" for t in unestimated_tasks[:5])
+        unest_titles = ", ".join(f"'{sanitize_text(t['title'], 80)}'" for t in unestimated_tasks[:5])
         lines.append(f'  <missing_estimates count="{len(unestimated_tasks)}">Tasks without duration: {unest_titles}. Mention to student if planning requires precise scheduling.</missing_estimates>')
 
     # Top Ranked Items
     lines.append('  <ranked_recommendations top="10">')
     for idx, r in enumerate(ranked[:10], 1):
         lines.append(
-            f'    <item rank="{idx}" id="{r["id"]}" title="{r["title"]}" '
-            f'authentic_pri="{r["authentic_priority"]}" recommended_pri="{r["ai_recommended_priority"]}" '
-            f'score="{r["total_score"]}" urgency="{r["urgency_reason"]}" est_mins="{r["estimated_minutes"] or "none"}" />'
+            f'    <item rank="{idx}" id="{sanitize_text(str(r["id"]), 64)}" title="{sanitize_text(r["title"], 120)}" '
+            f'authentic_pri="{sanitize_text(str(r["authentic_priority"]), 24)}" recommended_pri="{sanitize_text(str(r["ai_recommended_priority"]), 24)}" '
+            f'score="{r["total_score"]}" urgency="{sanitize_text(r["urgency_reason"], 120)}" est_mins="{r["estimated_minutes"] or "none"}" />'
         )
     lines.append("  </ranked_recommendations>")
 

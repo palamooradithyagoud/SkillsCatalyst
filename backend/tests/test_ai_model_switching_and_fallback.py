@@ -21,6 +21,7 @@ def test_is_nvidia_model_detection():
     assert is_nvidia_model(None) is False
 
 
+@patch("backend.services.nvidia_service.NVIDIA_API_KEY", "test-nvidia-key")
 @patch("backend.services.nvidia_service.httpx.Client")
 def test_chat_with_nvidia_success(mock_client_class):
     mock_client = MagicMock()

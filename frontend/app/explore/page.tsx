@@ -13,19 +13,18 @@ function ExplorePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialTab = (searchParams.get("tab") as ExploreTabId) || "events";
-  const [activeTab, setActiveTab] = useState<ExploreTabId>(
-    ["events", "scholarships", "news", "trending"].includes(initialTab)
-      ? initialTab
-      : "events"
-  );
+  const tabParam = searchParams.get("tab") as ExploreTabId | null;
+  const validParamTab =
+    tabParam && ["events", "scholarships", "news", "trending"].includes(tabParam)
+      ? tabParam
+      : null;
+  const [activeTab, setActiveTab] = useState<ExploreTabId>(validParamTab || "events");
+  const [syncedParamTab, setSyncedParamTab] = useState<ExploreTabId | null>(validParamTab);
 
-  useEffect(() => {
-    const tabParam = searchParams.get("tab") as ExploreTabId;
-    if (tabParam && ["events", "scholarships", "news", "trending"].includes(tabParam)) {
-      setActiveTab(tabParam);
-    }
-  }, [searchParams]);
+  if (validParamTab && validParamTab !== syncedParamTab) {
+    setSyncedParamTab(validParamTab);
+    setActiveTab(validParamTab);
+  }
 
   // Sync activeTab attribute on document.body for instant MobileNav synchronization
   useEffect(() => {
@@ -35,9 +34,10 @@ function ExplorePageContent() {
   }, [activeTab]);
 
   useEffect(() => {
-    const handleExploreTabChange = (e: any) => {
-      if (e.detail && ["events", "scholarships", "news", "trending"].includes(e.detail)) {
-        setActiveTab(e.detail);
+    const handleExploreTabChange = (e: Event) => {
+      const detail = (e as CustomEvent<ExploreTabId | undefined>).detail;
+      if (detail && ["events", "scholarships", "news", "trending"].includes(detail)) {
+        setActiveTab(detail);
       }
     };
     window.addEventListener("explore-tab-change", handleExploreTabChange);

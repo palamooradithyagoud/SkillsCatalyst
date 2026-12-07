@@ -3,26 +3,24 @@ uvicorn[standard]==0.42.0
 httpx==0.28.1
 pydantic==2.12.5
 pydantic-settings==2.14.2
-python-dotenv==1.0.1
-python-multipart==0.0.22
+python-dotenv>=1.2.4
+python-multipart>=0.0.34
 supabase==2.31.0
 groq==1.2.0
-google-generativeai==0.8.6
-google-api-python-client==2.198.0
-google-auth==2.56.2
-beautifulsoup4==4.14.3
+beautifulsoup4>=4.14.3
+soupsieve>=4.1.4
 PyMuPDF==1.27.2
-pypdf==6.10.2
+pypdf>=6.21.4
 python-docx==1.2.0
-docx2txt==0.9
-PyJWT==2.13.0
-passlib==1.7.4
-gunicorn==25.1.0
+PyJWT>=2.15.1
+# Note: requests==2.31.0 and urllib3==1.26.12 are upper-bounded by phonepe-pg-sdk-python==3.0.0;
+# upgrading requests/urllib3 requires an upstream PhonePe SDK release or replacing SDK calls with direct httpx.
+certifi>=2026.11.20
+aiohttp>=3.14.5
+multidict>=7.2.1
 redis>=5.0.0
-locust>=2.30.0
 resend>=2.40.0
 phonepe-pg-sdk-python==3.0.0
-python-dateutil>=2.9.0
 pywebpush>=2.5.0
 Pillow>=10.0.0
 reportlab>=4.0.0

@@ -4,11 +4,13 @@ Extracts structured requirements from candidate-provided Job Descriptions, compa
 resume contents reusing the Phase 2 Keyword Matching Engine, and generates grounded suggestions.
 """
 
+import os
 import re
 import uuid
 import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
+from fastapi import HTTPException, status
 
 from backend.services.keyword_matcher import match_keywords, CANONICAL_KEYWORDS
 from backend.services.resume_builder_service import serialize_resume_data_to_text
@@ -18,6 +20,13 @@ from backend.services.groq_service import chat_with_groq, AIProviderError
 logger = logging.getLogger(__name__)
 
 _MOCK_OPTIMIZATION_SESSIONS: Dict[str, Dict[str, Any]] = {}
+
+
+def _allow_mock_store() -> bool:
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return True
+    env = os.getenv("ENVIRONMENT", "development").strip().lower()
+    return env not in ("production", "prod")
 
 COMMON_TECH_PATTERNS = [
     # Languages
@@ -340,9 +349,20 @@ def create_job_optimization_session(
     if client:
         try:
             client.table("job_optimization_sessions").insert(payload).execute()
+            return payload
         except Exception as exc:
             logger.warning(f"Supabase job_optimization_sessions insert failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while saving optimization session.",
+                )
 
+    if not _allow_mock_store():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service unavailable.",
+        )
     _MOCK_OPTIMIZATION_SESSIONS[session_id] = payload
     return payload
 
@@ -364,9 +384,17 @@ def get_job_optimization_session(session_id: str, user_id: str) -> Optional[Dict
             )
             if res.data:
                 return res.data[0]
+            return None
         except Exception as exc:
             logger.warning(f"Supabase get_job_optimization_session failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while fetching optimization session.",
+                )
 
+    if not _allow_mock_store():
+        return None
     sess = _MOCK_OPTIMIZATION_SESSIONS.get(session_id)
     if sess and sess.get("user_id") == user_id:
         return sess

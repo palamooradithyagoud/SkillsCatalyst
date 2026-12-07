@@ -9,14 +9,16 @@ Features:
 - Reliable provider fallback integration.
 """
 
+import asyncio
 import json
 import re
 import logging
 from typing import List, Dict, Optional, Any, Tuple
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from backend.services.resume_scoring import validate_score
-from backend.services.groq_service import chat_with_groq, run_bounded_ai_call
+from backend.services.groq_service import _AI_UNAVAILABLE_MSG, chat_with_groq, run_bounded_ai_call
 
 logger = logging.getLogger(__name__)
 
@@ -49,14 +51,8 @@ class AIEvaluationReport(BaseModel):
     weaknesses: List[str] = Field(default_factory=list)
     improvements: List[AIImprovementItem] = Field(default_factory=list)
     rewritten_bullets: List[AIBulletRewrite] = Field(default_factory=list)
-    career_stage: str = Field(default="experienced")
-    anti_hallucination_verified: bool = Field(default=True)
-    strengths: List[str] = Field(default_factory=list)
-    weaknesses: List[str] = Field(default_factory=list)
-    improvements: List[AIImprovementItem] = Field(default_factory=list)
-    rewritten_bullets: List[AIBulletRewrite] = Field(default_factory=list)
     career_stage: str = Field(default="fresher")
-    anti_hallucination_verified: bool = True
+    anti_hallucination_verified: bool = Field(default=True)
 
 
 # ---------------------------------------------------------------------------
@@ -209,10 +205,22 @@ def determine_career_stage(years_experience: str, resume_text: str = "") -> str:
 
 def parse_structured_evaluation(raw_response: str, career_stage: str = "experienced") -> AIEvaluationReport:
     """Parses and validates structured JSON evaluation response from LLM."""
-    clean_json = raw_response.strip()
+    clean_json = (raw_response or "").strip()
     if clean_json.startswith("```"):
         clean_json = re.sub(r'^```(?:json)?\s*', '', clean_json)
         clean_json = re.sub(r'\s*```$', '', clean_json)
+
+    if not clean_json or clean_json == _AI_UNAVAILABLE_MSG:
+        return AIEvaluationReport(
+            content_quality_score=None,
+            evaluation_status="AI_PROVIDER_ERROR",
+            failure_reason="AI evaluation provider unavailable or returned empty response.",
+            summary_verdict="AI content review unavailable. Deterministic ATS and keyword checks remain fully active.",
+            strengths=["Resume document extracted and parsed successfully."],
+            weaknesses=["Detailed AI content review could not be completed due to provider unavailability."],
+            career_stage=career_stage,
+            anti_hallucination_verified=False,
+        )
 
     parse_error = False
     data = {}
@@ -314,20 +322,29 @@ async def evaluate_resume_content(
         )
     except Exception as e:
         err_msg = str(e).lower()
-        if "timeout" in err_msg or "deadline" in err_msg:
-            status = "AI_TIMEOUT"
+        err_type = type(e).__name__.lower()
+        http_status = getattr(e, "status_code", None)
+        if (
+            isinstance(e, asyncio.TimeoutError)
+            or http_status == 504
+            or "timeout" in err_msg
+            or "timed out" in err_msg
+            or "deadline" in err_msg
+            or "timeout" in err_type
+        ):
+            eval_status = "AI_TIMEOUT"
             reason = "AI evaluation provider timed out."
-        elif "rate" in err_msg or "429" in err_msg:
-            status = "AI_RATE_LIMITED"
+        elif http_status == 429 or "rate" in err_msg or "429" in err_msg:
+            eval_status = "AI_RATE_LIMITED"
             reason = "AI evaluation provider rate limit exceeded."
         else:
-            status = "AI_PROVIDER_ERROR"
-            reason = f"AI provider connection error: {e}"
+            eval_status = "AI_PROVIDER_ERROR"
+            reason = f"AI provider connection error: {type(e).__name__}"
 
-        logger.warning(f"Groq evaluation failed [{status}]: {reason}. Returning un-scored partial state.")
+        logger.warning(f"Groq evaluation failed [{eval_status}]: {reason}. Returning un-scored partial state.")
         return AIEvaluationReport(
             content_quality_score=None,
-            evaluation_status=status,
+            evaluation_status=eval_status,
             failure_reason=reason,
             summary_verdict=f"AI content review unavailable ({reason}). Deterministic ATS and keyword checks remain fully active.",
             strengths=["Resume document extracted and parsed successfully."],

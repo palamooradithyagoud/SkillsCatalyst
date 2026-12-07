@@ -36,7 +36,7 @@ def _get_supabase_or_503():
 
 
 @router.get("", response_model=List[TaskResponse])
-async def list_tasks(
+def list_tasks(
     search: Optional[str] = Query(None),
     status_filter: Optional[str] = Query(None, alias="status"),
     priority_filter: Optional[str] = Query(None, alias="priority"),
@@ -131,7 +131,7 @@ async def list_tasks(
 
 
 @router.get("/metrics", response_model=TaskMetricsResponse)
-async def get_task_metrics(user_id: str = Depends(get_current_user_id)):
+def get_task_metrics(user_id: str = Depends(get_current_user_id)):
     """
     Computes dashboard overview metrics for the authenticated user.
     """
@@ -195,7 +195,7 @@ async def get_task_metrics(user_id: str = Depends(get_current_user_id)):
 
 
 @router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
-async def create_task(
+def create_task(
     payload: CreateTaskRequest,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -259,7 +259,7 @@ async def create_task(
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
-async def get_task(
+def get_task(
     task_id: str,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -323,7 +323,7 @@ async def get_task(
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
-async def update_task(
+def update_task(
     task_id: str,
     payload: UpdateTaskRequest,
     user_id: str = Depends(get_current_user_id),
@@ -427,7 +427,7 @@ async def update_task(
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_task(
+def delete_task(
     task_id: str,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -463,7 +463,7 @@ async def delete_task(
 # ── Subtask Endpoints ─────────────────────────────────────────────────────────
 
 @router.post("/{task_id}/subtasks", response_model=SubtaskResponse, status_code=status.HTTP_201_CREATED)
-async def create_subtask(
+def create_subtask(
     task_id: str,
     payload: CreateSubtaskRequest,
     user_id: str = Depends(get_current_user_id),
@@ -523,7 +523,7 @@ async def create_subtask(
 
 
 @router.patch("/subtasks/{subtask_id}", response_model=SubtaskResponse)
-async def update_subtask(
+def update_subtask(
     subtask_id: str,
     payload: UpdateSubtaskRequest,
     user_id: str = Depends(get_current_user_id),
@@ -584,7 +584,7 @@ async def update_subtask(
 
 
 @router.delete("/subtasks/{subtask_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_subtask(
+def delete_subtask(
     subtask_id: str,
     user_id: str = Depends(get_current_user_id),
 ):

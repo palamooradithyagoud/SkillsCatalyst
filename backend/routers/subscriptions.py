@@ -4,6 +4,7 @@ Subscription and Entitlement API Endpoints.
 Phase: Payments Phase 1 — Subscription + Entitlement Foundation
 """
 
+import asyncio
 import logging
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, status, Request, Header
@@ -70,4 +71,8 @@ async def phonepe_webhook(
     """
     raw_body_bytes = await request.body()
     raw_body = raw_body_bytes.decode("utf-8")
-    return PaymentService.process_webhook(authorization_header=authorization, raw_body=raw_body)
+    return await asyncio.to_thread(
+        PaymentService.process_webhook,
+        authorization_header=authorization,
+        raw_body=raw_body,
+    )

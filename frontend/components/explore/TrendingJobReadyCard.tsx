@@ -99,7 +99,6 @@ export default function TrendingJobReadyCard() {
             alt=""
             width={64}
             height={64}
-            unoptimized
             priority
           />
         ))}
@@ -242,7 +241,6 @@ export default function TrendingJobReadyCard() {
                     src={currentSlide.src}
                     alt={currentSlide.alt}
                     fill
-                    unoptimized
                     sizes="(max-width: 768px) 84vw, 390px"
                     priority
                     className="object-contain object-right-bottom"
@@ -269,7 +267,6 @@ export default function TrendingJobReadyCard() {
                   src={currentSlide.src}
                   alt={currentSlide.alt}
                   fill
-                  unoptimized
                   sizes="(max-width: 768px) 68vw, 310px"
                   priority
                   className="object-contain"
@@ -290,7 +287,6 @@ export default function TrendingJobReadyCard() {
                   src={currentSlide.src}
                   alt={currentSlide.alt}
                   fill
-                  unoptimized
                   sizes="(max-width: 768px) 88vw, 420px"
                   priority
                   className="object-contain"

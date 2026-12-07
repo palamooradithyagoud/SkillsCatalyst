@@ -163,7 +163,7 @@ export default function MetricCards({
           }
 
           // Retrieve previous cached playlists to avoid overwriting valid stats with zero on database failures
-          let previousCachedMap: Record<string, SavedYTPlaylistItem> = {};
+          const previousCachedMap: Record<string, SavedYTPlaylistItem> = {};
           try {
             const rawCached = localStorage.getItem(CACHE_KEY);
             if (rawCached) {

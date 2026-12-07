@@ -17,6 +17,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import type { ScholarshipItem } from "@/types/scholarships";
+import { getSafeHttpUrl } from "@/lib/utils";
 
 function getUtcDeadlineBadge(dateStr?: string | null): { month: string; day: string } | null {
   if (!dateStr) return null;
@@ -65,10 +66,11 @@ export default function ScholarshipDetailView({
 
   const deadlineBadge = getUtcDeadlineBadge(scholarship.visible_until);
   const deadlineLabel = formatDeadlineDate(scholarship.visible_until);
+  const safeApplicationUrl = getSafeHttpUrl(scholarship.application_url);
 
   const handleShare = async () => {
     const shareTitle = `${scholarship.name} | SkillsCatalyst`;
-    const shareUrl = scholarship.application_url || window.location.href;
+    const shareUrl = safeApplicationUrl || window.location.href;
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
@@ -109,15 +111,17 @@ export default function ScholarshipDetailView({
         </button>
 
         <div className="flex items-center gap-2">
-          <a
-            href={scholarship.application_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open scholarship portal"
-            className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.08] flex items-center justify-center text-slate-600 dark:text-neutral-300 transition-colors"
-          >
-            <Globe className="w-[18px] h-[18px]" />
-          </a>
+          {safeApplicationUrl && (
+            <a
+              href={safeApplicationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open scholarship portal"
+              className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.08] flex items-center justify-center text-slate-600 dark:text-neutral-300 transition-colors"
+            >
+              <Globe className="w-[18px] h-[18px]" />
+            </a>
+          )}
           <button
             type="button"
             onClick={handleShare}
@@ -150,15 +154,17 @@ export default function ScholarshipDetailView({
               </button>
 
               <div className="pointer-events-auto flex items-center gap-2">
-                <a
-                  href={scholarship.application_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Open scholarship portal"
-                  className="w-9 h-9 rounded-full bg-white/85 dark:bg-black/55 backdrop-blur-md border border-black/10 dark:border-white/15 flex items-center justify-center text-slate-900 dark:text-white shadow-sm active:scale-95 transition-transform"
-                >
-                  <Globe className="w-4 h-4" />
-                </a>
+                {safeApplicationUrl && (
+                  <a
+                    href={safeApplicationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open scholarship portal"
+                    className="w-9 h-9 rounded-full bg-white/85 dark:bg-black/55 backdrop-blur-md border border-black/10 dark:border-white/15 flex items-center justify-center text-slate-900 dark:text-white shadow-sm active:scale-95 transition-transform"
+                  >
+                    <Globe className="w-4 h-4" />
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={handleShare}
@@ -254,15 +260,21 @@ export default function ScholarshipDetailView({
 
             {/* Primary & Secondary Actions */}
             <div className="flex items-center flex-wrap gap-3 pt-1">
-              <a
-                href={scholarship.application_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-6 py-2.5 rounded-full bg-slate-900 dark:bg-[#D5FF38] text-white dark:text-[#0D0F12] font-extrabold text-sm inline-flex items-center gap-2 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all"
-              >
-                <ExternalLink className="w-4 h-4 stroke-[2.2]" />
-                <span>Apply Now</span>
-              </a>
+              {safeApplicationUrl ? (
+                <a
+                  href={safeApplicationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-6 py-2.5 rounded-full bg-slate-900 dark:bg-[#D5FF38] text-white dark:text-[#0D0F12] font-extrabold text-sm inline-flex items-center gap-2 shadow-sm hover:brightness-105 active:scale-[0.98] transition-all"
+                >
+                  <ExternalLink className="w-4 h-4 stroke-[2.2]" />
+                  <span>Apply Now</span>
+                </a>
+              ) : (
+                <span className="px-6 py-2.5 rounded-full bg-slate-200 dark:bg-white/[0.08] text-slate-500 dark:text-neutral-400 font-bold text-sm inline-flex items-center gap-2">
+                  <span>Application Link Unavailable</span>
+                </span>
+              )}
 
               <button
                 type="button"

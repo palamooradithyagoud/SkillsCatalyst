@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from backend.services.auth_service import get_current_user_id, get_session_or_user_id, is_valid_uuid
 from backend.services.groq_service import (
     chat_with_groq,
@@ -205,12 +205,12 @@ class PromptRequest(BaseModel):
 
 
 class ResumeReviewRequest(BaseModel):
-    resume_text: str
-    target_role: str
-    years_experience: Optional[str] = "1-3 years"
-    company_type: Optional[str] = "Product-Based"
-    job_description: Optional[str] = None
-    filename: Optional[str] = None
+    resume_text: str = Field(..., max_length=25000)
+    target_role: str = Field(..., max_length=200)
+    years_experience: Optional[str] = Field("1-3 years", max_length=100)
+    company_type: Optional[str] = Field("Product-Based", max_length=100)
+    job_description: Optional[str] = Field(None, max_length=15000)
+    filename: Optional[str] = Field(None, max_length=255)
     detected_columns: Optional[int] = 1
     extraction_quality: Optional[float] = 100.0
 
@@ -420,7 +420,7 @@ async def chat_mentor(
     """
     if entitlement.limit is not None:
         try:
-            usage = get_ai_mentor_usage(current_user_id)
+            usage = await asyncio.to_thread(get_ai_mentor_usage, current_user_id)
             if usage >= entitlement.limit:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -453,7 +453,7 @@ async def chat_mentor(
     reservation_id = None
     if entitlement.limit is not None:
         try:
-            res = reserve_ai_mentor_slot(current_user_id, limit=entitlement.limit)
+            res = await asyncio.to_thread(reserve_ai_mentor_slot, current_user_id, limit=entitlement.limit)
             if not res.allowed:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -483,12 +483,12 @@ async def chat_mentor(
         if conv_id:
             if not is_valid_uuid(conv_id):
                 if reservation_id:
-                    release_ai_mentor_slot(current_user_id, reservation_id)
+                    await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
             existing_conv = await asyncio.to_thread(get_conversation, current_user_id, conv_id)
             if not existing_conv:
                 if reservation_id:
-                    release_ai_mentor_slot(current_user_id, reservation_id)
+                    await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
         else:
             # Auto-create conversation with clean deterministic title from first message
@@ -504,20 +504,26 @@ async def chat_mentor(
             # Retrieve bounded recent history (excluding the current user message just inserted)
             prior_messages = await asyncio.to_thread(get_recent_messages, current_user_id, conv_id, limit=15)
 
-        # 2. Enrich system prompt with Phase 1 authenticated student context + Phase 2A task awareness
+        # 2. Fetch student context & tasks concurrently instead of serializing round-trips
         effective_system_prompt = _SKILLS_SYSTEM_PROMPT
-        try:
-            formatted_context = await get_formatted_student_context_for_mentor(current_user_id)
-            if formatted_context:
-                effective_system_prompt = f"{_SKILLS_SYSTEM_PROMPT}\n\n{formatted_context}"
-        except Exception as ctx_err:
-            logger.warning(f"Error fetching student context for mentor chat: {ctx_err}")
+        ctx_res, tasks_res = await asyncio.gather(
+            get_formatted_student_context_for_mentor(current_user_id),
+            asyncio.to_thread(fetch_authenticated_user_tasks, current_user_id, None, 40),
+            return_exceptions=True,
+        )
 
-        # Fetch authentic tasks for the current user and append task engine instructions
+        if isinstance(ctx_res, Exception):
+            logger.warning(f"Error fetching student context for mentor chat: {ctx_res}")
+        elif ctx_res:
+            effective_system_prompt = f"{_SKILLS_SYSTEM_PROMPT}\n\n{ctx_res}"
+
         user_tasks = []
+        client_tz = req.client_timezone or "UTC"
         try:
-            user_tasks = await asyncio.to_thread(fetch_authenticated_user_tasks, current_user_id, None, 40)
-            client_tz = req.client_timezone or "UTC"
+            if isinstance(tasks_res, Exception):
+                logger.warning(f"Error preparing task context for mentor chat: {tasks_res}")
+            else:
+                user_tasks = tasks_res or []
             now_dt = datetime.datetime.now(datetime.timezone.utc)
             if req.client_now:
                 try:
@@ -575,7 +581,7 @@ async def chat_mentor(
         except AIProviderError as prov_err:
             logger.warning(f"AI provider error in student chat_mentor: {prov_err.code} - {prov_err.message}")
             if reservation_id:
-                release_ai_mentor_slot(current_user_id, reservation_id)
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 reservation_id = None
             headers = {}
             if isinstance(prov_err, AIProviderRateLimitError) and prov_err.retry_after:
@@ -597,12 +603,12 @@ async def chat_mentor(
                 logger.warning(f"AI provider hard deadline exceeded (uncertain outcome). User={current_user_id}, res={reservation_id}.")
             else:
                 if reservation_id:
-                    release_ai_mentor_slot(current_user_id, reservation_id)
+                    await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                     reservation_id = None
             raise
         except Exception:
             if reservation_id:
-                release_ai_mentor_slot(current_user_id, reservation_id)
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 reservation_id = None
             raise
 
@@ -610,7 +616,7 @@ async def chat_mentor(
         if not response or response == _AI_UNAVAILABLE_MSG:
             logger.warning("Groq call returned unavailable message; user message preserved, no assistant response saved.")
             if reservation_id:
-                release_ai_mentor_slot(current_user_id, reservation_id)
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 reservation_id = None
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -623,7 +629,7 @@ async def chat_mentor(
 
         # Provider succeeded: commit reservation so it can never be refunded
         if reservation_id:
-            commit_ai_mentor_reservation(current_user_id, reservation_id)
+            await asyncio.to_thread(commit_ai_mentor_reservation, current_user_id, reservation_id)
 
         # 6. Secondary guard: check LLM reply
         if response and isinstance(response, str) and _is_offtopic(response) and not _SKILL_PATTERNS.search(response):
@@ -665,7 +671,7 @@ async def chat_mentor(
     except AIProviderError as prov_err:
         logger.warning(f"AI provider error in guest chat_mentor: {prov_err.code} - {prov_err.message}")
         if reservation_id:
-            release_ai_mentor_slot(current_user_id, reservation_id)
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
             reservation_id = None
         headers = {}
         if isinstance(prov_err, AIProviderRateLimitError) and prov_err.retry_after:
@@ -685,19 +691,19 @@ async def chat_mentor(
             logger.warning(f"AI provider hard deadline exceeded in guest path. User={current_user_id}, res={reservation_id}.")
         else:
             if reservation_id:
-                release_ai_mentor_slot(current_user_id, reservation_id)
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 reservation_id = None
         raise
     except Exception:
         if reservation_id:
-            release_ai_mentor_slot(current_user_id, reservation_id)
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
             reservation_id = None
         raise
 
     if not response or response == _AI_UNAVAILABLE_MSG:
         logger.warning("Groq call returned unavailable message in guest path.")
         if reservation_id:
-            release_ai_mentor_slot(current_user_id, reservation_id)
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
             reservation_id = None
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -709,7 +715,7 @@ async def chat_mentor(
         )
 
     if reservation_id:
-        commit_ai_mentor_reservation(current_user_id, reservation_id)
+        await asyncio.to_thread(commit_ai_mentor_reservation, current_user_id, reservation_id)
 
     if response and isinstance(response, str) and _is_offtopic(response) and not _SKILL_PATTERNS.search(response):
         logger.warning("LLM replied with potentially off-topic content — overriding with redirect.")
@@ -733,7 +739,7 @@ async def review_resume(
     """
     if entitlement.limit is not None:
         try:
-            usage = get_ai_mentor_usage(current_user_id)
+            usage = await asyncio.to_thread(get_ai_mentor_usage, current_user_id)
             if usage >= entitlement.limit:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -758,7 +764,7 @@ async def review_resume(
     reservation_id = None
     if entitlement.limit is not None:
         try:
-            res = reserve_ai_mentor_slot(current_user_id, limit=entitlement.limit)
+            res = await asyncio.to_thread(reserve_ai_mentor_slot, current_user_id, limit=entitlement.limit)
             if not res.allowed:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -908,7 +914,7 @@ STRICT RULES:
     except AIProviderError as prov_err:
         logger.warning(f"AI provider error in review_resume: {prov_err.code} - {prov_err.message}")
         if reservation_id:
-            release_ai_mentor_slot(current_user_id, reservation_id)
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
             reservation_id = None
         headers = {}
         if isinstance(prov_err, AIProviderRateLimitError) and prov_err.retry_after:
@@ -928,19 +934,23 @@ STRICT RULES:
             logger.warning(f"AI provider hard deadline exceeded in review_resume. User={current_user_id}, res={reservation_id}.")
         else:
             if reservation_id:
-                release_ai_mentor_slot(current_user_id, reservation_id)
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
                 reservation_id = None
         raise
     except Exception as general_err:
         logger.error(f"Unexpected error in AI content evaluation: {general_err}")
         if reservation_id:
-            release_ai_mentor_slot(current_user_id, reservation_id)
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
             reservation_id = None
         raise
 
-    # Provider succeeded: commit reservation so it can never be refunded
+    # Commit reservation ONLY if AI evaluation succeeded (refund if AI fell back to timeout/provider error)
     if reservation_id:
-        commit_ai_mentor_reservation(current_user_id, reservation_id)
+        if getattr(ai_rep, "evaluation_status", "AI_SUCCESS") == "AI_SUCCESS":
+            await asyncio.to_thread(commit_ai_mentor_reservation, current_user_id, reservation_id)
+        else:
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
+        reservation_id = None
 
     # 4. Enterprise 7-Dimensional & Supporting Engines Evaluation
     skill_ev_rep = verify_skill_evidence(resume_text)
@@ -1028,9 +1038,7 @@ STRICT RULES:
             if sb:
                 user_id = current_user_id
 
-                # Deduplication check: avoid duplicate records caused by accidental rapid repeated submissions
-                is_duplicate = False
-                try:
+                def _dedup_and_persist_resume_score() -> bool:
                     recent_check = (
                         sb.table("resume_scores")
                         .select("id, created_at")
@@ -1047,13 +1055,9 @@ STRICT RULES:
                         if last_created:
                             parsed_dt = datetime.datetime.fromisoformat(last_created.replace("Z", "+00:00"))
                             if (datetime.datetime.now(datetime.timezone.utc) - parsed_dt).total_seconds() < 45:
-                                is_duplicate = True
                                 logger.info(f"Duplicate resume review submission detected for user {user_id}; skipping duplicate DB insert.")
-                                persisted = True
-                except Exception as dedup_err:
-                    logger.debug(f"Resume review dedup check error: {dedup_err}")
+                                return True
 
-                if not is_duplicate:
                     score_record = {
                         "user_id": user_id,
                         "filename": sanitized_filename,
@@ -1075,19 +1079,18 @@ STRICT RULES:
                             "career_stage": ai_rep.career_stage,
                         },
                     }
-                    def _persist_resume_score():
-                        sb.table("resume_scores").insert(score_record).execute()
-                        sb.table("user_progress").upsert(
-                            {
-                                "user_id": user_id,
-                                "resume_readiness_score": overall_score,
-                                "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                            },
-                            on_conflict="user_id"
-                        ).execute()
+                    sb.table("resume_scores").insert(score_record).execute()
+                    sb.table("user_progress").upsert(
+                        {
+                            "user_id": user_id,
+                            "resume_readiness_score": overall_score,
+                            "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                        },
+                        on_conflict="user_id"
+                    ).execute()
+                    return True
 
-                    await asyncio.to_thread(_persist_resume_score)
-                    persisted = True
+                persisted = await asyncio.to_thread(_dedup_and_persist_resume_score)
         except Exception as save_err:
             logger.error(f"Failed to persist resume score to Supabase: {save_err}")
             persisted = False
@@ -1198,7 +1201,7 @@ async def cancel_task_action_endpoint(
         )
 
     try:
-        mark_action_consumed(req.action_id)
+        await asyncio.to_thread(mark_action_consumed, req.action_id)
     except RuntimeError as re_err:
         err_msg = str(re_err)
         if any(term in err_msg.lower() for term in ["unavailable", "redis", "replay protection"]):
@@ -1331,21 +1334,70 @@ async def list_roadmaps_endpoint(
 async def generate_roadmap_endpoint(
     req: GenerateRoadmapRequest,
     current_user_id: str = Depends(get_session_or_user_id),
+    entitlement: EntitlementDetailDTO = Depends(require_entitlement(FeatureKey.ROADMAPS.value)),
 ):
     """
     Generates a personalized, stage-based learning roadmap based on career goal and level.
-    Persists to database and returns the roadmap.
+    Enforces roadmap entitlements and quotas across both authenticated users and guests.
     """
+    reservation_id: Optional[str] = None
+    if entitlement.limit is not None:
+        if is_valid_uuid(current_user_id):
+            existing_roadmaps = await asyncio.to_thread(get_student_roadmaps, current_user_id)
+            if len(existing_roadmaps) >= entitlement.limit:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "LIMIT_REACHED",
+                        "feature": "roadmaps",
+                        "limit": entitlement.limit,
+                    },
+                )
+        try:
+            res = await asyncio.to_thread(
+                reserve_ai_mentor_slot,
+                current_user_id,
+                entitlement.limit,
+                None,
+                "roadmaps",
+            )
+            if not res.allowed:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "LIMIT_REACHED",
+                        "feature": "roadmaps",
+                        "limit": entitlement.limit,
+                    },
+                )
+            reservation_id = res.reservation_id
+        except QuotaStorageUnavailableError:
+            logger.error(f"Quota storage unavailable during personalized roadmap generation for user {current_user_id}.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "QUOTA_UNAVAILABLE",
+                    "message": "Usage limit verification is temporarily unavailable. Please try again shortly.",
+                    "feature": "roadmaps",
+                },
+            )
+
     try:
         roadmap = await asyncio.to_thread(generate_student_roadmap, current_user_id, req)
         saved = await asyncio.to_thread(save_student_roadmap, current_user_id, roadmap)
+        if reservation_id:
+            await asyncio.to_thread(commit_ai_mentor_reservation, current_user_id, reservation_id, None, "roadmaps")
         return saved
     except ValueError as ve:
+        if reservation_id:
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id, None, "roadmaps")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"success": False, "code": "VALIDATION_ERROR", "message": str(ve)},
         )
     except Exception as e:
+        if reservation_id:
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id, None, "roadmaps")
         logger.error(f"Error generating roadmap for user {current_user_id}: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

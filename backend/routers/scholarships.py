@@ -31,13 +31,24 @@ def list_student_scholarships(
     - Default sorting: newest/most recently published first
     - Slices by plan limit if configured
     """
-    scholarships, total_count = get_student_scholarships(
-        search=search,
-        limit=limit,
-        offset=offset,
-    )
-    if entitlement.limit is not None and len(scholarships) > entitlement.limit:
-        scholarships = scholarships[:entitlement.limit]
+    if entitlement.limit is not None:
+        if offset >= entitlement.limit:
+            # Preserve accurate total catalog count while preventing offset pagination bypass
+            _, total_count = get_student_scholarships(search=search, limit=1, offset=0)
+            scholarships = []
+        else:
+            effective_limit = min(limit, entitlement.limit - offset)
+            scholarships, total_count = get_student_scholarships(
+                search=search,
+                limit=effective_limit,
+                offset=offset,
+            )
+    else:
+        scholarships, total_count = get_student_scholarships(
+            search=search,
+            limit=limit,
+            offset=offset,
+        )
 
     return {
         "total": total_count,
@@ -60,4 +71,30 @@ def get_scholarship_detail(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Scholarship '{scholarship_id}' not found or is currently not available.",
         )
+
+    if entitlement.limit is not None:
+        if entitlement.limit <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "LIMIT_REACHED",
+                    "feature": FeatureKey.SCHOLARSHIPS.value,
+                    "limit": entitlement.limit,
+                    "message": "Upgrade to Pro for full scholarship details access.",
+                },
+            )
+        top_allowed, total_count = get_student_scholarships(limit=entitlement.limit, offset=0)
+        if total_count > entitlement.limit:
+            allowed_ids = {str(s.get("id")) for s in top_allowed}
+            if str(scholarship_id).strip() not in allowed_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "LIMIT_REACHED",
+                        "feature": FeatureKey.SCHOLARSHIPS.value,
+                        "limit": entitlement.limit,
+                        "message": f"Free tier is limited to the top {entitlement.limit} scholarships. Upgrade to Pro to unlock all.",
+                    },
+                )
+
     return scholarship

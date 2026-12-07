@@ -114,7 +114,6 @@ export default function RoadmapSpotlightCard({
             src={card.imageSrc}
             alt={card.imageAlt}
             fill
-            unoptimized
             sizes="(max-width: 768px) 150px, 190px"
             className="object-contain object-center transition-transform duration-300 group-hover:scale-105 drop-shadow-[0_10px_18px_rgba(0,0,0,0.38)]"
           />

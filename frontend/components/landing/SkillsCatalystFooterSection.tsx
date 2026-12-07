@@ -245,7 +245,7 @@ const DEFAULT_SKILLSCATALYST_JOBS: Job[] = [
   { title: "career roadmaps", href: "/roadmaps" },
   { title: "dsa problem arena", href: "/practice" },
   { title: "daily skillbits", href: "/skillbits" },
-  { title: "ai mock interview", href: "/ai-mentor" },
+  { title: "ai career mentor", href: "/ai-mentor" },
   { title: "scholarships hub", href: "/scholarships" },
 ]
 
@@ -306,16 +306,16 @@ const DIRECTORY_PILLARS: FeaturePillar[] = [
     links: [
       { label: "Daily SkillBits Microlearning", href: "/skillbits" },
       { label: "DSA Problem Arena", href: "/practice" },
-      { label: "Interactive Code Sandbox", href: "/practice" },
+      { label: "660+ Company DSA Sets", href: "/practice" },
       { label: "Structured Learning Tracks", href: "/learning" },
-      { label: "Topic-wise Coding Challenges", href: "/practice" },
+      { label: "Aptitude & Placement Drills", href: "/practice" },
     ],
   },
   {
     title: "CAREER READINESS",
     links: [
-      { label: "AI Mock Technical Interviews", href: "/ai-mentor" },
-      { label: "ATS Resume Reviewer & Score", href: "/resume-review" },
+      { label: "AI Career Mentor & Coach", href: "/ai-mentor" },
+      { label: "ATS Resume Reviewer & Score", href: "/career/resume-review" },
       { label: "Placement Readiness Analytics", href: "/dashboard" },
       { label: "Interview Question Bank", href: "/practice" },
     ],
@@ -325,7 +325,7 @@ const DIRECTORY_PILLARS: FeaturePillar[] = [
     links: [
       { label: "Verified Scholarships Hub", href: "/scholarships" },
       { label: "Student Tech News & Radar", href: "/tech-news" },
-      { label: "Upcoming Hackathon Alerts", href: "/scholarships" },
+      { label: "Upcoming Hackathon Alerts", href: "/explore?tab=events" },
       { label: "Skill Badges & Milestones", href: "/dashboard" },
     ],
   },
@@ -940,7 +940,7 @@ export default function StickerSlapFooter({
     const r = stageRef.current.getBoundingClientRect()
     const at = items[i].at
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { i, id: e.pointerId, sx: at.x, sy: at.y, px: e.clientX, py: e.clientY, lx: e.clientX, t: performance.now(), tilt: 0, w: r.width, h: r.height, went: false }
+    drag.current = { i, id: e.pointerId, sx: at.x, sy: at.y, px: e.clientX, py: e.clientY, lx: e.clientX, t: e.timeStamp, tilt: 0, w: r.width, h: r.height, went: false }
     raise(i)
   }
   const onMove = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -958,7 +958,7 @@ export default function StickerSlapFooter({
     host.style.left = x + "%"
     host.style.top = y + "%"
     // tilt with the throw: velocity, smoothed
-    const now = performance.now()
+    const now = e.timeStamp
     const v = (e.clientX - d.lx) / Math.max(1, now - d.t)
     d.tilt = d.tilt * 0.75 + clamp(v * 22, -24, 24) * 0.25
     d.lx = e.clientX

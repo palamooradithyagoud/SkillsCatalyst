@@ -39,7 +39,7 @@ from backend.models.payment import PaymentStatus
 from backend.services.coupon_service import CouponService
 from backend.services.payment_service import PaymentService
 from backend.services.subscription_service import SubscriptionService
-from backend.services.auth_service import require_admin, get_current_user_id
+from backend.services.auth_service import require_admin, require_owner, get_current_user_id
 
 client = TestClient(app)
 
@@ -89,12 +89,14 @@ class TestCouponsPromotionsPhase4(unittest.TestCase):
         self.student_headers = {"Authorization": "Bearer mock-student-token"}
         self.student_2_headers = {"Authorization": "Bearer mock-student-2-token"}
 
-        # Default dependency overrides for standard student actions
-        app.dependency_overrides[require_admin] = lambda: {
+        # Default dependency overrides for standard admin/owner and student test actions
+        admin_override = lambda: {
             "user_id": self.admin_id,
             "role": "owner",
             "email": self.mock_admin.email,
         }
+        app.dependency_overrides[require_admin] = admin_override
+        app.dependency_overrides[require_owner] = admin_override
         app.dependency_overrides[get_current_user_id] = lambda: self.student_id
 
     def tearDown(self):
@@ -174,8 +176,9 @@ class TestCouponsPromotionsPhase4(unittest.TestCase):
     # =========================================================================
     def test_03_non_admin_forbidden_from_coupon_management(self):
         """Ordinary students and unauthenticated callers cannot access Admin coupon CMS."""
-        # Remove dependency override to test real authorization logic
+        # Remove dependency overrides to test real authorization logic
         app.dependency_overrides.pop(require_admin, None)
+        app.dependency_overrides.pop(require_owner, None)
 
         # 1. Unauthenticated caller -> 401 Unauthorized
         res_anon = client.get("/api/admin/coupons")
@@ -192,7 +195,7 @@ class TestCouponsPromotionsPhase4(unittest.TestCase):
 
             res_student_get = client.get("/api/admin/coupons", headers={"Authorization": "Bearer mock-student-token"})
             self.assertEqual(res_student_get.status_code, 403)
-            self.assertIn("Admin or content manager privileges required", res_student_get.json()["detail"])
+            self.assertIn("Platform Owner privileges required", res_student_get.json()["detail"])
 
             res_student_post = client.post(
                 "/api/admin/coupons",

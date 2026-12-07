@@ -70,6 +70,7 @@ export default function AdminCouponsCMS() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "expired">("all");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -90,6 +91,7 @@ export default function AdminCouponsCMS() {
     try {
       const data = await fetchAdminCoupons();
       setCoupons(data);
+      setNowMs(Date.now());
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load coupons.";
       setErrorMsg(msg);
@@ -308,7 +310,7 @@ export default function AdminCouponsCMS() {
 
   const isExpired = (c: CouponAdminDTO) => {
     if (!c.expires_at) return false;
-    return new Date(c.expires_at).getTime() < Date.now();
+    return new Date(c.expires_at).getTime() < nowMs;
   };
 
   // Filtered coupons

@@ -35,5 +35,8 @@ USER appuser
 # Expose port
 EXPOSE 8080
 
-# Start with gunicorn for production
-CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 2"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD sh -c 'curl -fsS http://127.0.0.1:${PORT:-8080}/health || exit 1'
+
+# Start Uvicorn ASGI server (defaults to 1 worker; scale via UVICORN_WORKERS when shared Redis is active)
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers ${UVICORN_WORKERS:-1}"]

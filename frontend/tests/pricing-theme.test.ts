@@ -14,13 +14,13 @@ describe("Pricing page Acid Lime theme, pricing tiers, spacing, and smooth scrol
   const pageSrc = readPricingFile("app/pricing/page.tsx");
   const sectionSrc = readPricingFile("components/pricing/SkillsCatalystPricingSection.tsx");
 
-  it("configures clean monthly (299) and 3 months (897) pricing without crossed-out strikethrough text", () => {
+  it("configures clean monthly (99) and 3 months (250) canonical pricing without crossed-out strikethrough text", () => {
     assert.deepEqual(PRICING_PLANS_CONFIG, {
       monthly: {
-        price: 299,
+        price: 99,
       },
       threeMonths: {
-        price: 897,
+        price: 250,
       },
     });
     assert.ok(!sectionSrc.includes("line-through"), "Pricing section must not display crossed-out strikethrough pricing");

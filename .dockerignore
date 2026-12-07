@@ -31,6 +31,14 @@ frontend/out/
 .env*
 !.env.example
 
+# Local SQLite database files (ephemeral worker artifacts)
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+data/welcome_email_events.db*
+
 # Temporary and local scratch files
 *.log
 *.tmp

@@ -1,7 +1,8 @@
 import re
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from typing import Optional, Tuple, Dict, Any
+from datetime import datetime, timedelta, timezone
+from typing import Optional, Tuple, Dict, Any, List
 from fastapi import APIRouter, Depends
 from backend.services.supabase_service import get_supabase
 from backend.services.auth_service import get_current_user_id, is_valid_uuid
@@ -221,17 +222,173 @@ def _build_roadmap_item(rid: str, completed_set: set, last_timestamp: str = None
     }
 
 
+def _parse_utc_date(raw_ts: Any) -> Optional[Any]:
+    """Parses ISO-8601 timestamp into a UTC calendar date."""
+    if not raw_ts:
+        return None
+    text = str(raw_ts).strip()
+    if not text:
+        return None
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).date()
+    except Exception:
+        match = re.match(r"^(\d{4}-\d{2}-\d{2})", text)
+        if match:
+            try:
+                return datetime.strptime(match.group(1), "%Y-%m-%d").date()
+            except Exception:
+                return None
+    return None
+
+
+def _fetch_roadmap_rows(sb, user_id: str) -> List[Dict[str, Any]]:
+    """Fetches user's roadmap_progress rows safely (short-circuiting non-UUID guests)."""
+    if not sb or not is_valid_uuid(user_id):
+        return []
+    try:
+        res = (
+            sb.table("roadmap_progress")
+            .select("roadmap_id, node_id, status, completed_at")
+            .eq("user_id", user_id)
+            .order("completed_at", desc=True)
+            .execute()
+        )
+        rows = getattr(res, "data", None)
+        return rows if isinstance(rows, list) else []
+    except Exception as e:
+        logger.error(f"Dashboard roadmap query error: {type(e).__name__}")
+        return []
+
+
+def _aggregate_roadmap_rows(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Aggregates raw roadmap_progress rows into active roadmap summary + full roadmap list."""
+    if not rows:
+        return {"has_active_roadmap": False}
+
+    grouped: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        raw_rid = row.get("roadmap_id")
+        if not raw_rid:
+            continue
+        key = _normalize_rid(str(raw_rid))
+        if key not in grouped:
+            grouped[key] = {
+                "completed_set": set(),
+                "last_ts": row.get("completed_at"),
+            }
+        node_id = row.get("node_id")
+        status_val = str(row.get("status") or "").lower()
+        if status_val == "completed" and node_id and str(node_id) != "_roadmap_enrolled":
+            grouped[key]["completed_set"].add(str(node_id))
+        if not grouped[key]["last_ts"] and row.get("completed_at"):
+            grouped[key]["last_ts"] = row.get("completed_at")
+
+    if not grouped:
+        return {"has_active_roadmap": False}
+
+    items = [
+        _build_roadmap_item(rid, meta["completed_set"], meta["last_ts"])
+        for rid, meta in grouped.items()
+    ]
+    primary = items[0]
+    return {
+        "has_active_roadmap": True,
+        "roadmap_id": primary["roadmap_id"],
+        "title": primary["title"],
+        "progress_percent": primary["progress_percent"],
+        "completed_milestones": primary["completed_milestones"],
+        "total_milestones": primary["total_milestones"],
+        "current_module": primary["current_module"],
+        "next_module": primary["next_module"],
+        "last_activity_at": primary["last_activity_at"],
+        "roadmaps": items,
+    }
+
+
+def _fetch_weekly_activity_timestamps(sb, user_id: str, cutoff_iso: str) -> List[Any]:
+    """Fetches real 7-day learning/practice timestamps from video, aptitude, and question attempts."""
+    timestamps: List[Any] = []
+    if not sb or not is_valid_uuid(user_id):
+        return timestamps
+
+    for table_name, col_name, extra_eq in (
+        ("video_progress", "completed_at, updated_at", ("watched", True)),
+        ("user_aptitude_attempts", "attempted_at", None),
+        ("question_attempts", "attempted_at", None),
+    ):
+        try:
+            date_filter_col = "updated_at" if table_name == "video_progress" else "attempted_at"
+            query = sb.table(table_name).select(col_name).eq("user_id", user_id)
+            if extra_eq:
+                query = query.eq(extra_eq[0], extra_eq[1])
+            res = query.gte(date_filter_col, cutoff_iso).execute()
+            rows = getattr(res, "data", None)
+            if isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, dict):
+                        ts = row.get("completed_at") or row.get("updated_at") or row.get("attempted_at")
+                        if ts:
+                            timestamps.append(ts)
+        except Exception as e:
+            logger.debug(f"Dashboard weekly activity notice ({table_name}): {type(e).__name__}")
+
+    return timestamps
+
+
+def _build_weekly_chart_data(roadmap_rows: List[Dict[str, Any]], activity_timestamps: List[Any]) -> List[Dict[str, Any]]:
+    """Builds chronological 7-day UTC activity series ending today."""
+    today = datetime.now(timezone.utc).date()
+    window_dates = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+    day_counts = {d: 0 for d in window_dates}
+
+    for row in roadmap_rows:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("status") or "").lower() == "completed" and str(row.get("node_id") or "") != "_roadmap_enrolled":
+            dt = _parse_utc_date(row.get("completed_at"))
+            if dt in day_counts:
+                day_counts[dt] += 1
+
+    for raw_ts in activity_timestamps:
+        dt = _parse_utc_date(raw_ts)
+        if dt in day_counts:
+            day_counts[dt] += 1
+
+    return [{"day": d.strftime("%a"), "solved": day_counts[d]} for d in window_dates]
+
+
 def get_active_roadmap_data(user_id: str) -> dict:
-    return {"has_active_roadmap": False}
+    if not is_valid_uuid(user_id):
+        return {"has_active_roadmap": False}
+    sb = get_supabase()
+    if not sb:
+        return {"has_active_roadmap": False}
+    return _aggregate_roadmap_rows(_fetch_roadmap_rows(sb, user_id))
 
 
 @router.get("/active-roadmap")
 def get_active_roadmap_endpoint(user_id: str = Depends(get_current_user_id)):
-    return {"has_active_roadmap": False}
+    return get_active_roadmap_data(user_id)
 
 
 @router.delete("/active-roadmap/{roadmap_id}")
 def delete_active_roadmap_endpoint(roadmap_id: str, user_id: str = Depends(get_current_user_id)):
+    if not is_valid_uuid(user_id):
+        return {"success": False, "message": "Authenticated user required to manage roadmaps"}
+    sb = get_supabase()
+    if sb:
+        norm_id = _normalize_rid(roadmap_id)
+        candidates = list({roadmap_id, norm_id})
+        try:
+            sb.table("roadmap_progress").delete().eq("user_id", user_id).in_("roadmap_id", candidates).execute()
+        except Exception as e:
+            logger.error(f"Failed deleting roadmap progress: {type(e).__name__}")
+            return {"success": False, "message": "Could not remove roadmap progress"}
     return {"success": True, "message": f"Removed roadmap {roadmap_id}"}
 
 
@@ -419,6 +576,10 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
     leetcode_ranking = 0
     leetcode_configured = False
 
+    roadmap_rows: List[Dict[str, Any]] = []
+    weekly_timestamps: List[Any] = []
+    cutoff_iso = (datetime.now(timezone.utc).date() - timedelta(days=6)).isoformat() + "T00:00:00+00:00"
+
     if sb:
         # Submit all independent database queries concurrently to eliminate sequential network round trips
         f_learn = _DASHBOARD_EXECUTOR.submit(_fetch_learning_metrics, sb, user_id)
@@ -426,6 +587,8 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
         f_academic = _DASHBOARD_EXECUTOR.submit(_fetch_academic_profile, sb, user_id)
         f_prog = _DASHBOARD_EXECUTOR.submit(_fetch_user_progress, sb, user_id)
         f_resume = _DASHBOARD_EXECUTOR.submit(_fetch_resume_score, sb, user_id)
+        f_roadmap = _DASHBOARD_EXECUTOR.submit(_fetch_roadmap_rows, sb, user_id)
+        f_weekly = _DASHBOARD_EXECUTOR.submit(_fetch_weekly_activity_timestamps, sb, user_id, cutoff_iso)
 
         try:
             saved_playlists_count, total_videos, completed_count = f_learn.result()
@@ -467,12 +630,29 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
         except Exception as e:
             logger.error(f"Dashboard resume score retrieval error: {type(e).__name__}")
 
-    active_rm = {"has_active_roadmap": False}
-    roadmap_completed_count = 0
-    roadmap_pct = 0
-    active_roadmap_name = ""
-    next_topic = ""
-    roadmap_subtitle = "No active roadmap"
+        try:
+            roadmap_rows = f_roadmap.result()
+        except Exception as e:
+            logger.error(f"Dashboard roadmap rows retrieval error: {type(e).__name__}")
+
+        try:
+            weekly_timestamps = f_weekly.result()
+        except Exception as e:
+            logger.error(f"Dashboard weekly activity retrieval error: {type(e).__name__}")
+
+    active_rm = _aggregate_roadmap_rows(roadmap_rows)
+    roadmap_completed_count = int(active_rm.get("completed_milestones") or 0)
+    roadmap_pct = int(active_rm.get("progress_percent") or 0)
+    active_roadmap_name = str(active_rm.get("title") or "")
+    next_mod = active_rm.get("next_module")
+    next_topic = next_mod.get("title", "") if isinstance(next_mod, dict) else (str(next_mod) if next_mod else "")
+    roadmap_total = int(active_rm.get("total_milestones") or 0)
+    roadmap_subtitle = (
+        f"{roadmap_completed_count}/{roadmap_total} milestones completed"
+        if active_rm.get("has_active_roadmap")
+        else "No active roadmap"
+    )
+    weekly_chart_data = _build_weekly_chart_data(roadmap_rows, weekly_timestamps)
 
     if total_videos > 0:
         if completed_count > total_videos:
@@ -492,6 +672,17 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
     # Calculate Personal Readiness Index (PRI) with 15% Learning Progress weight
     coding_score = min(100.0, (problems_solved / 50.0) * 100.0)
     pri_score = round((resume_score * 0.35) + (coding_score * 0.35) + (pct * 0.15) + (roadmap_pct * 0.15), 1)
+
+    interview_unlocked = pri_score >= 50.0
+    interview_subtitle = (
+        f"Ready for placements ({pri_score}% PRI)"
+        if interview_unlocked
+        else (
+            f"Unlocks at 50% PRI ({round(pri_score)}% current)"
+            if pri_score > 0
+            else "Unlocks at 50% readiness"
+        )
+    )
 
     leetcode_subtitle = (
         f"Easy: {leetcode_easy} • Med: {leetcode_med} • Hard: {leetcode_hard}"
@@ -557,22 +748,15 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
                 "subtitle": leetcode_subtitle
             },
             "interviewReadiness": {
-                "isLocked": True,
-                "subtitle": "Unlocks at 50% completion"
+                "isLocked": not interview_unlocked,
+                "score": pri_score,
+                "subtitle": interview_subtitle
             }
         },
         "practiceOverview": {
             "problemsSolved": problems_solved,
             "successRate": calc_success_rate,
             "contests": 0,
-            "chartData": [
-                {"day": "Mon", "solved": 0},
-                {"day": "Tue", "solved": 0},
-                {"day": "Wed", "solved": 0},
-                {"day": "Thu", "solved": 0},
-                {"day": "Fri", "solved": 0},
-                {"day": "Sat", "solved": 0},
-                {"day": "Sun", "solved": 0}
-            ]
+            "chartData": weekly_chart_data
         }
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 
 interface LearningSkillsBannerProps {
@@ -15,13 +15,15 @@ export function LearningSkillsBanner({ onExplore }: LearningSkillsBannerProps) {
   // 3 = Backend Development (Node.js, Express.js, Django, Spring Boot, FastAPI)
   // 4 = Database Management (MySQL, PostgreSQL, MongoDB, SQLite, Redis)
   const [activeCategory, setActiveCategory] = useState<number>(0);
+  const shouldReduceMotion = useReducedMotion() ?? false;
 
   useEffect(() => {
+    if (shouldReduceMotion) return;
     const timer = setInterval(() => {
       setActiveCategory((prev) => (prev + 1) % 5);
     }, 4500);
     return () => clearInterval(timer);
-  }, []);
+  }, [shouldReduceMotion]);
 
   const handleManualNext = () => {
     setActiveCategory((prev) => (prev + 1) % 5);

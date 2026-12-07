@@ -71,8 +71,8 @@ export default function PrivacyPolicyContent() {
               </Link>
               , is dedicated to upholding the highest standards of data privacy and personal data protection.
               This Privacy Policy explains how we collect, process, store, and safeguard your personal information
-              when you use our career roadmaps, interactive compilers, SkillBits micro-learning, ATS resume review,
-              and AI mock interview services.
+              when you use our career roadmaps, practice arena, SkillBits micro-learning, ATS resume review,
+              and AI career mentor services.
             </p>
             <p className="text-neutral-700 m-0">
               We operate in full statutory compliance with the <strong>Digital Personal Data Protection (DPDP) Act, 2023</strong> (India),

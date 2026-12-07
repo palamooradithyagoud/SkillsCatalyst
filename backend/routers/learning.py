@@ -5,6 +5,7 @@ Phase 2.1 Modular Architecture:
 All domain and business logic is decoupled into `backend.services.learning.*`.
 """
 
+import asyncio
 import logging
 from typing import Optional
 
@@ -13,7 +14,13 @@ from fastapi import APIRouter, Query, Depends, HTTPException, status, Response
 from backend.services.supabase_service import get_supabase
 from backend.services.auth_service import get_current_user_id, get_session_or_user_id, is_valid_uuid
 from backend.config import YOUTUBE_API_KEY
-from backend.services.rate_limiter import enforce_rate_limit, RATE_LIMIT_SEARCH_RPM
+from backend.services.rate_limiter import enforce_rate_limit, RATE_LIMIT_SEARCH_RPM, RATE_LIMIT_AI_RPM
+from backend.services.ai_mentor_quota_service import (
+    reserve_ai_mentor_slot,
+    commit_ai_mentor_reservation,
+    release_ai_mentor_slot,
+    QuotaStorageUnavailableError,
+)
 from backend.models.subscription import FeatureKey, EntitlementDetailDTO
 from backend.dependencies.subscription import require_entitlement
 
@@ -303,7 +310,16 @@ async def mark_all_watched(
 
 
 # ── AI LLM Roadmap Generation ──────────────────────────────────────────────────
-@router.post("/roadmap")
+def _count_user_roadmaps_sync(user_id: str) -> int:
+    sb = get_supabase()
+    if sb and is_valid_uuid(user_id):
+        res = sb.table("roadmap_progress").select("roadmap_id").eq("user_id", user_id).execute()
+        active_ids = {r.get("roadmap_id") for r in (res.data or []) if r.get("roadmap_id")}
+        return len(active_ids)
+    return 0
+
+
+@router.post("/roadmap", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AI_RPM))])
 async def generate_skill_roadmap(
     req: RoadmapRequest,
     user_id: str = Depends(get_session_or_user_id),
@@ -312,15 +328,14 @@ async def generate_skill_roadmap(
     """
     Tier 3 Resolution: Generate a 5-tier structured skill roadmap via Groq AI (Llama-3.3 70B).
     Delegates to backend.services.learning.roadmap_service.
-    Enforces server-side roadmap quotas for free tier if configured.
+    Enforces server-side roadmap quotas for BOTH authenticated users and guests.
     """
+    reservation_id = None
     if entitlement.limit is not None:
-        sb = get_supabase()
-        if sb and is_valid_uuid(user_id):
+        if is_valid_uuid(user_id):
             try:
-                res = sb.table("roadmap_progress").select("roadmap_id").eq("user_id", user_id).execute()
-                active_ids = {r.get("roadmap_id") for r in (res.data or []) if r.get("roadmap_id")}
-                if len(active_ids) >= entitlement.limit:
+                db_count = await asyncio.to_thread(_count_user_roadmaps_sync, user_id)
+                if db_count >= entitlement.limit:
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail={
@@ -334,7 +349,44 @@ async def generate_skill_roadmap(
             except Exception as e:
                 logger.warning(f"Error checking roadmap progress count: {e}")
 
-    return await _generate_skill_roadmap_svc(req)
+        try:
+            res = await asyncio.to_thread(
+                reserve_ai_mentor_slot,
+                user_id,
+                entitlement.limit,
+                None,
+                "roadmaps",
+            )
+            if not res.allowed:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "LIMIT_REACHED",
+                        "feature": "roadmaps",
+                        "limit": entitlement.limit,
+                    },
+                )
+            reservation_id = res.reservation_id
+        except QuotaStorageUnavailableError:
+            logger.error(f"Quota storage unavailable during roadmap generation for user {user_id}.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "QUOTA_UNAVAILABLE",
+                    "message": "Usage limit verification is temporarily unavailable. Please try again shortly.",
+                    "feature": "roadmaps",
+                },
+            )
+
+    try:
+        result = await _generate_skill_roadmap_svc(req)
+        if reservation_id:
+            await asyncio.to_thread(commit_ai_mentor_reservation, user_id, reservation_id, None, "roadmaps")
+        return result
+    except Exception:
+        if reservation_id:
+            await asyncio.to_thread(release_ai_mentor_slot, user_id, reservation_id, None, "roadmaps")
+        raise
 
 
 # ── Explicit Public Exports (100% Backward Compatibility) ─────────────────────

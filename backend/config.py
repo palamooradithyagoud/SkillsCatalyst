@@ -18,7 +18,7 @@ NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b").st
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
 RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "SkillsCatalyst <welcome@skillscatalyst.in>").strip()
-RESEND_REPLY_TO = os.getenv("RESEND_REPLY_TO", "skillscatalyst5@gmail.com").strip()
+RESEND_REPLY_TO = os.getenv("RESEND_REPLY_TO", "support@skillscatalyst.in").strip()
 ENVIRONMENT = os.getenv("RAILWAY_ENVIRONMENT", os.getenv("ENVIRONMENT", "development")).strip()
 IS_PRODUCTION = ENVIRONMENT.lower() in ("production", "prod")
 
@@ -40,9 +40,14 @@ else:
 
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
 FRONTEND_URL = os.getenv("FRONTEND_URL", "https://www.skillscatalyst.in").strip().rstrip("/")
-OWNER_EMAIL = os.getenv("OWNER_EMAIL", "palamooradithyagoud@gmail.com").strip().lower()
-OWNER_USERNAME = os.getenv("OWNER_USERNAME", "palamooradithyagoud").strip().lower()
-OWNER_USER_ID = os.getenv("OWNER_USER_ID", "4113d832-6ac1-402a-bd00-1fd7f2b7ab26").strip()
+OWNER_EMAIL = os.getenv("OWNER_EMAIL", "").strip().lower()
+OWNER_USERNAME = os.getenv("OWNER_USERNAME", "").strip().lower()
+OWNER_USER_ID = os.getenv("OWNER_USER_ID", "").strip()
+
+# ── AI & Free-Tier Entitlement Caps (P0-04 Cost Controls) ────────────────────
+FREE_AI_MENTOR_MONTHLY_LIMIT = max(1, int(os.getenv("FREE_AI_MENTOR_MONTHLY_LIMIT", "10").strip() or "10"))
+FREE_ROADMAPS_LIMIT = max(1, int(os.getenv("FREE_ROADMAPS_LIMIT", "2").strip() or "2"))
+MAX_LLM_PROMPT_CHARS = max(500, int(os.getenv("MAX_LLM_PROMPT_CHARS", "4000").strip() or "4000"))
 MAX_CONCURRENT_AI_REQUESTS = int(os.getenv("MAX_CONCURRENT_AI_REQUESTS", "6"))
 METRICS_SECRET_KEY = os.getenv("METRICS_SECRET_KEY", "").strip()
 

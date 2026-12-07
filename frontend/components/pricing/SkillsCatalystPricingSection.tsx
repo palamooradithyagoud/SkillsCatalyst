@@ -89,15 +89,40 @@ const PricingSwitch = ({
 };
 
 export const PRICING_PLANS_CONFIG = {
-  monthly: { price: 299 },
-  threeMonths: { price: 897 },
+  monthly: { price: 99 },
+  threeMonths: { price: 250 },
 } as const;
 
 export default function SkillsCatalystPricingSection() {
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion() ?? false;
   const [isThreeMonths, setIsThreeMonths] = useState(false);
+  const [planPrices, setPlanPrices] = useState<{ monthly: number; threeMonths: number }>({
+    monthly: PRICING_PLANS_CONFIG.monthly.price,
+    threeMonths: PRICING_PLANS_CONFIG.threeMonths.price,
+  });
   const pricingRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    import("@/lib/api/subscription")
+      .then(({ fetchSubscriptionPlans }) => fetchSubscriptionPlans())
+      .then((plans) => {
+        if (!active || !Array.isArray(plans)) return;
+        const m = plans.find((p) => p.code === "premium_monthly" && p.is_active);
+        const q = plans.find((p) => p.code === "premium_3_month" && p.is_active);
+        setPlanPrices({
+          monthly: m ? Math.round(m.price_in_paise / 100) : PRICING_PLANS_CONFIG.monthly.price,
+          threeMonths: q ? Math.round(q.price_in_paise / 100) : PRICING_PLANS_CONFIG.threeMonths.price,
+        });
+      })
+      .catch(() => {
+        // Keep canonical offline fallback prices
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Enable smooth scroll behavior cleanly on the pricing route while honoring reduced motion
   useEffect(() => {
@@ -124,9 +149,7 @@ export default function SkillsCatalystPricingSection() {
   const toggleDuration = (value: string) =>
     setIsThreeMonths(Number.parseInt(value, 10) === 1);
 
-  const currentPrice = isThreeMonths
-    ? PRICING_PLANS_CONFIG.threeMonths.price
-    : PRICING_PLANS_CONFIG.monthly.price;
+  const currentPrice = isThreeMonths ? planPrices.threeMonths : planPrices.monthly;
 
   // SkillsCatalyst Placement Prep Features (Exact 9 Context Items)
   const features = [
@@ -134,7 +157,7 @@ export default function SkillsCatalystPricingSection() {
     "Structured Career Tracks (Full Stack, AI/ML, Cloud & DevOps)",
     "DSA Sheets",
     "Aptitude, Reasoning and Verbal Ability",
-    "AI Mock Technical Interviews with Real-Time Feedback",
+    "AI Career Mentor with Personalized Coaching",
     "ATS Resume Reviewer & Keyword Optimization",
     "Skill Bits: 30 Seconds Reels",
     "Daily Tech Hackathon & Off-Campus Hiring Alerts",

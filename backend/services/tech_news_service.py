@@ -4,6 +4,7 @@ Service layer handling Tech News Sources, Stories, 48-Hour Visibility Windows,
 and Supabase Storage asset uploads.
 """
 
+import asyncio
 import os
 import uuid
 import logging
@@ -30,11 +31,32 @@ from backend.services.cache_service import (
 
 logger = logging.getLogger("skillscatalyst.tech_news")
 
-ALLOWED_LOGO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
-ALLOWED_LOGO_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".svg"}
+ALLOWED_LOGO_TYPES = {"image/jpeg", "image/png", "image/webp"}
+ALLOWED_LOGO_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 ALLOWED_COVER_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_COVER_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _validate_raster_image_bytes(contents: bytes, ext: str) -> None:
+    """Rejects SVG/HTML/XML payloads and ensures magic bytes match declared raster format."""
+    head = contents[:256].lstrip().lower()
+    if head.startswith(b"<svg") or head.startswith(b"<?xml") or b"<svg" in head:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="SVG uploads are disabled for security reasons. Upload PNG, JPEG, or WebP instead.",
+        )
+
+    valid_magic = (
+        (ext in (".jpg", ".jpeg") and contents.startswith(b"\xff\xd8\xff"))
+        or (ext == ".png" and contents.startswith(b"\x89PNG\r\n\x1a\n"))
+        or (ext == ".webp" and len(contents) >= 12 and contents[:4] == b"RIFF" and contents[8:12] == b"WEBP")
+    )
+    if not valid_magic:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Uploaded file bytes do not match expected '{ext}' image format.",
+        )
 
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 LOGO_STORAGE_BUCKET = "tech-news-logos"
@@ -269,7 +291,7 @@ def get_admin_sources(search: Optional[str] = None) -> List[Dict[str, Any]]:
         logger.error(f"Failed to fetch admin sources: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve sources: {str(e)}",
+            detail="Failed to retrieve sources.",
         )
 
 
@@ -328,7 +350,7 @@ def create_source(data: CreateTechNewsSourceRequest) -> Dict[str, Any]:
         raise
     except Exception as e:
         logger.error(f"Failed to create tech news source: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error while creating source: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error while creating source.")
 
 
 def update_source(source_id: str, data: UpdateTechNewsSourceRequest) -> Dict[str, Any]:
@@ -368,7 +390,7 @@ def update_source(source_id: str, data: UpdateTechNewsSourceRequest) -> Dict[str
         raise
     except Exception as e:
         logger.error(f"Failed to update source {clean_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error updating source: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error updating source.")
 
 
 def delete_source(source_id: str) -> bool:
@@ -388,7 +410,7 @@ def delete_source(source_id: str) -> bool:
         return True
     except Exception as e:
         logger.error(f"Failed to delete source {clean_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error deleting source: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error deleting source.")
 
 
 # ── STORIES OPERATIONS ────────────────────────────────────────────────────────
@@ -518,7 +540,7 @@ def get_admin_stories(
         return paginated
     except Exception as e:
         logger.error(f"Failed to fetch admin tech news: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error fetching tech news.")
 
 
 def get_admin_story_by_id(story_id: str) -> Optional[Dict[str, Any]]:
@@ -629,7 +651,7 @@ def create_story(data: CreateTechNewsRequest, user_id: Optional[str] = None) -> 
         raise
     except Exception as e:
         logger.error(f"Failed to create tech news story: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error creating story: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error creating story.")
 
 
 def update_story(story_id: str, data: UpdateTechNewsRequest) -> Dict[str, Any]:
@@ -689,7 +711,7 @@ def update_story(story_id: str, data: UpdateTechNewsRequest) -> Dict[str, Any]:
         raise
     except Exception as e:
         logger.error(f"Failed to update story {clean_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error updating story.")
 
 
 def publish_story(story_id: str) -> Dict[str, Any]:
@@ -738,7 +760,7 @@ def publish_story(story_id: str) -> Dict[str, Any]:
         raise
     except Exception as e:
         logger.error(f"Failed to publish story {clean_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error publishing story.")
 
 
 def archive_story(story_id: str) -> Dict[str, Any]:
@@ -775,7 +797,7 @@ def archive_story(story_id: str) -> Dict[str, Any]:
         raise
     except Exception as e:
         logger.error(f"Failed to archive story {clean_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error archiving story.")
 
 
 def delete_story(story_id: str) -> bool:
@@ -795,7 +817,7 @@ def delete_story(story_id: str) -> bool:
         return True
     except Exception as e:
         logger.error(f"Failed to delete story {clean_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error deleting story.")
 
 
 def get_active_stories_count() -> int:
@@ -845,6 +867,7 @@ async def upload_source_logo(file: UploadFile, user_id: str) -> str:
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"File exceeds maximum allowed size of 5 MB ({len(contents)} bytes received).",
         )
+    _validate_raster_image_bytes(contents, ext)
 
     sb = get_supabase()
     if not sb:
@@ -852,22 +875,24 @@ async def upload_source_logo(file: UploadFile, user_id: str) -> str:
 
     storage_path = f"logo_{uuid.uuid4().hex[:12]}{ext}"
     try:
-        res = sb.storage.from_(LOGO_STORAGE_BUCKET).upload(
-            path=storage_path,
-            file=contents,
-            file_options={"content-type": content_type, "cache-control": "3600"},
-        )
-        if hasattr(res, "error") and res.error:
-            raise Exception(str(res.error))
+        def _upload_logo_sync():
+            res = sb.storage.from_(LOGO_STORAGE_BUCKET).upload(
+                path=storage_path,
+                file=contents,
+                file_options={"content-type": content_type, "cache-control": "3600"},
+            )
+            if hasattr(res, "error") and res.error:
+                raise Exception(str(res.error))
+            return sb.storage.from_(LOGO_STORAGE_BUCKET).get_public_url(storage_path)
 
-        public_url = sb.storage.from_(LOGO_STORAGE_BUCKET).get_public_url(storage_path)
+        public_url = await asyncio.to_thread(_upload_logo_sync)
         logger.info(f"Successfully uploaded logo to {public_url} by {user_id}")
         return public_url
     except Exception as e:
         logger.error(f"Logo upload failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Storage upload to Supabase failed: {str(e)}",
+            detail="Storage upload to Supabase failed. Please try again.",
         )
 
 
@@ -896,6 +921,7 @@ async def upload_story_cover(file: UploadFile, user_id: str) -> str:
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"File exceeds maximum allowed size of 5 MB ({len(contents)} bytes received).",
         )
+    _validate_raster_image_bytes(contents, ext)
 
     sb = get_supabase()
     if not sb:
@@ -903,20 +929,22 @@ async def upload_story_cover(file: UploadFile, user_id: str) -> str:
 
     storage_path = f"cover_{uuid.uuid4().hex[:12]}{ext}"
     try:
-        res = sb.storage.from_(COVER_STORAGE_BUCKET).upload(
-            path=storage_path,
-            file=contents,
-            file_options={"content-type": content_type, "cache-control": "3600"},
-        )
-        if hasattr(res, "error") and res.error:
-            raise Exception(str(res.error))
+        def _upload_cover_sync():
+            res = sb.storage.from_(COVER_STORAGE_BUCKET).upload(
+                path=storage_path,
+                file=contents,
+                file_options={"content-type": content_type, "cache-control": "3600"},
+            )
+            if hasattr(res, "error") and res.error:
+                raise Exception(str(res.error))
+            return sb.storage.from_(COVER_STORAGE_BUCKET).get_public_url(storage_path)
 
-        public_url = sb.storage.from_(COVER_STORAGE_BUCKET).get_public_url(storage_path)
+        public_url = await asyncio.to_thread(_upload_cover_sync)
         logger.info(f"Successfully uploaded story cover to {public_url} by {user_id}")
         return public_url
     except Exception as e:
         logger.error(f"Story cover upload failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Storage upload to Supabase failed: {str(e)}",
+            detail="Storage upload to Supabase failed. Please try again.",
         )

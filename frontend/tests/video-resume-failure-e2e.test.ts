@@ -76,7 +76,7 @@ describe('Phase 3.2 — Video Resume & Failure-Path E2E Tests', () => {
       const playlistId = 'PL_react_mastery';
 
       // Step 1: Initial state - no prior progress
-      let initialProgress = getLocalVideoProgress(videoId);
+      const initialProgress = getLocalVideoProgress(videoId);
       assert.strictEqual(initialProgress, null);
 
       // Step 2: User plays video smoothly from 0s to 25s

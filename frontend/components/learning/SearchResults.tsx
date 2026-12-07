@@ -95,9 +95,9 @@ export function SearchResults({
         >
           <Globe className="w-12 h-12 text-slate-400 dark:text-neutral-500" />
           <div className="text-slate-600 dark:text-neutral-400 text-sm font-medium">
-            No results found for "<span className="text-slate-900 dark:text-white font-bold">{searchTerm}</span>"
+            No results found for &ldquo;<span className="text-slate-900 dark:text-white font-bold">{searchTerm}</span>&rdquo;
           </div>
-          <div className="text-slate-500 dark:text-neutral-500 text-xs">Try a broader term like "Python", "Java", or "DSA"</div>
+          <div className="text-slate-500 dark:text-neutral-500 text-xs">Try a broader term like &ldquo;Python&rdquo;, &ldquo;Java&rdquo;, or &ldquo;DSA&rdquo;</div>
         </motion.div>
       )}
 

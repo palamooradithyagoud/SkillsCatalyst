@@ -422,7 +422,7 @@ export default function StructuredCareerPathSection() {
 
               {/* Subtitle */}
               <p className="text-xs sm:text-[13px] text-slate-300 font-medium leading-relaxed mt-2 max-w-[220px]">
-                Targeted roadmaps, compiler sandboxes, and AI-evaluated readiness scores.
+                Targeted roadmaps, company DSA prep, and ATS resume readiness scores.
               </p>
 
               {/* Action Button */}
@@ -673,7 +673,7 @@ export default function StructuredCareerPathSection() {
                               </div>
                               <h4 className="text-lg font-black text-white">SkillsCatalyst</h4>
                               <p className="text-xs text-slate-300 mt-1">
-                                Targeted roadmaps, compiler sandboxes, and AI-evaluated readiness scores.
+                                Targeted roadmaps, company DSA prep, and ATS resume readiness scores.
                               </p>
                               <button
                                 type="button"

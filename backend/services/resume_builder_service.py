@@ -4,10 +4,12 @@ Provides CRUD management for structured resume drafts, version snapshots,
 importing from historical analyses, and serialization for ATS re-evaluation.
 """
 
+import os
 import uuid
 import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
+from fastapi import HTTPException, status
 
 from backend.services.supabase_service import get_supabase
 from backend.services.resume_series_service import (
@@ -23,9 +25,16 @@ from backend.services.resume_history_service import persist_resume_analysis
 
 logger = logging.getLogger(__name__)
 
-# In-memory storage fallbacks for test/offline environments
+# In-memory storage fallbacks strictly for test/offline non-production environments
 _MOCK_DOCUMENTS: Dict[str, Dict[str, Any]] = {}
 _MOCK_VERSIONS: Dict[str, List[Dict[str, Any]]] = {}
+
+
+def _allow_mock_store() -> bool:
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return True
+    env = os.getenv("ENVIRONMENT", "development").strip().lower()
+    return env not in ("production", "prod")
 
 
 def serialize_resume_data_to_text(data: Dict[str, Any]) -> str:
@@ -221,8 +230,18 @@ def create_builder_document(
             if res.data:
                 return res.data[0]
         except Exception as exc:
-            logger.warning(f"Supabase resume_builder_documents insert failed, falling back to mock: {exc}")
+            logger.warning(f"Supabase resume_builder_documents insert failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while creating resume draft.",
+                )
 
+    if not _allow_mock_store():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service unavailable.",
+        )
     _MOCK_DOCUMENTS[doc_id] = payload
     return payload
 
@@ -244,9 +263,17 @@ def get_builder_document(document_id: str, user_id: str) -> Optional[Dict[str, A
             )
             if res.data:
                 return res.data[0]
+            return None
         except Exception as exc:
             logger.warning(f"Supabase get_builder_document failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while loading resume draft.",
+                )
 
+    if not _allow_mock_store():
+        return None
     doc = _MOCK_DOCUMENTS.get(document_id)
     if doc and doc.get("user_id") == user_id:
         return doc
@@ -271,7 +298,14 @@ def list_user_builder_documents(user_id: str) -> List[Dict[str, Any]]:
                 return res.data
         except Exception as exc:
             logger.warning(f"Supabase list_user_builder_documents failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while listing resume drafts.",
+                )
 
+    if not _allow_mock_store():
+        return []
     user_docs = [d for d in _MOCK_DOCUMENTS.values() if d.get("user_id") == user_id]
     return sorted(user_docs, key=lambda x: x.get("updated_at", ""), reverse=True)
 
@@ -312,9 +346,17 @@ def update_builder_document(
             )
             if res.data:
                 return res.data[0]
+            return None
         except Exception as exc:
             logger.warning(f"Supabase update_builder_document failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while updating resume draft.",
+                )
 
+    if not _allow_mock_store():
+        return None
     doc = _MOCK_DOCUMENTS.get(document_id)
     if doc and doc.get("user_id") == user_id:
         doc.update(updates)
@@ -339,7 +381,14 @@ def delete_builder_document(document_id: str, user_id: str) -> bool:
             return bool(res.data)
         except Exception as exc:
             logger.warning(f"Supabase delete_builder_document failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while deleting resume draft.",
+                )
 
+    if not _allow_mock_store():
+        return False
     if document_id in _MOCK_DOCUMENTS:
         if _MOCK_DOCUMENTS[document_id].get("user_id") == user_id:
             del _MOCK_DOCUMENTS[document_id]
@@ -640,8 +689,8 @@ def save_builder_version(
             },
         }
 
-        # Persist to resume_analyses if database is available
-        analysis_id = f"analysis-{uuid.uuid4()}"
+        # Persist to resume_analyses using a valid UUID primary key
+        analysis_id = str(uuid.uuid4())
         if not is_mock_series:
             try:
                 saved_analysis = persist_resume_analysis(
@@ -691,14 +740,20 @@ def save_builder_version(
         if client:
             try:
                 client.table("resume_builder_versions").insert(version_record).execute()
+                return version_record
             except Exception as exc:
                 logger.warning(f"Supabase resume_builder_versions insert failed: {exc}")
+                if not _allow_mock_store():
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Database service unavailable while saving resume version.",
+                    )
 
-    if document_id not in _MOCK_VERSIONS:
-        _MOCK_VERSIONS[document_id] = []
-    _MOCK_VERSIONS[document_id].append(version_record)
-
-    return version_record
+    if not _allow_mock_store():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service unavailable.",
+        )
 
     if document_id not in _MOCK_VERSIONS:
         _MOCK_VERSIONS[document_id] = []
@@ -726,6 +781,13 @@ def list_builder_versions(document_id: str, user_id: str) -> List[Dict[str, Any]
                 return res.data
         except Exception as exc:
             logger.warning(f"Supabase list_builder_versions failed: {exc}")
+            if not _allow_mock_store():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Database service unavailable while listing resume versions.",
+                )
 
+    if not _allow_mock_store():
+        return []
     versions = _MOCK_VERSIONS.get(document_id, [])
     return sorted([v for v in versions if v.get("user_id") == user_id], key=lambda x: x.get("version_number", 1), reverse=True)

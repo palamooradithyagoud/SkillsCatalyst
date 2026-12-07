@@ -1,12 +1,15 @@
 import logging
+import threading
 import httpx
-from typing import Optional
+from typing import Optional, Tuple
 from supabase import create_client, Client, ClientOptions
 from backend.config import SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY
 
 logger = logging.getLogger(__name__)
 
 supabase_client: Optional[Client] = None
+_httpx_client: Optional[httpx.Client] = None
+_client_lock = threading.Lock()
 
 
 class ObservableHTTPTransport(httpx.HTTPTransport):
@@ -110,17 +113,23 @@ import os
 
 SUPABASE_HTTP_TIMEOUT = float(os.getenv("SUPABASE_HTTP_TIMEOUT", "6.0"))
 SUPABASE_CONNECT_TIMEOUT = float(os.getenv("SUPABASE_CONNECT_TIMEOUT", "3.0"))
+SUPABASE_MAX_CONNECTIONS = int(os.getenv("SUPABASE_MAX_CONNECTIONS", "150"))
+SUPABASE_MAX_KEEPALIVE = int(os.getenv("SUPABASE_MAX_KEEPALIVE", "50"))
 
 
-def _create_robust_client(url: str, key: str) -> Client:
+def _create_robust_client(url: str, key: str) -> Tuple[Client, httpx.Client]:
     """
     Creates a Supabase client with HTTP/1.1 explicitly enforced (http2=False).
     Instruments all PostgREST operations with privacy-safe duration telemetry and bounded read retries.
-    Enforces bounded HTTP timeouts to prevent hanging sockets from permanently exhausting thread pools.
+    Enforces bounded HTTP timeouts and expanded pool limits (150 connections / 50 keepalive).
     """
     transport = ObservableHTTPTransport(
         http2=False,
-        limits=httpx.Limits(max_keepalive_connections=20, max_connections=50, keepalive_expiry=15.0),
+        limits=httpx.Limits(
+            max_keepalive_connections=SUPABASE_MAX_KEEPALIVE,
+            max_connections=SUPABASE_MAX_CONNECTIONS,
+            keepalive_expiry=30.0,
+        ),
     )
     custom_httpx = httpx.Client(
         http2=False,
@@ -128,20 +137,32 @@ def _create_robust_client(url: str, key: str) -> Client:
         timeout=httpx.Timeout(SUPABASE_HTTP_TIMEOUT, connect=SUPABASE_CONNECT_TIMEOUT),
     )
     options = ClientOptions(httpx_client=custom_httpx)
-    return create_client(url, key, options=options)
+    return create_client(url, key, options=options), custom_httpx
 
 
-def _init_client():
-    global supabase_client
-    if SUPABASE_URL and (SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY):
-        if not SUPABASE_SERVICE_KEY and SUPABASE_ANON_KEY:
-            logger.warning("SUPABASE_SERVICE_KEY is not configured! Backend is running with anon key; admin operations and RLS bypass will not work.")
-        key = SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY
-        try:
-            supabase_client = _create_robust_client(SUPABASE_URL, key)
-            logger.info("Supabase client initialized with HTTP/1.1 keep-alive protection.")
-        except Exception as e:
-            logger.warning(f"Failed to initialize Supabase client: {e}")
+def _init_client(force_refresh: bool = False):
+    global supabase_client, _httpx_client
+    with _client_lock:
+        if not force_refresh and supabase_client is not None:
+            return
+        if SUPABASE_URL and (SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY):
+            if not SUPABASE_SERVICE_KEY and SUPABASE_ANON_KEY:
+                logger.warning("SUPABASE_SERVICE_KEY is not configured! Backend is running with anon key; admin operations and RLS bypass will not work.")
+            key = SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY
+            old_httpx = _httpx_client
+            try:
+                client, new_httpx = _create_robust_client(SUPABASE_URL, key)
+                supabase_client = client
+                _httpx_client = new_httpx
+                logger.info("Supabase client initialized with HTTP/1.1 keep-alive protection.")
+            except Exception as e:
+                logger.warning(f"Failed to initialize Supabase client: {e}")
+                return
+            if old_httpx is not None and old_httpx is not _httpx_client:
+                try:
+                    old_httpx.close()
+                except Exception:
+                    pass
 
 
 _init_client()
@@ -149,11 +170,24 @@ _init_client()
 
 def get_supabase(force_refresh: bool = False) -> Optional[Client]:
     """
-    Returns the singleton Supabase client, re-initializing if force_refresh is True
-    or if the client has not yet been initialized.
+    Returns the singleton Supabase client, re-initializing safely if force_refresh is True
+    or if the client has not yet been initialized (closing replaced httpx clients).
     """
-    global supabase_client
     if force_refresh or supabase_client is None:
-        _init_client()
+        _init_client(force_refresh=force_refresh)
     return supabase_client
+
+
+def close_supabase_client() -> None:
+    """Closes the underlying httpx client pool cleanly on application shutdown."""
+    global supabase_client, _httpx_client
+    with _client_lock:
+        old_httpx = _httpx_client
+        supabase_client = None
+        _httpx_client = None
+    if old_httpx is not None:
+        try:
+            old_httpx.close()
+        except Exception:
+            pass
 

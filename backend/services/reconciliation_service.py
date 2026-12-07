@@ -23,6 +23,7 @@ from typing import Optional, Dict, Any, List, Tuple
 from fastapi import HTTPException, status
 
 from backend.services.supabase_service import get_supabase
+from backend.services.cache_service import acquire_distributed_lock, release_distributed_lock
 from backend.services.phonepe_service import PhonePeService
 from backend.services.payment_service import PaymentService
 from backend.services.admin_payment_service import AdminPaymentService
@@ -429,9 +430,17 @@ class ReconciliationService:
         Executes a bounded batch reconciliation run across matching transactions.
         Guards against concurrent execution using an in-process lock.
         """
-        # Guard against overlapping batch runs
+        # Guard against overlapping batch runs across all workers via distributed lock
+        dist_token = acquire_distributed_lock("lock:payment_reconciliation_batch", ttl_seconds=300)
+        if not dist_token:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A payment reconciliation batch job is already currently in progress. Please wait for it to complete.",
+            )
+
         acquired = _reconciliation_batch_lock.acquire(blocking=False)
         if not acquired:
+            release_distributed_lock("lock:payment_reconciliation_batch", dist_token)
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A payment reconciliation batch job is already currently in progress. Please wait for it to complete.",
@@ -522,6 +531,7 @@ class ReconciliationService:
 
         finally:
             _reconciliation_batch_lock.release()
+            release_distributed_lock("lock:payment_reconciliation_batch", dist_token)
 
     @classmethod
     def reconcile_single_order(

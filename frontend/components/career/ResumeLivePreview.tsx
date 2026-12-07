@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ResumeTemplateId } from "./TemplateSelectModal";
 import { ResumeData, generateSB2NovLaTeX, hasAnySkill } from "@/lib/career/latexExportHelper";
+import { getSafeExternalHref } from "@/lib/utils";
 
 interface ResumeLivePreviewProps {
   data: ResumeData;
@@ -29,14 +30,7 @@ interface ResumeLivePreviewProps {
   onTemplateChange?: (newTemplate: ResumeTemplateId) => void;
 }
 
-const normalizeUrl = (url?: string): string => {
-  if (!url) return "#";
-  const trimmed = url.trim();
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-  return `https://${trimmed}`;
-};
+const normalizeUrl = (url?: string): string => getSafeExternalHref(url);
 
 export default function ResumeLivePreview({
   data,

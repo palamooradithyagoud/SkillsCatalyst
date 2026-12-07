@@ -8,12 +8,13 @@ cryptographic user-ID verification, and comprehensive security audit logging.
 import time
 import json
 import logging
+import threading
 from typing import List, Set, Dict, Any, Optional, Callable
 from fastapi import HTTPException, status, Depends, Request
 
 from backend.config import OWNER_USER_ID, OWNER_USERNAME, OWNER_EMAIL
 from backend.services.supabase_service import get_supabase
-from backend.services.cache_service import get_redis_client
+from backend.services.cache_service import get_redis_client, delete_key
 
 logger = logging.getLogger("skillscatalyst.permissions")
 
@@ -66,8 +67,9 @@ SECTION_PERMISSIONS_MAP: Dict[str, List[str]] = {
     "tech_news": sorted(list(TECH_NEWS_PERMISSIONS)),
 }
 
-# In-memory TTL cache fallback when Redis is unconfigured/unavailable
+# In-memory TTL cache fallback ONLY when Redis is unconfigured/unavailable (thread-safe)
 _IN_MEMORY_PERMS_CACHE: Dict[str, Dict[str, Any]] = {}
+_PERMS_CACHE_LOCK = threading.Lock()
 CACHE_TTL_SECONDS = 300  # 5 minutes
 
 
@@ -136,46 +138,52 @@ def _cache_key(user_id: str) -> str:
 
 
 def get_cached_permissions(user_id: str) -> Optional[List[str]]:
-    """Checks Redis or in-memory cache for user permissions."""
+    """Checks Redis first (authoritative shared cache across workers) or in-memory fallback when Redis is offline."""
     r = get_redis_client()
     if r:
         try:
             cached = r.get(_cache_key(user_id))
             if cached is not None:
                 return json.loads(cached)
+            # Never fall back to stale worker-local memory when Redis returned an authoritative miss
+            return None
         except Exception as e:
             logger.debug(f"Redis permission cache read error: {e}")
 
-    # Fallback to in-memory cache
-    entry = _IN_MEMORY_PERMS_CACHE.get(user_id)
-    if entry:
-        if time.time() < entry["expires_at"]:
-            return entry["perms"]
-        else:
+    # Fallback to in-memory cache ONLY when Redis is unavailable
+    with _PERMS_CACHE_LOCK:
+        entry = _IN_MEMORY_PERMS_CACHE.get(user_id)
+        if entry:
+            if time.time() < entry["expires_at"]:
+                return entry["perms"]
             _IN_MEMORY_PERMS_CACHE.pop(user_id, None)
 
     return None
 
 
 def set_cached_permissions(user_id: str, permissions: List[str], ttl: int = CACHE_TTL_SECONDS) -> None:
-    """Sets user permissions in Redis and in-memory cache."""
+    """Sets user permissions in shared Redis, using worker-local cache only when Redis is unavailable."""
     r = get_redis_client()
     if r:
         try:
             r.setex(_cache_key(user_id), ttl, json.dumps(permissions))
+            with _PERMS_CACHE_LOCK:
+                _IN_MEMORY_PERMS_CACHE.pop(user_id, None)
+            return
         except Exception as e:
             logger.debug(f"Redis permission cache write error: {e}")
 
-    _IN_MEMORY_PERMS_CACHE[user_id] = {
-        "perms": permissions,
-        "expires_at": time.time() + ttl,
-    }
+    with _PERMS_CACHE_LOCK:
+        _IN_MEMORY_PERMS_CACHE[user_id] = {
+            "perms": permissions,
+            "expires_at": time.time() + ttl,
+        }
 
 
 def invalidate_permission_cache(user_id: str) -> None:
     """
-    Immediately purges permission caches for the target user across Redis and in-memory.
-    Guarantees that role or permission revocations take effect on the next request.
+    Immediately purges permission and role caches for the target user across Redis and in-memory.
+    Guarantees that role or permission revocations take effect on the next request across all workers.
     """
     r = get_redis_client()
     if r:
@@ -184,7 +192,9 @@ def invalidate_permission_cache(user_id: str) -> None:
         except Exception as e:
             logger.debug(f"Redis cache delete error: {e}")
 
-    _IN_MEMORY_PERMS_CACHE.pop(user_id, None)
+    delete_key(f"user:role:v1:{user_id}")
+    with _PERMS_CACHE_LOCK:
+        _IN_MEMORY_PERMS_CACHE.pop(user_id, None)
 
 
 # ── Permission Retrieval ──────────────────────────────────────────────────────

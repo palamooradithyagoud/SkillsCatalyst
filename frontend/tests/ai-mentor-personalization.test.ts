@@ -48,13 +48,13 @@ describe('Phase 2C: Personalized AI Mentor Frontend Contracts', () => {
     assert.strictEqual(match, null, `Forbidden emoji detected in PersonalizationDrawer: ${JSON.stringify(match)}`);
   });
 
-  it('verifies AI Mentor page integrates PersonalizationStudio with zero emojis', () => {
+  it('verifies AI Mentor page integrates personalization quick prompts and Butterfly emblem with zero emojis', () => {
     const pagePath = path.join(process.cwd(), 'app/ai-mentor/page.tsx');
     assert.ok(fs.existsSync(pagePath), 'app/ai-mentor/page.tsx must exist');
 
     const content = fs.readFileSync(pagePath, 'utf8');
-    assert.ok(content.includes('PersonalizationDrawer'));
-    assert.ok(content.includes('Personalization Studio'));
+    assert.ok(content.includes('CatalystButterflyIcon'));
+    assert.ok(content.includes('PERSONALIZATION_PROMPTS'));
     assert.ok(content.includes('Generate Learning Roadmap'));
 
     // Check strict zero emoji rule

@@ -39,7 +39,7 @@ router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 # ── 1. PUBLIC VAPID CONFIG ───────────────────────────────────────────
 
 @router.get("/vapid-public-key")
-async def get_vapid_key():
+def get_vapid_key():
     """Returns the application VAPID public key needed for client PushManager subscription."""
     public_key = VAPID_PUBLIC_KEY or NEXT_PUBLIC_VAPID_PUBLIC_KEY
     if not public_key:

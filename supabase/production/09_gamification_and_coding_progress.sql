@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS public.leetcode_progress (
     frequency TEXT,
     acceptance TEXT,
     status TEXT NOT NULL DEFAULT 'solved',
-    solved_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    solved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_leetcode_progress_user_company_question UNIQUE (user_id, company_slug, question_id)
 );
 CREATE INDEX IF NOT EXISTS idx_leetcode_prog_user ON public.leetcode_progress(user_id);
 
@@ -61,7 +62,8 @@ CREATE TABLE IF NOT EXISTS public.roadmap_progress (
     node_title TEXT NOT NULL,
     category TEXT,
     status TEXT NOT NULL DEFAULT 'completed',
-    completed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_roadmap_progress_user_roadmap_node UNIQUE (user_id, roadmap_id, node_id)
 );
 CREATE INDEX IF NOT EXISTS idx_roadmap_prog_user ON public.roadmap_progress(user_id);
 
@@ -78,7 +80,8 @@ CREATE TABLE IF NOT EXISTS public.learning_progress (
     completion_pct NUMERIC(5, 2) DEFAULT 0.00,
     completed BOOLEAN DEFAULT false,
     started_at TIMESTAMPTZ DEFAULT now(),
-    updated_at TIMESTAMPTZ DEFAULT now()
+    updated_at TIMESTAMPTZ DEFAULT now(),
+    CONSTRAINT uq_learning_progress_session_skill UNIQUE (session_id, skill_name)
 );
 CREATE INDEX IF NOT EXISTS idx_learning_prog_user ON public.learning_progress(user_id);
 
@@ -148,9 +151,25 @@ BEGIN
     END IF;
 
     IF TG_OP = 'INSERT' THEN
+        NEW.streak_days := 0;
+        NEW.total_xp := 0;
+        NEW.level := 0;
+        NEW.last_login_date := NULL;
         NEW.resume_readiness_score := 0.00;
         NEW.ai_career_health_score := 0.00;
     ELSIF TG_OP = 'UPDATE' THEN
+        IF NEW.streak_days IS DISTINCT FROM OLD.streak_days THEN
+            NEW.streak_days := OLD.streak_days;
+        END IF;
+        IF NEW.total_xp IS DISTINCT FROM OLD.total_xp THEN
+            NEW.total_xp := OLD.total_xp;
+        END IF;
+        IF NEW.level IS DISTINCT FROM OLD.level THEN
+            NEW.level := OLD.level;
+        END IF;
+        IF NEW.last_login_date IS DISTINCT FROM OLD.last_login_date THEN
+            NEW.last_login_date := OLD.last_login_date;
+        END IF;
         IF NEW.resume_readiness_score IS DISTINCT FROM OLD.resume_readiness_score THEN
             NEW.resume_readiness_score := OLD.resume_readiness_score;
         END IF;

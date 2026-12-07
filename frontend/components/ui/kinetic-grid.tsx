@@ -342,6 +342,8 @@ export default function KineticGrid({
 
   // ── Animation loop ──────────────────────────────────────────────────────────
 
+  const animateRef = useRef<(now: number) => void>(() => {});
+
   const animate = useCallback(
     (now: number) => {
       const m = mouseRef.current;
@@ -351,10 +353,14 @@ export default function KineticGrid({
       m.y = lerpN(m.y, t.y, LERP_SPEED);
 
       draw(now);
-      rafRef.current = requestAnimationFrame(animate);
+      rafRef.current = requestAnimationFrame((ts) => animateRef.current(ts));
     },
     [draw],
   );
+
+  useEffect(() => {
+    animateRef.current = animate;
+  }, [animate]);
 
   // ── Setup ───────────────────────────────────────────────────────────────────
 

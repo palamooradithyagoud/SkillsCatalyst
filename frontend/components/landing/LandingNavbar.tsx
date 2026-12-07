@@ -7,6 +7,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import LandingKineticMobileNav from "./LandingKineticMobileNav";
 import FeaturesMegaMenu from "./FeaturesMegaMenu";
+import {
+  LANDING_NAV_ITEMS,
+  type LandingNavItem,
+  resolveLandingDropdownHref,
+} from "./landingNavData";
 
 function NavChevronIcon({ isOpen, className = "" }: { isOpen?: boolean; className?: string }) {
   return (
@@ -26,69 +31,6 @@ function NavChevronIcon({ isOpen, className = "" }: { isOpen?: boolean; classNam
     </svg>
   );
 }
-
-interface NavDropdownItem {
-  title: string;
-  description: string;
-}
-
-interface NavItem {
-  id: string;
-  label: string;
-  items: NavDropdownItem[];
-}
-
-const NAV_ITEMS: NavItem[] = [
-  {
-    id: "features",
-    label: "Features",
-    items: [
-      { title: "Structured Learning", description: "Step-by-step career tracks tailored to modern tech hiring bars" },
-      { title: "Interactive Compilers", description: "Run and debug code directly in your browser" },
-      { title: "AI Mock Interviews", description: "Real-time AI voice & technical coding rounds" },
-      { title: "Skill Analytics", description: "Granular readiness scores & verified skill metrics" },
-    ],
-  },
-  {
-    id: "community",
-    label: "Community",
-    items: [
-      { title: "Discord Tech Community", description: "Connect with 10,000+ ambitious developers" },
-      { title: "Weekly Hackathons", description: "Build real projects and win industry awards" },
-      { title: "Peer Study Pods", description: "Collaborate on DSA, System Design & Full Stack" },
-      { title: "Alumni Network", description: "Direct referrals to top tier software teams" },
-    ],
-  },
-  {
-    id: "career-path",
-    label: "Career Path",
-    items: [
-      { title: "Full Stack Developer", description: "React, Next.js, Node.js, TypeScript & PostgreSQL" },
-      { title: "AI & Machine Learning", description: "Python, PyTorch, LLMs, Agents & RAG pipelines" },
-      { title: "Cloud & DevOps", description: "Docker, Kubernetes, AWS, CI/CD & Terraform" },
-      { title: "Data Engineering", description: "ETL pipelines, Spark, BigQuery & Data Warehousing" },
-    ],
-  },
-  {
-    id: "resources",
-    label: "Resources",
-    items: [
-      { title: "About SkillsCatalyst", description: "Our campus origin, team, and engineering mission" },
-      { title: "Contact & Community", description: "Direct student support, grievance desk & community" },
-      { title: "Developer Cheat Sheets", description: "Instant syntax, algorithms & CLI commands" },
-      { title: "System Design Playbook", description: "Scalable architecture guides & interview decks" },
-    ],
-  },
-  {
-    id: "pricing",
-    label: "Pricing",
-    items: [
-      { title: "Student Free Tier", description: "Access free tracks, compilers and public pods" },
-      { title: "Catalyst Pro", description: "Unlimited AI mentorship, mock rounds & certificates" },
-      { title: "University Campus", description: "Enterprise dashboards & institutional curriculum" },
-    ],
-  },
-];
 
 export interface LandingNavbarProps {
   solid?: boolean;
@@ -130,7 +72,7 @@ export default function LandingNavbar({
     router.push("/login?mode=signup");
   };
 
-  const handleNavPillClick = (item: NavItem) => {
+  const handleNavPillClick = (item: LandingNavItem) => {
     if (item.id === "features") {
       setActiveDropdown((prev) => (prev === "features" ? null : "features"));
     } else if (item.id === "career-path") {
@@ -145,17 +87,9 @@ export default function LandingNavbar({
   };
 
   const handleDropdownItemClick = (itemId: string, subItemTitle: string) => {
-    if (subItemTitle === "About SkillsCatalyst") {
-      router.push("/about");
-      setActiveDropdown(null);
-    } else if (subItemTitle === "Contact & Community") {
-      router.push("/contact");
-      setActiveDropdown(null);
-    } else if (itemId === "career-path") {
-      router.push("/career-path");
-      setActiveDropdown(null);
-    } else if (itemId === "pricing") {
-      router.push("/pricing");
+    const href = resolveLandingDropdownHref(itemId, subItemTitle);
+    if (href) {
+      router.push(href);
       setActiveDropdown(null);
     } else {
       handleNavigateToLogin();
@@ -202,7 +136,7 @@ export default function LandingNavbar({
             className="hidden md:flex items-center gap-6 lg:gap-8 relative"
             aria-label="Main Navigation"
           >
-            {NAV_ITEMS.map((item) => {
+            {LANDING_NAV_ITEMS.map((item) => {
               const isOpen = activeDropdown === item.id;
               const isRouteActive =
                 (item.id === "career-path" && pathname?.startsWith("/career-path")) ||

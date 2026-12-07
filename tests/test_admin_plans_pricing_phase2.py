@@ -65,6 +65,9 @@ class TestAdminPlansPricingPhase2(unittest.TestCase):
         SubscriptionService.invalidate_plan_entitlements_cache()
         self.student_id = "11111111-1111-1111-1111-111111111111"
         self.admin_id = "99999999-9999-9999-9999-999999999999"
+        owner_patch = patch("backend.services.auth_service.OWNER_USER_ID", self.admin_id)
+        owner_patch.start()
+        self.addCleanup(owner_patch.stop)
         self.mock_student = MockAuthUser(self.student_id, "student@skillscatalyst.com", role="student")
         self.mock_admin = MockAuthUser(self.admin_id, "admin@skillscatalyst.com", role="owner")
         self.now = datetime.now(timezone.utc)
@@ -96,7 +99,7 @@ class TestAdminPlansPricingPhase2(unittest.TestCase):
                 headers={"Authorization": "Bearer mock-student-token"},
             )
             self.assertEqual(resp.status_code, 403)
-            self.assertIn("Admin or content manager privileges required", resp.json()["detail"])
+            self.assertIn("Platform Owner privileges required", resp.json()["detail"])
 
     def test_03_admin_authorized_plan_listing(self):
         """Authenticated platform owner/admin can list all plans (active and inactive)."""
@@ -271,7 +274,8 @@ class TestAdminPlansPricingPhase2(unittest.TestCase):
 
     def test_06_create_plan_rejects_negative_or_zero_price_for_commercial(self):
         """Commercial plans must reject negative (422) or zero (400) prices."""
-        with patch("backend.services.auth_service.get_supabase") as mock_auth_sb:
+        with patch("backend.services.auth_service.get_supabase") as mock_auth_sb, \
+             patch("backend.services.plan_admin_service.get_supabase", return_value=MagicMock()):
             mock_sb_client = MagicMock()
             mock_sb_client.auth.get_user.return_value = MagicMock(user=self.mock_admin)
             mock_sb_client.from_().select().eq().execute.return_value = MagicMock(
@@ -308,7 +312,8 @@ class TestAdminPlansPricingPhase2(unittest.TestCase):
 
     def test_07_create_plan_rejects_invalid_currency_and_duration(self):
         """Plans reject unsupported currencies and missing or invalid duration for commercial tiers."""
-        with patch("backend.services.auth_service.get_supabase") as mock_auth_sb:
+        with patch("backend.services.auth_service.get_supabase") as mock_auth_sb, \
+             patch("backend.services.plan_admin_service.get_supabase", return_value=MagicMock()):
             mock_sb_client = MagicMock()
             mock_sb_client.auth.get_user.return_value = MagicMock(user=self.mock_admin)
             mock_sb_client.from_().select().eq().execute.return_value = MagicMock(
@@ -986,13 +991,18 @@ class TestAdminPlansPricingPhase2(unittest.TestCase):
         4. Expired authentication token: Returns HTTP 401 Unauthorized.
         """
         # Scenario 1: Active authorized platform owner
-        with patch("backend.services.auth_service.get_supabase") as mock_auth_sb:
+        with patch("backend.services.auth_service.get_supabase") as mock_auth_sb, \
+             patch("backend.services.plan_admin_service.get_supabase") as mock_admin_sb:
             mock_sb_client = MagicMock()
             mock_sb_client.auth.get_user.return_value = MagicMock(user=self.mock_admin)
             mock_sb_client.from_().select().eq().execute.return_value = MagicMock(
                 data=[{"role": "owner", "email": "admin@skillscatalyst.com"}]
             )
             mock_auth_sb.return_value = mock_sb_client
+
+            mock_admin_client = MagicMock()
+            mock_admin_client.from_().select().order().order().execute.return_value = MagicMock(data=[])
+            mock_admin_sb.return_value = mock_admin_client
 
             resp = client.get("/api/admin/plans", headers={"Authorization": "Bearer valid-admin-jwt"})
             self.assertEqual(resp.status_code, 200)
@@ -1014,10 +1024,11 @@ class TestAdminPlansPricingPhase2(unittest.TestCase):
             }
             resp = client.get("/api/admin/plans", headers=forged_headers)
             self.assertEqual(resp.status_code, 403)
-            self.assertIn("Admin or content manager privileges required", resp.json()["detail"])
+            self.assertIn("Platform Owner privileges required", resp.json()["detail"])
 
-        # Scenario 3: Demoted admin with refreshed token having app_metadata.role = 'student'
-        demoted_user = MockAuthUser(self.admin_id, "admin@skillscatalyst.com", role="student")
+        # Scenario 3: Demoted admin (non-owner) with refreshed token having app_metadata.role = 'student'
+        demoted_admin_id = "88888888-8888-8888-8888-888888888888"
+        demoted_user = MockAuthUser(demoted_admin_id, "admin@skillscatalyst.com", role="student")
         with patch("backend.services.auth_service.get_supabase") as mock_auth_sb:
             mock_sb_client = MagicMock()
             mock_sb_client.auth.get_user.return_value = MagicMock(user=demoted_user)

@@ -34,7 +34,7 @@ function createMockSupabaseClient(mockDb: MockDB) {
       }),
     },
     from: (table: string) => {
-      let queryFilter: Record<string, any> = {};
+      const queryFilter: Record<string, any> = {};
       let isSingle = false;
 
       const builder = {

@@ -143,22 +143,22 @@ def get_ai_mentor_billing_period(user_id: Optional[str] = None) -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m")
 
 
-def make_quota_key(user_id: str, period: Optional[str] = None) -> str:
-    """
-    Constructs canonical Redis key for AI Mentor quota tracking:
-    Format: `ai_quota:v1:{sanitized_user_id}:{billing_period}`
-    """
+def make_quota_key(user_id: str, period: Optional[str] = None, feature: str = "ai_mentor") -> str:
     clean_uid = sanitize_user_id(user_id)
     eff_period = period or get_ai_mentor_billing_period(user_id)
-    return f"ai_quota:v1:{clean_uid}:{eff_period}"
+    clean_feature = re.sub(r"[^\w\-:]", "", (feature or "ai_mentor").strip()) or "ai_mentor"
+    if clean_feature == "ai_mentor":
+        return f"ai_quota:v1:{clean_uid}:{eff_period}"
+    return f"feature_quota:v1:{clean_feature}:{clean_uid}:{eff_period}"
 
 
-def make_reservation_key(user_id: str, reservation_id: str, period: Optional[str] = None) -> str:
-    """
-    Constructs canonical Redis key for tracking specific reservation states:
-    Format: `ai_quota:v1:{sanitized_user_id}:{billing_period}:res:{reservation_id}`
-    """
-    base_key = make_quota_key(user_id, period)
+def make_reservation_key(
+    user_id: str,
+    reservation_id: str,
+    period: Optional[str] = None,
+    feature: str = "ai_mentor",
+) -> str:
+    base_key = make_quota_key(user_id, period, feature=feature)
     clean_res = re.sub(r"[^\w\-]", "", str(reservation_id).strip())
     return f"{base_key}:res:{clean_res}"
 
@@ -253,12 +253,12 @@ _fallback_quota_store = InMemoryQuotaStore()
 # Public Authoritative API
 # ---------------------------------------------------------------------------
 
-def get_ai_mentor_usage(user_id: str, period: Optional[str] = None) -> int:
+def get_ai_mentor_usage(user_id: str, period: Optional[str] = None, feature: str = "ai_mentor") -> int:
     """
     Retrieves current usage count for a user in the specified billing period.
     Raises QuotaStorageUnavailableError if Redis is unavailable and fallback is disabled.
     """
-    key = make_quota_key(user_id, period)
+    key = make_quota_key(user_id, period, feature=feature)
     try:
         r = get_redis_client()
         if r:
@@ -279,6 +279,7 @@ def reserve_ai_mentor_slot(
     user_id: str,
     limit: int,
     period: Optional[str] = None,
+    feature: str = "ai_mentor",
 ) -> QuotaReservationResult:
     """
     Atomically attempts to reserve 1 quota slot for the user with an idempotent reservation ID.
@@ -288,9 +289,9 @@ def reserve_ai_mentor_slot(
     - If Redis is unavailable and fallback is disabled: raises QuotaStorageUnavailableError.
     Guarantees concurrency safety across multiple workers, restarts, and concurrent requests.
     """
-    key = make_quota_key(user_id, period)
+    key = make_quota_key(user_id, period, feature=feature)
     res_id = f"res_{uuid.uuid4().hex}"
-    res_key = make_reservation_key(user_id, res_id, period)
+    res_key = make_reservation_key(user_id, res_id, period, feature=feature)
 
     try:
         r = get_redis_client()
@@ -329,6 +330,7 @@ def commit_ai_mentor_reservation(
     user_id: str,
     reservation_id: str,
     period: Optional[str] = None,
+    feature: str = "ai_mentor",
 ) -> bool:
     """
     Commits a previously reserved slot to 'COMMITTED' state upon successful AI generation.
@@ -337,8 +339,8 @@ def commit_ai_mentor_reservation(
     if not reservation_id:
         return False
 
-    key = make_quota_key(user_id, period)
-    res_key = make_reservation_key(user_id, reservation_id, period)
+    key = make_quota_key(user_id, period, feature=feature)
+    res_key = make_reservation_key(user_id, reservation_id, period, feature=feature)
 
     try:
         r = get_redis_client()
@@ -355,6 +357,7 @@ def release_ai_mentor_slot(
     user_id: str,
     reservation_id: Optional[str] = None,
     period: Optional[str] = None,
+    feature: str = "ai_mentor",
 ) -> bool:
     """
     Safely releases (refunds) a previously reserved slot when an AI provider call fails.
@@ -362,13 +365,13 @@ def release_ai_mentor_slot(
       it safely refuses to decrement the quota counter.
     - Returns True if a slot was successfully refunded, False otherwise.
     """
-    key = make_quota_key(user_id, period)
+    key = make_quota_key(user_id, period, feature=feature)
 
     try:
         r = get_redis_client()
         if r:
             if reservation_id:
-                res_key = make_reservation_key(user_id, reservation_id, period)
+                res_key = make_reservation_key(user_id, reservation_id, period, feature=feature)
                 res = r.eval(_LUA_RELEASE_SLOT, 2, key, res_key, str(_RESERVATION_TOMBSTONE_TTL_SECONDS))
                 return bool(int(res[0]) == 1)
             else:

@@ -33,6 +33,7 @@ import {
   sendMentorMessage,
 } from "@/lib/api/career";
 import { CatalystButterflyIcon } from "@/components/ai-mentor/CatalystButterflyIcon";
+import { getSafeHttpUrl } from "@/lib/utils";
 import { PromptInput } from "@/components/ui/ai-chat-input";
 import { TaskActionCard } from "@/components/ai-mentor/TaskActionCard";
 
@@ -118,10 +119,18 @@ function renderInlineMarkdown(text: string): React.ReactNode {
     }
     const linkMatch = part.match(/^\[(.*?)\]\((.*?)\)$/);
     if (linkMatch) {
+      const safeHref = getSafeHttpUrl(linkMatch[2]);
+      if (!safeHref) {
+        return (
+          <span key={i} className="text-neutral-700 dark:text-neutral-300 font-medium">
+            {linkMatch[1]}
+          </span>
+        );
+      }
       return (
         <a
           key={i}
-          href={linkMatch[2]}
+          href={safeHref}
           target="_blank"
           rel="noopener noreferrer"
           className="text-lime-700 dark:text-[#D5FF38] hover:underline underline-offset-2 font-medium"
@@ -632,6 +641,7 @@ export default function AIMentorPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const skipNextHistoryFetchRef = useRef<string | null>(null);
+  const msgSeqRef = useRef(0);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
 
   const scrollToBottom = useCallback((smooth = false) => {
@@ -757,7 +767,7 @@ export default function AIMentorPage() {
     }
 
     const tempUserMsg: MentorMessage = {
-      id: `temp-${Date.now()}`,
+      id: `temp-${++msgSeqRef.current}`,
       conversation_id: activeConversationId || "temp",
       user_id: userId || "guest",
       role: "user",
@@ -782,7 +792,7 @@ export default function AIMentorPage() {
       }
 
       const assistantMsg: MentorMessage = {
-        id: res.message_id || `asst-${Date.now()}`,
+        id: res.message_id || `asst-${++msgSeqRef.current}`,
         conversation_id: res.conversation_id || activeConversationId || "temp",
         user_id: userId || "guest",
         role: "assistant",

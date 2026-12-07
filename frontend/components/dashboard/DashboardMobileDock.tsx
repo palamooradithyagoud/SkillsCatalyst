@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Plus,
-  Clock,
   X,
 } from "lucide-react";
 import Home3DIcon from "@/components/icons/Home3DIcon";
@@ -75,34 +74,33 @@ function TodoListCardArt() {
   );
 }
 
-function JobsCardArt() {
+function PracticeArenaCardArt() {
   return (
     <svg viewBox="0 0 48 48" className="w-11 h-11 min-[390px]:w-12 min-[390px]:h-12 shrink-0" fill="none" aria-hidden="true">
-      <path d="M18 14V11.5C18 10.1 19.1 9 20.5 9H27.5C28.9 9 30 10.1 30 11.5V14" stroke="#E2E8F0" strokeWidth="2.8" strokeLinecap="round" />
-      <rect x="8" y="14" width="32" height="24" rx="5.5" fill="#E2E8F0" stroke="#1E1B4B" strokeWidth="1.6" />
-      <path d="M8 21.5C14 24.5 34 24.5 40 21.5" stroke="#94A3B8" strokeWidth="1.5" />
-      <rect x="8" y="14" width="32" height="9" rx="4.5" fill="#F8FAFC" />
-      <rect x="20.5" y="20" width="7" height="5.5" rx="1.8" fill="#D5FF38" stroke="#1E1B4B" strokeWidth="1.4" />
+      <rect x="7" y="10" width="34" height="28" rx="6" fill="#181C24" stroke="#818CF8" strokeWidth="2" />
+      <path d="M18 19L13 24L18 29" stroke="#D5FF38" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M30 19L35 24L30 29" stroke="#D5FF38" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1="25.5" y1="17.5" x2="22.5" y2="30.5" stroke="#E2E8F0" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
 
-function InternshipsCardArt() {
+function ResumeReviewCardArt() {
   return (
     <svg viewBox="0 0 48 48" className="w-11 h-11 min-[390px]:w-12 min-[390px]:h-12 shrink-0" fill="none" aria-hidden="true">
-      <path d="M14 23V31C14 33.8 18.5 36 24 36C29.5 36 34 33.8 34 31V23" fill="#2A2F3D" stroke="#0F172A" strokeWidth="1.5" />
-      <path d="M6 20L24 12L42 20L24 28L6 20Z" fill="#3B4254" stroke="#0F172A" strokeWidth="1.6" strokeLinejoin="round" />
-      <circle cx="24" cy="19.5" r="2" fill="#D5FF38" />
-      <path d="M24 19.5L36 24V33" stroke="#D5FF38" strokeWidth="2.2" strokeLinecap="round" />
-      <rect x="33.8" y="32" width="4.4" height="6.5" rx="2.2" fill="#D5FF38" />
+      <rect x="10" y="7" width="24" height="33" rx="4.5" fill="#F8FAFC" stroke="#FACC15" strokeWidth="1.8" />
+      <line x1="15" y1="15" x2="29" y2="15" stroke="#1E293B" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="15" y1="21" x2="27" y2="21" stroke="#64748B" strokeWidth="1.8" strokeLinecap="round" />
+      <line x1="15" y1="26" x2="24" y2="26" stroke="#64748B" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="33" cy="33" r="8" fill="#181C24" stroke="#D5FF38" strokeWidth="2" />
+      <path d="M29.8 33.2L32 35.4L36.4 30.8" stroke="#D5FF38" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 interface QuickActionCard {
   title: string;
-  url?: string;
-  comingSoon?: boolean;
+  url: string;
   Art: () => React.ReactNode;
   cardClass: string;
 }
@@ -123,16 +121,16 @@ const QUICK_ACTIONS: QuickActionCard[] = [
       "bg-[linear-gradient(135deg,#173C54_0%,#152538_55%,#121724_100%)] border-[#38BDF8]/25",
   },
   {
-    title: "Jobs",
-    comingSoon: true,
-    Art: JobsCardArt,
+    title: "Practice Arena",
+    url: "/practice",
+    Art: PracticeArenaCardArt,
     cardClass:
       "bg-[linear-gradient(135deg,#332C5C_0%,#1E1C35_55%,#141522_100%)] border-[#818CF8]/30",
   },
   {
-    title: "Internships",
-    comingSoon: true,
-    Art: InternshipsCardArt,
+    title: "Resume & ATS",
+    url: "/career/resume-review",
+    Art: ResumeReviewCardArt,
     cardClass:
       "bg-[linear-gradient(135deg,#473E1B_0%,#252315_55%,#171713_100%)] border-[#FACC15]/25",
   },
@@ -143,11 +141,9 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
   const [isActionsOpen, setIsActionsOpen] = useState(false);
-  const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isActionsOpen) {
-      setComingSoonFeature(null);
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -158,12 +154,6 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isActionsOpen]);
-
-  useEffect(() => {
-    if (!comingSoonFeature) return;
-    const timer = window.setTimeout(() => setComingSoonFeature(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [comingSoonFeature]);
 
   const isCurrentActive = (item: DockItem) => {
     if (item.url === "/dashboard") {
@@ -354,24 +344,15 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
                 <div className="grid grid-cols-2 auto-rows-fr gap-3">
                   {QUICK_ACTIONS.map((action) => {
                     const Art = action.Art;
-                    const isComingSoonActive = Boolean(action.comingSoon && comingSoonFeature === action.title);
                     return (
                       <button
                         key={action.title}
                         type="button"
                         onClick={() => {
-                          if (action.comingSoon) {
-                            setComingSoonFeature(action.title);
-                            return;
-                          }
-                          if (action.url) {
-                            setIsActionsOpen(false);
-                            router.push(action.url);
-                          }
+                          setIsActionsOpen(false);
+                          router.push(action.url);
                         }}
-                        className={`relative h-full flex items-center gap-2 min-[390px]:gap-3 min-h-[88px] rounded-[20px] px-2.5 min-[390px]:px-3.5 py-3 border overflow-hidden text-left active:scale-[0.98] transition-all cursor-pointer ${action.cardClass} ${
-                          isComingSoonActive ? "ring-1 ring-[#D5FF38]/70 border-[#D5FF38]/60" : ""
-                        }`}
+                        className={`relative h-full flex items-center gap-2 min-[390px]:gap-3 min-h-[88px] rounded-[20px] px-2.5 min-[390px]:px-3.5 py-3 border overflow-hidden text-left active:scale-[0.98] transition-all cursor-pointer ${action.cardClass}`}
                       >
                         {/* Subtle Organic Wave Accent */}
                         <div
@@ -387,36 +368,11 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
                           <p className="text-[13.5px] min-[390px]:text-[15.5px] font-extrabold leading-tight text-white whitespace-nowrap">
                             {action.title}
                           </p>
-                          {isComingSoonActive && (
-                            <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-full bg-[#D5FF38] text-[#0D1017] text-[10px] font-extrabold leading-none">
-                              <Clock size={10} strokeWidth={2.5} />
-                              Coming Soon
-                            </span>
-                          )}
                         </div>
                       </button>
                     );
                   })}
                 </div>
-
-                {/* Coming Soon Feedback Banner when Jobs or Internships is pressed */}
-                <AnimatePresence>
-                  {comingSoonFeature && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      role="status"
-                      aria-live="polite"
-                      className="mt-3 flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#161A24] border border-[#D5FF38]/40 text-xs font-bold text-white"
-                    >
-                      <Clock size={14} className="text-[#D5FF38] shrink-0" />
-                      <span>
-                        <span className="text-[#D5FF38]">{comingSoonFeature}</span> is Coming Soon
-                      </span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
             </motion.div>
           </>

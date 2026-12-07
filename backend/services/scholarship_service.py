@@ -4,6 +4,7 @@ Service layer handling database operations, server-side visibility conditions,
 and Supabase Storage banner uploads for the SkillsCatalyst Scholarships CMS.
 """
 
+import asyncio
 import os
 import uuid
 import logging
@@ -155,7 +156,7 @@ def get_student_scholarships(
         logger.error(f"Failed to fetch student scholarships: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve scholarships: {str(e)}",
+            detail="Failed to retrieve scholarships.",
         )
 
 
@@ -252,7 +253,7 @@ def get_admin_scholarships(
         logger.error(f"Failed to fetch admin scholarships: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve scholarships: {str(e)}",
+            detail="Failed to retrieve scholarships.",
         )
 
 
@@ -343,7 +344,7 @@ def create_scholarship(data: CreateScholarshipRequest, user_id: str) -> Dict[str
         logger.error(f"Failed to create scholarship: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while creating scholarship: {str(e)}",
+            detail="Database error while creating scholarship.",
         )
 
 
@@ -405,7 +406,7 @@ def update_scholarship(scholarship_id: str, data: UpdateScholarshipRequest) -> D
         logger.error(f"Failed to update scholarship {clean_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while updating scholarship: {str(e)}",
+            detail="Database error while updating scholarship.",
         )
 
 
@@ -451,7 +452,7 @@ def set_scholarship_status(scholarship_id: str, new_status: ScholarshipStatus) -
         logger.error(f"Failed to set status on scholarship {clean_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update scholarship status: {str(e)}",
+            detail="Failed to update scholarship status.",
         )
 
 
@@ -478,7 +479,7 @@ def delete_scholarship(scholarship_id: str) -> bool:
         logger.error(f"Failed to delete scholarship {clean_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete scholarship: {str(e)}",
+            detail="Failed to delete scholarship.",
         )
 
 
@@ -552,22 +553,22 @@ async def upload_scholarship_image(file: UploadFile, user_id: str) -> str:
     storage_path = f"scholarship_{uuid.uuid4().hex[:12]}{file_ext}"
 
     try:
-        # Upload via Supabase storage client
-        res = sb.storage.from_(STORAGE_BUCKET).upload(
-            path=storage_path,
-            file=contents,
-            file_options={"content-type": content_type, "cache-control": "3600"},
-        )
-        # Verify success or raise
-        if hasattr(res, "error") and res.error:
-            raise Exception(str(res.error))
+        def _upload_scholarship_sync() -> str:
+            res = sb.storage.from_(STORAGE_BUCKET).upload(
+                path=storage_path,
+                file=contents,
+                file_options={"content-type": content_type, "cache-control": "3600"},
+            )
+            if hasattr(res, "error") and res.error:
+                raise Exception(str(res.error))
+            return sb.storage.from_(STORAGE_BUCKET).get_public_url(storage_path)
 
-        public_url = sb.storage.from_(STORAGE_BUCKET).get_public_url(storage_path)
+        public_url = await asyncio.to_thread(_upload_scholarship_sync)
         logger.info(f"Successfully uploaded scholarship image to {public_url} by {user_id}")
         return public_url
     except Exception as e:
         logger.error(f"Supabase Storage upload failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Storage upload to Supabase failed: {str(e)}",
+            detail="Storage upload to Supabase failed. Please try again.",
         )

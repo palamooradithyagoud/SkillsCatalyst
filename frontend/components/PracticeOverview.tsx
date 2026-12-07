@@ -19,21 +19,19 @@ import { fetchProfileData, PlatformStat } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 
+export interface WeeklyActivityPoint {
+  day: string;
+  solved: number;
+}
+
 interface PracticeOverviewProps {
   problemsSolved?: number;
   successRate?: number;
   contests?: number;
+  weeklyChartData?: WeeklyActivityPoint[];
 }
 
-const chartData = [
-  { day: "Mon", height: 0 },
-  { day: "Tue", height: 0 },
-  { day: "Wed", height: 0 },
-  { day: "Thu", height: 0 },
-  { day: "Fri", height: 0 },
-  { day: "Sat", height: 0 },
-  { day: "Sun", height: 0 },
-];
+const DEFAULT_WEEKLY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 interface StatCardProps {
   value: string;
@@ -76,6 +74,7 @@ export default function PracticeOverview({
   problemsSolved = 0,
   successRate = 0,
   contests = 0,
+  weeklyChartData,
 }: PracticeOverviewProps) {
   const { session } = useAuth();
   const userId = session?.user_id;
@@ -148,6 +147,17 @@ export default function PracticeOverview({
     : (problemsSolved > 0 ? problemsSolved : 0);
 
   const displaySuccessRate = displayTotalSolved > 0 ? `${successRate}%` : "0%";
+  const normalizedChartSource: WeeklyActivityPoint[] =
+    Array.isArray(weeklyChartData) && weeklyChartData.length > 0
+      ? weeklyChartData
+      : DEFAULT_WEEKLY_LABELS.map((day) => ({ day, solved: 0 }));
+  const maxWeeklySolved = Math.max(1, ...normalizedChartSource.map((d) => d.solved || 0));
+  const chartBars = normalizedChartSource.map((d) => ({
+    day: d.day,
+    solved: d.solved || 0,
+    height: d.solved > 0 ? Math.max(16, Math.round((d.solved / maxWeeklySolved) * 100)) : 0,
+  }));
+  const weeklyActivityTotal = chartBars.reduce((acc, b) => acc + b.solved, 0);
 
   return (
     <motion.div
@@ -233,13 +243,19 @@ export default function PracticeOverview({
       {/* Activity Chart Bar */}
       <div className="pt-2">
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 mb-2">
-          <span>Weekly Activity & Problem Solves</span>
-          <span className="text-slate-400">{displayTotalSolved > 0 ? "Active practice" : "No solves recorded"}</span>
+          <span>Weekly Activity &amp; Problem Solves</span>
+          <span className="text-slate-400">
+            {weeklyActivityTotal > 0
+              ? `${weeklyActivityTotal} actions this week`
+              : displayTotalSolved > 0
+              ? "Active practice"
+              : "No solves recorded"}
+          </span>
         </div>
 
         <div className="flex items-end justify-between gap-2 h-20 pb-0">
-          {chartData.map((bar, i) => (
-            <div key={bar.day} className="flex-1 flex flex-col items-center gap-1.5">
+          {chartBars.map((bar, i) => (
+            <div key={bar.day} className="flex-1 flex flex-col items-center gap-1.5" title={`${bar.day}: ${bar.solved}`}>
               <motion.div
                 className="chart-bar w-full"
                 style={{ height: barsVisible ? `${bar.height}%` : "0%" }}
@@ -252,7 +268,7 @@ export default function PracticeOverview({
         </div>
         <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-blue-500/40 to-transparent mb-1.5" />
         <div className="flex justify-between px-0.5">
-          {chartData.map((bar) => (
+          {chartBars.map((bar) => (
             <div key={bar.day} className="flex-1 text-center text-[10px] font-semibold text-slate-500">
               {bar.day}
             </div>

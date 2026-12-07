@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -39,20 +40,39 @@ import {
   Calendar,
 } from "lucide-react";
 import StageIndicator from "@/components/career/StageIndicator";
-import ResumeMarkdownViewer from "@/components/career/ResumeMarkdownViewer";
-import ResumeAnalysisResults from "@/components/career/ResumeAnalysisResults";
-import ResumeHistory from "@/components/career/ResumeHistory";
-import ResumeSeriesDashboard from "@/components/career/ResumeSeriesDashboard";
-import ResumeComparisonModal from "@/components/career/ResumeComparisonModal";
-import ResumeGrowthDashboard from "@/components/career/ResumeGrowthDashboard";
-import TemplateSelectModal, {
-  ResumeTemplateId,
-  RESUME_TEMPLATES,
-} from "@/components/career/TemplateSelectModal";
-import ResumeLivePreview from "@/components/career/ResumeLivePreview";
+import type { ResumeTemplateId } from "@/components/career/TemplateSelectModal";
 import { ResumeData } from "@/lib/career/latexExportHelper";
-import { exportResumeAsPdf } from "@/lib/career/pdfExportHelper";
-import confetti from "canvas-confetti";
+
+const DynamicSectionLoader = () => (
+  <div className="flex items-center justify-center rounded-2xl border border-zinc-800 bg-[#121318] py-16 text-xs text-zinc-400">
+    Loading section...
+  </div>
+);
+
+const ResumeAnalysisResults = dynamic(
+  () => import("@/components/career/ResumeAnalysisResults"),
+  { ssr: false, loading: DynamicSectionLoader }
+);
+const ResumeHistory = dynamic(
+  () => import("@/components/career/ResumeHistory"),
+  { ssr: false, loading: DynamicSectionLoader }
+);
+const ResumeSeriesDashboard = dynamic(
+  () => import("@/components/career/ResumeSeriesDashboard"),
+  { ssr: false, loading: DynamicSectionLoader }
+);
+const ResumeComparisonModal = dynamic(
+  () => import("@/components/career/ResumeComparisonModal"),
+  { ssr: false }
+);
+const ResumeGrowthDashboard = dynamic(
+  () => import("@/components/career/ResumeGrowthDashboard"),
+  { ssr: false, loading: DynamicSectionLoader }
+);
+const ResumeLivePreview = dynamic(
+  () => import("@/components/career/ResumeLivePreview"),
+  { ssr: false, loading: DynamicSectionLoader }
+);
 import {
   COMMON_ROLES,
   FILE_TYPE_COLORS,
@@ -429,9 +449,11 @@ export default function ResumeWorkspacePage() {
       console.error(e);
     }
     setSelectedResumeId(newItem.id);
-    try {
-      confetti({ particleCount: 75, spread: 70, origin: { y: 0.65 } });
-    } catch {}
+    void import("canvas-confetti")
+      .then(({ default: confetti }) => {
+        confetti({ particleCount: 75, spread: 70, origin: { y: 0.65 } });
+      })
+      .catch(() => {});
   };
 
   const handleEvaluateBuilderResume = async () => {
@@ -1162,11 +1184,13 @@ export default function ResumeWorkspacePage() {
                       if (isExportingPdf) return;
                       setIsExportingPdf(true);
                       try {
+                        const { exportResumeAsPdf } = await import("@/lib/career/pdfExportHelper");
                         await exportResumeAsPdf({
                           elementId: "resume-printable-document",
                           fullName: resumeData.fullName,
                         });
                         try {
+                          const { default: confetti } = await import("canvas-confetti");
                           confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
                         } catch {}
                       } catch (err) {

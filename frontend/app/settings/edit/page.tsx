@@ -1433,7 +1433,13 @@ function EditProfileContent() {
                   stat: profileData.coding_stats?.geeksforgeeks,
                 },
               ].map((p) => {
-                const isLinked = !!p.val;
+                const isUnverified = p.stat?.verified === false;
+                const isLinked = !!p.val && !isUnverified;
+                const badgeText = isUnverified
+                  ? (p.stat?.badge || "Unverified")
+                  : isLinked
+                  ? "Connected"
+                  : "Not Linked";
                 const getPlatformUrl = (key: string, rawVal: string) => {
                   if (!rawVal || !rawVal.trim()) return "";
                   const v = rawVal.trim();
@@ -1477,12 +1483,15 @@ function EditProfileContent() {
                         )}
                       </div>
                       <span
-                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap ${isLinked
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap ${
+                          isUnverified
+                            ? "bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40"
+                            : isLinked
                             ? "bg-slate-100 dark:bg-[#20222A] text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-neutral-800"
                             : "bg-slate-100 dark:bg-[#20222A] text-slate-500 dark:text-neutral-400 border border-slate-200 dark:border-neutral-800"
-                          }`}
+                        }`}
                       >
-                        {isLinked ? "Connected" : "Not Linked"}
+                        {badgeText}
                       </span>
                     </div>
 
@@ -1522,8 +1531,20 @@ function EditProfileContent() {
                     )}
 
                     {p.stat && p.stat.summary && (
-                      <div className="pt-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate min-w-0">
-                        <Globe className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <div
+                        className={`pt-0.5 flex items-center gap-1.5 text-[10px] font-semibold truncate min-w-0 ${
+                          isUnverified
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-emerald-600 dark:text-emerald-400"
+                        }`}
+                      >
+                        <Globe
+                          className={`w-3 h-3 shrink-0 ${
+                            isUnverified
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-emerald-600 dark:text-emerald-400"
+                          }`}
+                        />
                         <span className="truncate">{p.stat.summary}</span>
                       </div>
                     )}

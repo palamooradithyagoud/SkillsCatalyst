@@ -138,9 +138,67 @@ async def update_video_progress(
                     ).execute()
                 )
             )
+        # Single server-side sync to learning_progress JSONB (avoids browser triple-writes)
+        try:
+            lp_res = await asyncio.to_thread(
+                lambda: (
+                    sb.table("learning_progress")
+                    .select("completed_steps")
+                    .eq("session_id", user_id)
+                    .eq("skill_name", "saved_playlists")
+                    .limit(1)
+                    .execute()
+                )
+            )
+            if lp_res.data and len(lp_res.data) > 0:
+                playlists = lp_res.data[0].get("completed_steps") or []
+                changed = False
+                now_iso = datetime.now(timezone.utc).isoformat()
+                for p in playlists:
+                    p_id = p.get("id") or p.get("playlist_id")
+                    if p_id == clean_playlist_id or p_id == req.playlist_id:
+                        videos = p.get("videos") or []
+                        matched = False
+                        for v in videos:
+                            if (v.get("videoId") or v.get("id")) == req.video_id:
+                                v["watched"] = req.watched
+                                v["completed"] = req.watched
+                                v["completedAt"] = now_iso if req.watched else None
+                                matched = True
+                                changed = True
+                                break
+                        if not matched:
+                            videos.append({
+                                "videoId": req.video_id,
+                                "id": req.video_id,
+                                "watched": req.watched,
+                                "completed": req.watched,
+                                "completedAt": now_iso if req.watched else None,
+                            })
+                            p["videos"] = videos
+                            changed = True
+                if changed:
+                    total_v = sum(len(p.get("videos", [])) for p in playlists)
+                    comp_v = sum(len([v for v in p.get("videos", []) if v.get("watched") or v.get("completed")]) for p in playlists)
+                    pct = round((comp_v / total_v) * 100.0, 2) if total_v > 0 else 0.0
+                    lp_upd = {
+                        "session_id": user_id,
+                        "skill_name": "saved_playlists",
+                        "completed_steps": playlists,
+                        "completion_pct": pct,
+                        "updated_at": now_iso,
+                    }
+                    if _is_uuid(user_id):
+                        lp_upd["user_id"] = user_id
+                    await asyncio.to_thread(
+                        lambda: sb.table("learning_progress").upsert(lp_upd, on_conflict="session_id,skill_name").execute()
+                    )
+        except Exception as jsonb_err:
+            logger.debug(f"update_video_progress learning_progress sync notice: {jsonb_err}")
         return {"success": True}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error updating video progress: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update video progress.")
 
 
 async def save_video_progress(
@@ -418,7 +476,8 @@ async def complete_video(
             },
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error saving video progress: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save video progress.")
 
 
 def _get_playlist_videos_fn():
@@ -480,4 +539,5 @@ async def mark_all_watched(
         )
         return {"success": True, "count": len(rows)}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error recording batch video completion: {e}")
+        raise HTTPException(status_code=500, detail="Failed to record video completion.")

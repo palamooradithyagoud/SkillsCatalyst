@@ -13,6 +13,7 @@ following the project's exact requirements:
 import os
 import sqlite3
 import logging
+import tempfile
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, Tuple
 from pathlib import Path
@@ -28,11 +29,22 @@ _SQLITE_PATH = _SQLITE_DIR / "welcome_email_events.db"
 _SUPABASE_TABLE_READY = None
 
 
+def _get_sqlite_path() -> Path:
+    """Routes pytest runs to an isolated temp SQLite file so the repo stays clean."""
+    override = os.environ.get("WELCOME_EMAIL_SQLITE_PATH", "").strip()
+    if override:
+        return Path(override)
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return Path(tempfile.gettempdir()) / "skillscatalyst_test_welcome_email_events.db"
+    return _SQLITE_PATH
+
+
 def _init_sqlite_fallback():
     """Initializes local SQLite fallback table with identical schema and constraints."""
     try:
-        _SQLITE_DIR.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(str(_SQLITE_PATH)) as conn:
+        sqlite_path = _get_sqlite_path()
+        sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(str(sqlite_path)) as conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS welcome_email_events (
@@ -53,6 +65,16 @@ def _init_sqlite_fallback():
             conn.execute("CREATE INDEX IF NOT EXISTS idx_we_status_lease ON welcome_email_events(status, processing_until);")
     except Exception as exc:
         logger.error(f"Error initializing local SQLite welcome_email_events fallback: {exc}")
+
+
+def _allow_sqlite_fallback() -> bool:
+    """Permit local SQLite welcome_email_events fallback only in non-production/test runs."""
+    if os.environ.get("USE_LOCAL_WELCOME_STORE_ONLY") == "true" or (
+        "PYTEST_CURRENT_TEST" in os.environ and os.environ.get("TEST_SUPABASE_INTEGRATION") != "true"
+    ):
+        return True
+    env = os.getenv("ENVIRONMENT", "development").strip().lower()
+    return env not in ("production", "prod")
 
 
 def _is_supabase_table_available() -> bool:
@@ -81,10 +103,10 @@ def _is_supabase_table_available() -> bool:
             _SUPABASE_TABLE_READY = False
             logger.info(
                 "[MIGRATION_NOTICE] 'welcome_email_events' table not yet migrated in Supabase. "
-                "Operating with durable local event store fallback."
+                "Waiting for Supabase schema reload."
             )
             return False
-        # If network error or transient failure, return False to use durable local store
+        # Transient error: do NOT permanently latch False across workers
         return False
 
 
@@ -104,10 +126,13 @@ def get_welcome_email_event(user_id: str) -> Optional[Dict[str, Any]]:
         except Exception as exc:
             logger.warning(f"Failed to query Supabase welcome_email_events for {clean_user_id}: {exc}")
 
+    if not _allow_sqlite_fallback():
+        return None
+
     # SQLite fallback
     _init_sqlite_fallback()
     try:
-        with sqlite3.connect(str(_SQLITE_PATH)) as conn:
+        with sqlite3.connect(str(_get_sqlite_path())) as conn:
             conn.row_factory = sqlite3.Row
             row = conn.execute("SELECT * FROM welcome_email_events WHERE user_id = ?", (clean_user_id,)).fetchone()
             if row:
@@ -189,10 +214,13 @@ def create_welcome_email_event(user_id: str, email: str) -> Tuple[Optional[Dict[
                 return None, False
             logger.warning(f"Supabase error creating welcome_email_event for {clean_user_id}: {exc}")
 
+    if not _allow_sqlite_fallback():
+        return None, False
+
     # SQLite fallback
     _init_sqlite_fallback()
     try:
-        with sqlite3.connect(str(_SQLITE_PATH)) as conn:
+        with sqlite3.connect(str(_get_sqlite_path())) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("""
@@ -274,10 +302,13 @@ def claim_welcome_email_job(user_id: str, lease_seconds: int = 300) -> Optional[
         except Exception as exc:
             logger.warning(f"Supabase claim error for {clean_user_id}: {exc}")
 
+    if not _allow_sqlite_fallback():
+        return None
+
     # SQLite fallback with true atomic WHERE condition
     _init_sqlite_fallback()
     try:
-        with sqlite3.connect(str(_SQLITE_PATH)) as conn:
+        with sqlite3.connect(str(_get_sqlite_path())) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("""
@@ -332,10 +363,13 @@ def mark_welcome_email_sent(user_id: str, resend_id: str) -> Optional[Dict[str, 
         except Exception as exc:
             logger.warning(f"Supabase mark_sent error for {clean_user_id}: {exc}")
 
+    if not _allow_sqlite_fallback():
+        return None
+
     # SQLite fallback
     _init_sqlite_fallback()
     try:
-        with sqlite3.connect(str(_SQLITE_PATH)) as conn:
+        with sqlite3.connect(str(_get_sqlite_path())) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("""
@@ -384,10 +418,13 @@ def mark_welcome_email_failed(user_id: str, error_message: str) -> Optional[Dict
         except Exception as exc:
             logger.warning(f"Supabase mark_failed error for {clean_user_id}: {exc}")
 
+    if not _allow_sqlite_fallback():
+        return None
+
     # SQLite fallback
     _init_sqlite_fallback()
     try:
-        with sqlite3.connect(str(_SQLITE_PATH)) as conn:
+        with sqlite3.connect(str(_get_sqlite_path())) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("""

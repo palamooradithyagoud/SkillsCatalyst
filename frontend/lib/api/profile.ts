@@ -24,6 +24,7 @@ export interface CodingProfilesInput {
 
 export interface PlatformStat {
   configured: boolean;
+  verified?: boolean;
   username?: string;
   url?: string;
   badge?: string;
@@ -261,7 +262,7 @@ export function calculateProfileCompletion(data: CompleteProfileData): ProfileCo
   }
 
   // 4. Experience (10 pts)
-  let experienceScore = (data.experiences?.length || 0) > 0 ? 10 : 0;
+  const experienceScore = (data.experiences?.length || 0) > 0 ? 10 : 0;
 
   // 5. Education (10 pts)
   let educationScore = 0;
@@ -1736,44 +1737,44 @@ export async function syncDailyLoginStreak(userId: string): Promise<number> {
     if (cachedDate) lastLoginDate = cachedDate;
   } catch {}
 
+  // Fast return if already synced today for this user (prevents redundant SELECT + UPSERT storm on mounts)
+  if (lastLoginDate === todayStr && currentStreak > 0) {
+    return currentStreak;
+  }
+
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const hasAuthSession = sessionData?.session?.user?.id === userId;
+    const { token } = await ensureFreshSession();
+    if (token) {
+      const res = await fetch(`${API_BASE}/api/auth/sync-streak`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({ sync_level: false }),
+      });
 
-    if (hasAuthSession) {
-      const { data, error } = await supabase
-        .from("user_progress")
-        .select("streak_days, last_login_date")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (!error && data) {
-        if (typeof data.streak_days === "number") currentStreak = data.streak_days;
-        if (data.last_login_date) lastLoginDate = data.last_login_date;
+      if (res.ok) {
+        const data = await res.json();
+        const authoritativeStreak = Number(data?.streak_days || 0);
+        if (authoritativeStreak > 0) {
+          try {
+            localStorage.setItem(LS_STREAK, String(authoritativeStreak));
+            localStorage.setItem(LS_LAST_LOGIN, todayStr);
+          } catch {}
+          return authoritativeStreak;
+        }
       }
     }
 
+    // Fallback calculation ONLY for guest/offline state (never writes privileged fields via PostgREST)
     let nextStreak = currentStreak;
-
     if (lastLoginDate === todayStr) {
       nextStreak = Math.max(1, currentStreak);
     } else if (lastLoginDate === yesterdayStr) {
       nextStreak = (currentStreak > 0 ? currentStreak : 0) + 1;
     } else {
       nextStreak = 1;
-    }
-
-    if (hasAuthSession) {
-      await supabase.from("user_progress").upsert(
-        {
-          user_id: userId,
-          streak_days: nextStreak,
-          last_login_date: todayStr,
-          last_active_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
     }
 
     try {
@@ -1911,17 +1912,19 @@ export async function fetchUserProgressStats(
   const nextLevelXP = XP_PER_LEVEL;
   const xpPercent = Math.min(100, Math.round((currentLevelXP / nextLevelXP) * 100));
 
+  // Level/XP recomputation is enforced authoritatively on the backend (P1-07)
   try {
-    await supabase.from("user_progress").upsert(
-      {
-        user_id: userId,
-        problems_solved: questionsSolved,
-        total_xp: totalXP,
-        level: level,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id" }
-    );
+    const { token } = await ensureFreshSession();
+    if (token) {
+      await fetch(`${API_BASE}/api/auth/sync-streak`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({ sync_level: true }),
+      }).catch(() => {});
+    }
   } catch {}
 
   const badges: BadgeItem[] = [

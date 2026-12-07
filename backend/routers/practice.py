@@ -86,7 +86,7 @@ def _list_companies() -> list[str]:
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 @router.get("/companies")
-async def list_companies():
+def list_companies():
     """
     Returns a sorted list of all available company slugs.
     Each slug maps directly to a subdirectory in the data folder.
@@ -104,7 +104,7 @@ async def list_companies():
 @router.get(
     "/questions/{company}",
 )
-async def get_company_questions(
+def get_company_questions(
     company: str,
     period: TimePeriod = Query("all", description="Time period: all | six-months | three-months | thirty-days | more-than-six-months"),
     difficulty: Optional[str] = Query(None, description="Filter by difficulty: Easy | Medium | Hard"),

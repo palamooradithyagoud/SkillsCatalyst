@@ -177,7 +177,6 @@ export default function NotificationPermissionBanner() {
                 alt="SkillsCatalyst Mascot"
                 width={884}
                 height={550}
-                unoptimized
                 priority
                 className="w-full h-auto object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.65)]"
               />

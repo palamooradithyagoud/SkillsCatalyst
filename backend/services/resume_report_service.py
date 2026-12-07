@@ -30,6 +30,10 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 
 from backend.services.resume_history_service import get_resume_analysis_by_id
+try:
+    from backend.services.resume_pdf_service import escape_reportlab_xml as _esc
+except ImportError:  # pragma: no cover - runtime cwd inside backend/
+    from services.resume_pdf_service import escape_reportlab_xml as _esc
 
 logger = logging.getLogger("skillscatalyst.resume_report")
 
@@ -223,16 +227,16 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     # Candidate Meta Header
     meta_table_data = [
         [
-            Paragraph(f"<b>Candidate:</b> {candidate_name}", styles["TableCell"]),
-            Paragraph(f"<b>Target Role:</b> {target_role}", styles["TableCell"]),
+            Paragraph(f"<b>Candidate:</b> {_esc(candidate_name)}", styles["TableCell"]),
+            Paragraph(f"<b>Target Role:</b> {_esc(target_role)}", styles["TableCell"]),
         ],
         [
-            Paragraph(f"<b>File:</b> {filename}", styles["TableCell"]),
-            Paragraph(f"<b>Evaluated:</b> {analysis_date}", styles["TableCell"]),
+            Paragraph(f"<b>File:</b> {_esc(filename)}", styles["TableCell"]),
+            Paragraph(f"<b>Evaluated:</b> {_esc(analysis_date)}", styles["TableCell"]),
         ],
         [
-            Paragraph(f"<b>Career Stage:</b> {career_stage}", styles["TableCell"]),
-            Paragraph(f"<b>Engine Version:</b> v{record.get('scoring_engine_version', '2.2')}", styles["TableCell"]),
+            Paragraph(f"<b>Career Stage:</b> {_esc(career_stage)}", styles["TableCell"]),
+            Paragraph(f"<b>Engine Version:</b> v{_esc(record.get('scoring_engine_version', '2.2'))}", styles["TableCell"]),
         ],
     ]
     meta_table = Table(meta_table_data, colWidths=[270, 270])
@@ -252,8 +256,8 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
         score_str = f"{int(round(score))}" if score is not None else "N/A"
         color_val = get_score_color(score)
         return [
-            Paragraph(f"<font color='{color_val}'>{score_str}</font><font size='10' color='#64748B'>/100</font>", styles["CardScore"]),
-            Paragraph(label.upper(), styles["CardLabel"]),
+            Paragraph(f"<font color='{color_val}'>{_esc(score_str)}</font><font size='10' color='#64748B'>/100</font>", styles["CardScore"]),
+            Paragraph(_esc(label.upper()), styles["CardLabel"]),
         ]
 
     scores_data = [
@@ -284,16 +288,16 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
         "Key qualifications and technical capabilities were successfully indexed. "
         "Addressing the targeted recommendations in this report will optimize screening pass-rates."
     )
-    story.append(Paragraph(exec_summary, styles["BodyDark"]))
+    story.append(Paragraph(_esc(exec_summary), styles["BodyDark"]))
     story.append(Spacer(1, 14))
 
     # Key Metrics Snapshot Table
     story.append(Paragraph("Document Extraction Snapshot", styles["SectionHeading"]))
     ext_table_data = [
-        [Paragraph("Sections Detected", styles["TableCellBold"]), Paragraph(", ".join(ext_data.get("sections_detected", []) or ["Standard sections"]), styles["TableCell"])],
+        [Paragraph("Sections Detected", styles["TableCellBold"]), Paragraph(", ".join(_esc(s) for s in (ext_data.get("sections_detected", []) or ["Standard sections"])), styles["TableCell"])],
         [Paragraph("Total Technical Skills", styles["TableCellBold"]), Paragraph(str(len(ext_data.get("skills", []) or [])), styles["TableCell"])],
         [Paragraph("Projects Evaluated", styles["TableCellBold"]), Paragraph(str(len(ext_data.get("projects", []) or [])), styles["TableCell"])],
-        [Paragraph("Experience Depth", styles["TableCellBold"]), Paragraph(f"{ext_data.get('total_years_experience', 0)} years documented", styles["TableCell"])],
+        [Paragraph("Experience Depth", styles["TableCellBold"]), Paragraph(f"{_esc(ext_data.get('total_years_experience', 0))} years documented", styles["TableCell"])],
     ]
     ext_table = Table(ext_table_data, colWidths=[160, 380])
     ext_table.setStyle(TableStyle([
@@ -312,7 +316,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(HRFlowable(width="100%", thickness=1, color=COLOR_BORDER, spaceBefore=4, spaceAfter=14))
 
     ats_observations = ats_data.get("formatting_checks", []) or []
-    story.append(Paragraph(f"ATS Parsing & Readability Score: <b>{ats_score or 'N/A'}/100</b>", styles["SectionHeading"]))
+    story.append(Paragraph(f"ATS Parsing & Readability Score: <b>{_esc(ats_score or 'N/A')}/100</b>", styles["SectionHeading"]))
     story.append(Paragraph(
         "Applicant Tracking Systems parse documents linearly to extract contact info, skills, and chronological roles. "
         "Standard headings and simple layout hierarchies ensure reliable indexation.",
@@ -327,7 +331,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph(f"Matched Keywords ({len(matched_kws)})", styles["SectionHeading"]))
     if matched_kws:
         kw_display = ", ".join(matched_kws[:30])
-        story.append(Paragraph(f"<font color='#16A34A'>✔ {kw_display}</font>", styles["BodyDark"]))
+        story.append(Paragraph(f"<font color='#16A34A'>✔ {_esc(kw_display)}</font>", styles["BodyDark"]))
     else:
         story.append(Paragraph("No direct keywords matched with baseline criteria.", styles["BodyDark"]))
     story.append(Spacer(1, 10))
@@ -335,7 +339,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph(f"High-Priority Missing Keywords ({len(missing_kws)})", styles["SectionHeading"]))
     if missing_kws:
         missing_display = ", ".join(missing_kws[:20])
-        story.append(Paragraph(f"<font color='#DC2626'>✖ {missing_display}</font>", styles["BodyDark"]))
+        story.append(Paragraph(f"<font color='#DC2626'>✖ {_esc(missing_display)}</font>", styles["BodyDark"]))
     else:
         story.append(Paragraph("Excellent keyword coverage for target role.", styles["BodyDark"]))
     story.append(Spacer(1, 14))
@@ -344,7 +348,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph("ATS Parser Observations", styles["SectionHeading"]))
     issues = ats_data.get("issues", []) or []
     if issues:
-        obs_rows = [[Paragraph(f"• {issue}", styles["TableCell"])] for issue in issues[:8]]
+        obs_rows = [[Paragraph(f"• {_esc(issue)}", styles["TableCell"])] for issue in issues[:8]]
     else:
         obs_rows = [
             [Paragraph("✔ Clean typography and legible character encoding.", styles["TableCell"])],
@@ -372,7 +376,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph("Document Strengths", styles["SectionHeading"]))
     if strengths:
         for s in strengths[:5]:
-            story.append(Paragraph(f"<b>+</b> {s}", styles["BodyBullet"]))
+            story.append(Paragraph(f"<b>+</b> {_esc(s)}", styles["BodyBullet"]))
     else:
         story.append(Paragraph("Clear presentation of core technical competencies.", styles["BodyBullet"]))
     story.append(Spacer(1, 12))
@@ -382,7 +386,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph("Identified Gaps & Weaknesses", styles["SectionHeading"]))
     if weaknesses:
         for w in weaknesses[:5]:
-            story.append(Paragraph(f"<b>-</b> {w}", styles["BodyBullet"]))
+            story.append(Paragraph(f"<b>-</b> {_esc(w)}", styles["BodyBullet"]))
     else:
         story.append(Paragraph("Minor opportunities for bullet impact quantification.", styles["BodyBullet"]))
     story.append(Spacer(1, 14))
@@ -395,19 +399,19 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
         [Paragraph("Section", styles["TableCellBold"]), Paragraph("Evaluation & Impact Assessment", styles["TableCellBold"])],
         [
             Paragraph("Experience", styles["TableCellBold"]),
-            Paragraph(section_evals.get("experience", "Roles clearly stated. Focus on measurable metric outcomes rather than job duty recitations."), styles["TableCell"])
+            Paragraph(_esc(section_evals.get("experience", "Roles clearly stated. Focus on measurable metric outcomes rather than job duty recitations.")), styles["TableCell"])
         ],
         [
             Paragraph("Projects", styles["TableCellBold"]),
-            Paragraph(section_evals.get("projects", "Demonstrates hands-on engineering. Highlight architecture, scale, and deployment technologies."), styles["TableCell"])
+            Paragraph(_esc(section_evals.get("projects", "Demonstrates hands-on engineering. Highlight architecture, scale, and deployment technologies.")), styles["TableCell"])
         ],
         [
             Paragraph("Skills", styles["TableCellBold"]),
-            Paragraph(section_evals.get("skills", "Group into logical categories: Languages, Frameworks, Cloud & DevOps, Databases."), styles["TableCell"])
+            Paragraph(_esc(section_evals.get("skills", "Group into logical categories: Languages, Frameworks, Cloud & DevOps, Databases.")), styles["TableCell"])
         ],
         [
             Paragraph("Education", styles["TableCellBold"]),
-            Paragraph(section_evals.get("education", "Accreditation and degree details verified. Include coursework and honors if early in career."), styles["TableCell"])
+            Paragraph(_esc(section_evals.get("education", "Accreditation and degree details verified. Include coursework and honors if early in career.")), styles["TableCell"])
         ],
     ]
     sec_table = Table(sec_rows, colWidths=[110, 430])
@@ -449,7 +453,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph("High Priority Actions (Immediate Impact)", styles["SectionHeading"]))
     if high_recs:
         for hr in high_recs[:4]:
-            story.append(Paragraph(f"<font color='#DC2626'>[P1]</font> {hr}", styles["BodyBullet"]))
+            story.append(Paragraph(f"<font color='#DC2626'>[P1]</font> {_esc(hr)}", styles["BodyBullet"]))
     else:
         story.append(Paragraph("Integrate missing role-specific keywords directly into bullet points.", styles["BodyBullet"]))
     story.append(Spacer(1, 10))
@@ -457,7 +461,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph("Medium Priority Actions (Quality Refinement)", styles["SectionHeading"]))
     if med_recs:
         for mr in med_recs[:4]:
-            story.append(Paragraph(f"<font color='#D97706'>[P2]</font> {mr}", styles["BodyBullet"]))
+            story.append(Paragraph(f"<font color='#D97706'>[P2]</font> {_esc(mr)}", styles["BodyBullet"]))
     else:
         story.append(Paragraph("Rewrite experience statements using the Action Verb + Context + Result formula.", styles["BodyBullet"]))
     story.append(Spacer(1, 10))
@@ -465,7 +469,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     story.append(Paragraph("Low Priority Actions (Polish & Presentation)", styles["SectionHeading"]))
     if low_recs:
         for lr in low_recs[:3]:
-            story.append(Paragraph(f"<font color='#0284C7'>[P3]</font> {lr}", styles["BodyBullet"]))
+            story.append(Paragraph(f"<font color='#0284C7'>[P3]</font> {_esc(lr)}", styles["BodyBullet"]))
     else:
         story.append(Paragraph("Ensure uniform date formatting and verified contact URLs.", styles["BodyBullet"]))
 
@@ -519,7 +523,7 @@ def generate_resume_pdf_report(user_id: str, analysis_id: str) -> bytes:
     # SkillsCatalyst Footer Sign-off
     story.append(HRFlowable(width="100%", thickness=0.5, color=COLOR_BORDER, spaceBefore=20, spaceAfter=10))
     story.append(Paragraph(
-        f"Generated by SkillsCatalyst AI Engine • {analysis_date} • Confidential Career Document • ID: {analysis_id[:8]}",
+        f"Generated by SkillsCatalyst AI Engine • {_esc(analysis_date)} • Confidential Career Document • ID: {_esc(analysis_id[:8])}",
         styles["FooterText"]
     ))
 

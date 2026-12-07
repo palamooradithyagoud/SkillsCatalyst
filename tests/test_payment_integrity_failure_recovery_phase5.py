@@ -51,7 +51,7 @@ from backend.services.coupon_service import CouponService
 from backend.services.payment_service import PaymentService
 from backend.services.phonepe_service import PhonePeService
 from backend.services.subscription_service import SubscriptionService
-from backend.services.auth_service import get_current_user_id, require_admin
+from backend.services.auth_service import get_current_user_id, require_admin, require_owner
 
 client = TestClient(app)
 
@@ -102,11 +102,13 @@ class TestPaymentIntegrityFailureRecoverySimulated(unittest.TestCase):
         self.admin_headers = {"Authorization": "Bearer mock-admin-token"}
 
         app.dependency_overrides[get_current_user_id] = lambda: self.student_id
-        app.dependency_overrides[require_admin] = lambda: {
+        admin_override = lambda: {
             "user_id": self.admin_id,
             "role": "owner",
             "email": self.mock_admin.email,
         }
+        app.dependency_overrides[require_admin] = admin_override
+        app.dependency_overrides[require_owner] = admin_override
 
         self.webhook_user = "test_webhook_user"
         self.webhook_pass = "test_webhook_pass"

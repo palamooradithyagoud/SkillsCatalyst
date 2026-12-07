@@ -9,6 +9,7 @@ from typing import List
 from fastapi import APIRouter, Depends, status
 
 from backend.services.auth_service import get_current_user_id
+from backend.services.rate_limiter import enforce_rate_limit, RATE_LIMIT_PAYMENT_RPM
 from backend.services.payment_service import PaymentService
 from backend.models.payment import (
     CreatePaymentOrderRequest,
@@ -37,6 +38,7 @@ router = APIRouter(prefix="/api/payments", tags=["payments"])
     status_code=status.HTTP_201_CREATED,
     summary="Create Commercial Payment Order",
     description="Authenticates user, derives canonical price and duration from subscription_plans, validates any coupon, and initiates PhonePe checkout.",
+    dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_PAYMENT_RPM))],
 )
 def create_order(
     payload: CreatePaymentOrderRequest,
@@ -59,6 +61,7 @@ def create_order(
     status_code=status.HTTP_200_OK,
     summary="Validate Coupon Code for Checkout",
     description="Validates a promotional coupon against plan rules, user limits, and dates, returning discounted quote in paise.",
+    dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_PAYMENT_RPM))],
 )
 def validate_coupon(
     payload: ValidateCouponRequest,
@@ -103,6 +106,7 @@ def validate_coupon(
     status_code=status.HTTP_200_OK,
     summary="Get Payment Transaction Status",
     description="Checks the current status of an order after returning from PhonePe.",
+    dependencies=[Depends(enforce_rate_limit(max_requests=30))],
 )
 def get_payment_status(
     merchant_order_id: str,
@@ -120,6 +124,7 @@ def get_payment_status(
     status_code=status.HTTP_200_OK,
     summary="Get Payment History",
     description="Returns the authenticated user's commercial payment transaction history.",
+    dependencies=[Depends(enforce_rate_limit(max_requests=30))],
 )
 def get_payment_history(
     user_id: str = Depends(get_current_user_id),
@@ -136,6 +141,7 @@ def get_payment_history(
     status_code=status.HTTP_200_OK,
     summary="Get Payment Receipt",
     description="Returns verified receipt or promotional pass confirmation for a completed transaction owned by the authenticated student.",
+    dependencies=[Depends(enforce_rate_limit(max_requests=30))],
 )
 def get_payment_receipt(
     merchant_order_id: str,

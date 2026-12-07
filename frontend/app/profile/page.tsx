@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -346,10 +346,11 @@ export default function ProfilePage() {
   const [modalError, setModalError] = useState("");
 
   // ── Client Mount & Body Bar Suppression ─────────────────────────────────
-  const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     if (activeModal === "resume_preview") {
@@ -1179,7 +1180,18 @@ export default function ProfilePage() {
             { key: "hackerrank", title: "HackerRank", logo: "/images/coding/hackerrank.png", logoClass: "h-5 w-auto max-w-[24px] object-contain", showTitle: true, val: hackerrankInput, stat: codingStats.hackerrank },
             { key: "geeksforgeeks", title: "GeeksforGeeks", logo: "/images/coding/geeksforgeeks.png", logoClass: "h-5 w-auto max-w-[110px] object-contain", showTitle: false, val: gfgInput, stat: codingStats.geeksforgeeks },
           ].map((item) => {
-            const isConnected = !!(item.val || (item.stat && item.stat.configured));
+            const hasUnverifiedFailure = item.stat?.verified === false;
+            const isConnected = !!(item.stat ? (item.stat.configured && !hasUnverifiedFailure) : item.val);
+            const statusLabel = hasUnverifiedFailure
+              ? (item.stat?.badge || "Unverified")
+              : isConnected
+              ? "Connected"
+              : (item.val ? "Saved" : "Not Connected");
+            const statusColorClass = hasUnverifiedFailure
+              ? "text-amber-500 dark:text-amber-400"
+              : isConnected
+              ? "text-emerald-400"
+              : "text-slate-400 dark:text-neutral-500";
             const displayHandle = item.val
               ? item.val.replace(/^https?:\/\/(www\.)?[a-zA-Z0-9.-]+\/(u\/|profile\/|users\/|user\/)?/, "")
               : item.stat?.username || "";
@@ -1200,18 +1212,12 @@ export default function ProfilePage() {
                       <span className="text-xs font-black text-slate-900 dark:text-white">{item.title}</span>
                     )}
                   </div>
-                  <span
-                    className={`text-xs font-bold ${
-                      isConnected
-                        ? "text-emerald-400"
-                        : "text-slate-400 dark:text-neutral-500"
-                    }`}
-                  >
-                    {isConnected ? "Connected" : "Not Connected"}
+                  <span className={`text-xs font-bold ${statusColorClass}`}>
+                    {statusLabel}
                   </span>
                 </div>
 
-                {isConnected ? (
+                {(isConnected || hasUnverifiedFailure || item.val) ? (
                   <div className="space-y-1">
                     <div className="text-xs">
                       <span className="font-mono font-bold text-slate-800 dark:text-neutral-200 truncate block">
@@ -1219,7 +1225,11 @@ export default function ProfilePage() {
                       </span>
                     </div>
                     {item.stat && item.stat.summary && (
-                      <p className="text-[11px] font-medium text-emerald-400 truncate">
+                      <p
+                        className={`text-[11px] font-medium truncate ${
+                          hasUnverifiedFailure ? "text-amber-500 dark:text-amber-400" : "text-emerald-400"
+                        }`}
+                      >
                         {item.stat.summary}
                       </p>
                     )}
@@ -1313,64 +1323,59 @@ export default function ProfilePage() {
                       {/* NAME & CONTACT HEADER */}
                       <div className="text-center pb-2">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-wide uppercase font-serif text-slate-950">
-                          {personalForm.full_name || session?.name || "PALAMOOR ADITHYA GOUD"}
+                          {personalForm.full_name || session?.name || "Student Name"}
                         </h1>
                         <div className="text-xs text-slate-700 mt-0.5 font-normal">
-                          {[personalForm.city, personalForm.state].filter(Boolean).join(", ") || "Hyderabad, Telangana"}
+                          {[personalForm.city, personalForm.state].filter(Boolean).join(", ") || "Location not specified"}
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mt-1 text-[11px] text-slate-800">
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-slate-800 inline shrink-0" />
-                            <a href={`tel:${personalForm.phone || "+919392640702"}`} className="underline hover:text-black">
-                              {personalForm.phone || "+91 9392640702"}
-                            </a>
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Mail className="w-3 h-3 text-slate-800 inline shrink-0" />
-                            <a
-                              href={`mailto:${session?.email || personalForm.email || "palamooradithyagoud@gmail.com"}`}
-                              className="underline hover:text-black"
-                            >
-                              {session?.email || personalForm.email || "palamooradithyagoud@gmail.com"}
-                            </a>
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <span className="font-bold border border-slate-800 rounded-2xs px-0.5 text-[8.5px] leading-none inline-block">
-                              in
+                          {personalForm.phone && (
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="w-3 h-3 text-slate-800 inline shrink-0" />
+                              <a href={`tel:${personalForm.phone}`} className="underline hover:text-black">
+                                {personalForm.phone}
+                              </a>
                             </span>
-                            <a
-                              href="https://www.linkedin.com/in/palamoor-adithya-goud"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="underline hover:text-black"
-                            >
-                              LinkedIn
-                            </a>
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <svg className="w-3 h-3 inline fill-current shrink-0" viewBox="0 0 24 24">
-                              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-                            </svg>
-                            <a
-                              href="https://github.com/palamooradithyagoud"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="underline hover:text-black"
-                            >
-                              GitHub
-                            </a>
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Code2 className="w-3 h-3 text-slate-800 inline shrink-0" />
-                            <a
-                              href="https://leetcode.com/Palamoor_Adithya_Goud"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="underline hover:text-black"
-                            >
-                              LeetCode
-                            </a>
-                          </span>
+                          )}
+                          {(session?.email || personalForm.email) && (
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="w-3 h-3 text-slate-800 inline shrink-0" />
+                              <a
+                                href={`mailto:${session?.email || personalForm.email}`}
+                                className="underline hover:text-black"
+                              >
+                                {session?.email || personalForm.email}
+                              </a>
+                            </span>
+                          )}
+                          {githubInput && (
+                            <span className="inline-flex items-center gap-1">
+                              <svg className="w-3 h-3 inline fill-current shrink-0" viewBox="0 0 24 24">
+                                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+                              </svg>
+                              <a
+                                href={githubInput.startsWith("http") ? githubInput : `https://github.com/${githubInput}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline hover:text-black"
+                              >
+                                GitHub
+                              </a>
+                            </span>
+                          )}
+                          {leetcodeInput && (
+                            <span className="inline-flex items-center gap-1">
+                              <Code2 className="w-3 h-3 text-slate-800 inline shrink-0" />
+                              <a
+                                href={leetcodeInput.startsWith("http") ? leetcodeInput : `https://leetcode.com/u/${leetcodeInput}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline hover:text-black"
+                              >
+                                LeetCode
+                              </a>
+                            </span>
+                          )}
                         </div>
                       </div>
 

@@ -14,12 +14,12 @@
 
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { useVideoProgress } from "@/hooks/useVideoProgress";
 import { getLocalVideoProgress } from "@/lib/progress";
 import {
   loadYTApi,
-  YT,
+  YTPlayer,
   YT_ENDED,
   YT_PLAYING,
   YT_PAUSED,
@@ -51,7 +51,7 @@ export function useYouTubePlayer({
   onProgressUpdate,
   onComplete,
 }: UseYouTubePlayerOptions): void {
-  const playerRef = useRef<YT.Player | null>(null);
+  const playerRef = useRef<YTPlayer | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasResumedRef = useRef<boolean>(false);
 
@@ -59,19 +59,26 @@ export function useYouTubePlayer({
   const localRecord = typeof window !== "undefined" ? getLocalVideoProgress(videoId) : null;
   const effectiveStartAt = startAt > 0 ? startAt : (localRecord?.lastPosition || 0);
 
-  // Store the initial start position for this video mount once so it doesn't change during playback
-  const initialStartRef = useRef<number>(effectiveStartAt);
-  const prevVideoIdRef = useRef<string>(videoId);
-  if (prevVideoIdRef.current !== videoId) {
-    prevVideoIdRef.current = videoId;
-    initialStartRef.current = effectiveStartAt;
-  }
+  // Store the initial start position per videoId without mutating refs during render
+  const initialStartByVideoRef = useRef<{ videoId: string; startAt: number }>({
+    videoId,
+    startAt: effectiveStartAt,
+  });
+  const [resolvedInitialStart, setResolvedInitialStart] = useState<number>(effectiveStartAt);
+  const startSecondsRef = useRef<number>(effectiveStartAt);
+  useEffect(() => {
+    startSecondsRef.current = effectiveStartAt;
+    if (initialStartByVideoRef.current.videoId !== videoId) {
+      initialStartByVideoRef.current = { videoId, startAt: effectiveStartAt };
+      setResolvedInitialStart(effectiveStartAt);
+    }
+  }, [videoId, effectiveStartAt]);
 
   // Progress Manager
   const { tick, handlePlay, handlePause, flush } = useVideoProgress({
     videoId,
     playlistId,
-    initialPosition: initialStartRef.current,
+    initialPosition: resolvedInitialStart,
     initialWatchTime: Math.max(initialWatchTime, localRecord?.watchTime || 0),
     onProgressPct: onProgressUpdate,
     onComplete,
@@ -125,7 +132,7 @@ export function useYouTubePlayer({
       // Ensure videoId is a valid 11-character YouTube video ID
       const isValidVideoId = typeof videoId === "string" && /^[a-zA-Z0-9_-]{11}$/.test(videoId);
       const safeVideoId = isValidVideoId ? videoId : "rfscVS0vtbw";
-      const startSeconds = Math.max(0, Math.floor(initialStartRef.current));
+      const startSeconds = Math.max(0, Math.floor(startSecondsRef.current));
 
       try {
         playerRef.current = new window.YT.Player(containerId, {

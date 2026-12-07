@@ -416,7 +416,7 @@ async def save_playlist(
         raise
     except Exception as e:
         logger.error(f"Error saving playlist: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to save playlist.")
 
 
 async def unsave_playlist(
@@ -464,7 +464,8 @@ async def unsave_playlist(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error unsaving playlist: {e}")
+        raise HTTPException(status_code=500, detail="Failed to unsave playlist.")
 
 
 async def get_saved_playlists(user_id: str, sb=None) -> dict:

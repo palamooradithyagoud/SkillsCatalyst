@@ -35,6 +35,7 @@ import {
   uploadScholarshipImage,
 } from "@/lib/api/scholarships";
 import ImageCropModal, { type AspectRatioOption } from "./ImageCropModal";
+import { getSafeHttpUrl } from "@/lib/utils";
 
 const SCHOLARSHIP_ASPECT_OPTIONS: AspectRatioOption[] = [
   { id: "16:9", label: "16:9 (Widescreen Banner)", ratio: 16 / 9 },
@@ -518,15 +519,17 @@ export default function AdminScholarshipsCMS({ onScholarshipCountChange }: Admin
                       </span>
                     )}
 
-                    <a
-                      href={item.application_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-semibold underline decoration-indigo-500/40"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>Application Portal</span>
-                    </a>
+                    {getSafeHttpUrl(item.application_url) && (
+                      <a
+                        href={getSafeHttpUrl(item.application_url)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-semibold underline decoration-indigo-500/40"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>Application Portal</span>
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>

@@ -100,8 +100,9 @@ function clearSupabaseAuthCookies(): void {
   } catch {}
 }
 
-// In-memory set to prevent duplicate dispatches caused by React re-renders in the same session
+// In-memory set to prevent duplicate dispatches/profile syncs caused by React re-renders or mounts
 const _welcomeEmailDispatched = new Set<string>();
+const _profileSyncedToday = new Set<string>();
 
 // Helper function to sync authenticated user to Supabase user_academic_profile & user_progress
 // Triggers one-time welcome email dispatch; backend database enforces single-dispatch idempotency
@@ -139,10 +140,38 @@ async function syncUserToSupabase(
     }).catch((err) => console.warn("Welcome email notice:", err));
   }
 
-  // Only attempt direct client upsert if active authenticated Supabase session is verified
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const dailySyncKey = `sc_profile_synced_${userId}_${todayStr}`;
+  if (!forceSignup) {
+    if (_profileSyncedToday.has(dailySyncKey)) {
+      return;
+    }
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(dailySyncKey) === "1") {
+        _profileSyncedToday.add(dailySyncKey);
+        return;
+      }
+    } catch {}
+  }
+
+  // Mark synced before awaiting network calls so concurrent mounts coalesce immediately
+  _profileSyncedToday.add(dailySyncKey);
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem(dailySyncKey, "1");
+    }
+  } catch {}
+
+  // Single session lookup reused for both profile ensures
+  let hasActiveSession = false;
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData?.session?.user?.id === userId) {
+    hasActiveSession = sessionData?.session?.user?.id === userId;
+  } catch {}
+
+  if (hasActiveSession) {
+    try {
       await supabase.from("user_academic_profile").upsert(
         {
           user_id: userId,
@@ -151,20 +180,17 @@ async function syncUserToSupabase(
         },
         { onConflict: "user_id", ignoreDuplicates: true }
       );
+    } catch (err) {
+      console.warn("Failed to sync user_academic_profile:", err);
     }
-  } catch (err) {
-    console.warn("Failed to sync user_academic_profile:", err);
-  }
 
-  try {
-    await syncDailyLoginStreak(userId);
-  } catch (err) {
-    console.warn("Failed to sync daily login streak:", err);
-  }
+    try {
+      await syncDailyLoginStreak(userId);
+    } catch (err) {
+      console.warn("Failed to sync daily login streak:", err);
+    }
 
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData?.session?.user?.id === userId) {
+    try {
       await supabase.from("user_coding_profiles").upsert(
         {
           user_id: userId,
@@ -172,9 +198,9 @@ async function syncUserToSupabase(
         },
         { onConflict: "user_id", ignoreDuplicates: true }
       );
+    } catch (err) {
+      console.warn("Failed to sync user_coding_profiles:", err);
     }
-  } catch (err) {
-    console.warn("Failed to sync user_coding_profiles:", err);
   }
 }
 
@@ -313,16 +339,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function initAuth() {
       let hasLocalSession = false;
+      let localSession: Session | null = null;
 
-      // Fast warm-up from SSR cookie session so authenticated UI never flashes Guest during remote verify
+      // Warm up from SSR cookie session without remote Supabase Auth network storm
       try {
         const { data: localData } = await supabase.auth.getSession();
-        const localUser = localData?.session?.user;
-        if (localUser && mounted) {
+        localSession = localData?.session ?? null;
+        if (localSession?.user && mounted) {
           hasLocalSession = true;
-          await applySupabaseUser(localUser);
+          await applySupabaseUser(localSession.user);
         }
       } catch {}
+
+      const hasAuthCookie =
+        typeof document !== "undefined" && document.cookie.includes("sb-");
+      const currentPath =
+        typeof window !== "undefined" ? window.location.pathname : "";
+      const isAdminPath =
+        currentPath === "/admin" || currentPath.startsWith("/admin/");
+      const expiresAtMs = localSession?.expires_at ? localSession.expires_at * 1000 : 0;
+      const isTokenNearExpiry =
+        !localSession || !expiresAtMs || expiresAtMs <= Date.now() + 10_000;
+
+      // Fast path for 200+ concurrent student logins: when local SSR session exists and token is fresh
+      // (non-admin route), avoid redundant supabase.auth.getUser() HTTP fan-out; API/JWT verifies server-side.
+      if (hasLocalSession && !isAdminPath && !isTokenNearExpiry) {
+        if (mounted) setIsLoading(false);
+        return;
+      }
+
+      // If no local session AND no sb-* cookie exists, finish immediately without remote Auth call
+      if (!hasLocalSession && !hasAuthCookie) {
+        if (mounted) {
+          clearSessionLocal();
+          setIsLoading(false);
+        }
+        return;
+      }
 
       try {
         const { data, error } = await supabase.auth.getUser();

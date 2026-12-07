@@ -6,6 +6,14 @@ Generates vector-crisp, ATS-compliant PDF resumes from structured ResumeData usi
 import io
 import logging
 from typing import Dict, Any, List
+from xml.sax.saxutils import escape as xml_escape
+
+
+def escape_reportlab_xml(value: Any) -> str:
+    """Escape XML special characters so untrusted resume text cannot break ReportLab markup."""
+    if value is None:
+        return ""
+    return xml_escape(str(value), {'"': "&quot;", "'": "&apos;"})
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.platypus import (
@@ -125,10 +133,10 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
     full_name = resume_data.get("fullName") or resume_data.get("full_name") or "Candidate Name"
     target_role = resume_data.get("role") or resume_data.get("target_role") or ""
 
-    story.append(Paragraph(full_name, name_style))
+    story.append(Paragraph(escape_reportlab_xml(full_name), name_style))
     if target_role:
         story.append(Spacer(1, 2))
-        story.append(Paragraph(target_role, role_style))
+        story.append(Paragraph(escape_reportlab_xml(target_role), role_style))
 
     contact_parts = []
     for key in ("email", "phone", "location"):
@@ -142,19 +150,19 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
 
     if contact_parts:
         story.append(Spacer(1, 3))
-        story.append(Paragraph(" | ".join(contact_parts), contact_style))
+        story.append(Paragraph(" | ".join(escape_reportlab_xml(p) for p in contact_parts), contact_style))
 
     story.append(Spacer(1, 6))
 
     def add_heading(title: str):
-        story.append(Paragraph(title.upper(), section_heading_style))
+        story.append(Paragraph(escape_reportlab_xml(title.upper()), section_heading_style))
         story.append(HRFlowable(width="100%", thickness=0.75, color=colors.HexColor("#CBD5E1"), spaceBefore=1, spaceAfter=4))
 
     # 2. Professional Summary
     summary = resume_data.get("summary", "").strip()
     if summary:
         add_heading("Professional Summary")
-        story.append(Paragraph(summary, body_regular_style))
+        story.append(Paragraph(escape_reportlab_xml(summary), body_regular_style))
         story.append(Spacer(1, 4))
 
     # 3. Work Experience
@@ -168,9 +176,12 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
             loc = item.get("location", "").strip()
 
             meta = " | ".join(filter(None, [dates, loc]))
-            header_text = f"<b>{role}</b> — {comp}" if comp else f"<b>{role}</b>"
-            if meta:
-                header_text = f"{header_text} ({meta})"
+            safe_role = escape_reportlab_xml(role)
+            safe_comp = escape_reportlab_xml(comp)
+            safe_meta = escape_reportlab_xml(meta)
+            header_text = f"<b>{safe_role}</b> — {safe_comp}" if safe_comp else f"<b>{safe_role}</b>"
+            if safe_meta:
+                header_text = f"{header_text} ({safe_meta})"
 
             story.append(Paragraph(header_text, body_bold_style))
 
@@ -178,7 +189,7 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
             for b in bullets:
                 b_str = str(b).strip()
                 if b_str:
-                    story.append(Paragraph(f"• {b_str}", bullet_style))
+                    story.append(Paragraph(f"• {escape_reportlab_xml(b_str)}", bullet_style))
             story.append(Spacer(1, 4))
 
     # 4. Education
@@ -192,15 +203,18 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
             dates = item.get("dates") or f"{item.get('startDate', '')} - {item.get('endDate', '')}".strip(" -")
             gpa = item.get("gpa", "").strip()
 
-            deg_str = f"<b>{deg} in {field}</b>" if deg and field else f"<b>{deg or field}</b>"
-            if inst:
-                deg_str = f"{deg_str} — {inst}"
+            safe_deg = escape_reportlab_xml(deg)
+            safe_field = escape_reportlab_xml(field)
+            safe_inst = escape_reportlab_xml(inst)
+            deg_str = f"<b>{safe_deg} in {safe_field}</b>" if safe_deg and safe_field else f"<b>{safe_deg or safe_field}</b>"
+            if safe_inst:
+                deg_str = f"{deg_str} — {safe_inst}"
             meta_parts = [dates]
             if gpa:
                 meta_parts.append(f"GPA: {gpa}")
             meta_str = " | ".join(filter(None, meta_parts))
             if meta_str:
-                deg_str = f"{deg_str} ({meta_str})"
+                deg_str = f"{deg_str} ({escape_reportlab_xml(meta_str)})"
 
             story.append(Paragraph(deg_str, body_regular_style))
             story.append(Spacer(1, 2))
@@ -212,16 +226,18 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
         for proj in projects:
             name = proj.get("name") or proj.get("title", "")
             tech = proj.get("tech", "").strip()
-            header = f"<b>{name}</b>"
-            if tech:
-                header = f"{header} | {tech}"
+            safe_name = escape_reportlab_xml(name)
+            safe_tech = escape_reportlab_xml(tech)
+            header = f"<b>{safe_name}</b>"
+            if safe_tech:
+                header = f"{header} | {safe_tech}"
             story.append(Paragraph(header, body_bold_style))
 
             bullets = proj.get("bullets") or []
             for b in bullets:
                 b_str = str(b).strip()
                 if b_str:
-                    story.append(Paragraph(f"• {b_str}", bullet_style))
+                    story.append(Paragraph(f"• {escape_reportlab_xml(b_str)}", bullet_style))
             story.append(Spacer(1, 3))
 
     # 6. Technical Skills
@@ -239,7 +255,7 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
         for label, key in category_map:
             val = skills.get(key)
             if val and str(val).strip():
-                story.append(Paragraph(f"<b>{label}:</b> {str(val).strip()}", body_regular_style))
+                story.append(Paragraph(f"<b>{escape_reportlab_xml(label)}:</b> {escape_reportlab_xml(str(val).strip())}", body_regular_style))
         story.append(Spacer(1, 4))
 
     # 7. Certifications
@@ -250,7 +266,10 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
             c_name = item.get("name", "").strip()
             c_issuer = item.get("issuer", "").strip()
             c_date = item.get("date", "").strip()
-            c_str = f"• <b>{c_name}</b> — {c_issuer} ({c_date})" if c_issuer else f"• <b>{c_name}</b> ({c_date})"
+            safe_c_name = escape_reportlab_xml(c_name)
+            safe_c_issuer = escape_reportlab_xml(c_issuer)
+            safe_c_date = escape_reportlab_xml(c_date)
+            c_str = f"• <b>{safe_c_name}</b> — {safe_c_issuer} ({safe_c_date})" if safe_c_issuer else f"• <b>{safe_c_name}</b> ({safe_c_date})"
             story.append(Paragraph(c_str, body_regular_style))
         story.append(Spacer(1, 3))
 
@@ -261,7 +280,9 @@ def generate_resume_pdf(resume_data: Dict[str, Any], template_id: str = "sb2nov"
         for item in achievements:
             title = item.get("title", "").strip()
             desc = item.get("description", "").strip()
-            a_str = f"• <b>{title}</b>: {desc}" if desc else f"• <b>{title}</b>"
+            safe_title = escape_reportlab_xml(title)
+            safe_desc = escape_reportlab_xml(desc)
+            a_str = f"• <b>{safe_title}</b>: {safe_desc}" if safe_desc else f"• <b>{safe_title}</b>"
             story.append(Paragraph(a_str, body_regular_style))
         story.append(Spacer(1, 3))
 

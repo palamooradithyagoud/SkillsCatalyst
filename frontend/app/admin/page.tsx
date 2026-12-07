@@ -590,17 +590,17 @@ export default function AdminPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-bold text-white">Community &amp; Content Moderation</h3>
-                  <p className="text-xs text-slate-400">Monitor peer interactions, questions, and discussion topics.</p>
+                  <p className="text-xs text-slate-400">Peer discussion forums are not enabled in this release.</p>
                 </div>
-                <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Moderation Active
+                <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+                  Not Launched
                 </span>
               </div>
               <div className="p-8 text-center border border-dashed border-slate-700 rounded-xl space-y-2">
-                <MessageSquare className="w-8 h-8 text-emerald-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-300">Community Hub Clean &amp; Active</p>
+                <MessageSquare className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="text-sm font-semibold text-slate-300">Community Forums Not Enabled Yet</p>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Zero flagged threads. Student community operates under strict guidelines.
+                  {overviewData?.stats.cms_modules.community_threads ?? 0} active threads. Student discussions are currently inactive.
                 </p>
               </div>
             </div>

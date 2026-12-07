@@ -426,47 +426,80 @@ async def test_play_01_playlist_save_idempotency():
 
 def test_career_01_resume_upload_size_limit():
     """
-    CAREER-01: Uploads exceeding MAX_FILE_SIZE_BYTES (5MB) are rejected with 413 Request Entity Too Large.
+    CAREER-01: Unauthenticated requests to /api/resume/extract are rejected with 401;
+    authenticated uploads exceeding MAX_FILE_SIZE_BYTES (5MB) are rejected with 413 Request Entity Too Large.
     """
     # 5MB + 1KB payload
     oversized_data = b"%PDF-" + b"0" * (5 * 1024 * 1024 + 1024)
 
-    resp = client.post(
+    unauth_resp = client.post(
         "/api/resume/extract",
         files={"file": ("large_resume.pdf", oversized_data, "application/pdf")},
     )
-    assert resp.status_code == 413
-    data = resp.json()
-    assert data.get("success") is False
-    assert "exceeds the maximum allowed limit of 5MB" in data.get("message")
+    assert unauth_resp.status_code == 401
+
+    test_uid = str(uuid.uuid4())
+    app.dependency_overrides[get_current_user_id] = lambda: test_uid
+    try:
+        resp = client.post(
+            "/api/resume/extract",
+            files={"file": ("large_resume.pdf", oversized_data, "application/pdf")},
+        )
+        assert resp.status_code == 413
+        data = resp.json()
+        assert data.get("success") is False
+        assert "exceeds the maximum allowed limit of 5MB" in data.get("message")
+    finally:
+        app.dependency_overrides.pop(get_current_user_id, None)
 
 
 def test_career_02_resume_magic_bytes_validation():
     """
-    CAREER-02: Files with disguised extensions (e.g. executable/text pretending to be PDF)
-    are rejected with 400 Bad Request.
+    CAREER-02: Unauthenticated extraction requests return 401;
+    authenticated files with disguised extensions are rejected with 400 Bad Request,
+    and valid PDFs succeed.
     """
+    from backend.services.resume_extractor import ExtractionReport
+
     # Fake PDF: named .pdf but contains text without PDF magic bytes
     fake_pdf_data = b"This is a plaintext script pretending to be a PDF."
 
-    resp = client.post(
+    unauth_resp = client.post(
         "/api/resume/extract",
         files={"file": ("fake.pdf", fake_pdf_data, "application/pdf")},
     )
-    assert resp.status_code == 400
-    data = resp.json()
-    assert data.get("success") is False
-    assert "Invalid file content signature" in data.get("message")
+    assert unauth_resp.status_code == 401
 
-    # Valid PDF magic bytes
-    valid_pdf_data = b"%PDF-1.5\n%Mock valid PDF content\n%%EOF"
-    with patch("backend.routers.resume.parse_and_clean_document", return_value="Parsed resume text content"):
-        resp_valid = client.post(
+    test_uid = str(uuid.uuid4())
+    app.dependency_overrides[get_current_user_id] = lambda: test_uid
+    try:
+        resp = client.post(
             "/api/resume/extract",
-            files={"file": ("valid.pdf", valid_pdf_data, "application/pdf")},
+            files={"file": ("fake.pdf", fake_pdf_data, "application/pdf")},
         )
-        assert resp_valid.status_code == 200
-        assert resp_valid.json().get("success") is True
+        assert resp.status_code == 400
+        data = resp.json()
+        assert data.get("success") is False
+        assert "Invalid file content signature" in data.get("message")
+
+        # Valid PDF magic bytes
+        valid_pdf_data = b"%PDF-1.5\n%Mock valid PDF content\n%%EOF"
+        mock_report = ExtractionReport(
+            extracted_text="Parsed resume text content",
+            filename="valid.pdf",
+            file_type="pdf",
+            char_count=26,
+        )
+        with patch("backend.routers.resume.extract_document", return_value=mock_report):
+            resp_valid = client.post(
+                "/api/resume/extract",
+                files={"file": ("valid.pdf", valid_pdf_data, "application/pdf")},
+            )
+            assert resp_valid.status_code == 200
+            assert resp_valid.json().get("success") is True
+            assert resp_valid.json().get("text") == "Parsed resume text content"
+    finally:
+        app.dependency_overrides.pop(get_current_user_id, None)
 
 
 # ── 6. Practice & Aptitude Identity Binding (PRACTICE-01) ───────────────────────

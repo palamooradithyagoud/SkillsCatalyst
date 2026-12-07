@@ -9,6 +9,8 @@ from enum import Enum
 from typing import Optional, Dict, Any, List, Union
 from pydantic import BaseModel, Field
 
+from backend.config import FREE_AI_MENTOR_MONTHLY_LIMIT, FREE_ROADMAPS_LIMIT
+
 
 class PlanCode(str, Enum):
     FREE = "free"
@@ -180,8 +182,8 @@ DEFAULT_FREE_ENTITLEMENTS: Dict[str, EntitlementDetailDTO] = {
     FeatureKey.PLACEMENT_PREP.value: EntitlementDetailDTO(access=AccessLevel.NONE, limit=None),
     FeatureKey.SCHOLARSHIPS.value: EntitlementDetailDTO(access=AccessLevel.LIMITED, limit=None),
     FeatureKey.TECH_NEWS.value: EntitlementDetailDTO(access=AccessLevel.LIMITED, limit=2),
-    FeatureKey.AI_MENTOR.value: EntitlementDetailDTO(access=AccessLevel.LIMITED, limit=None),
-    FeatureKey.ROADMAPS.value: EntitlementDetailDTO(access=AccessLevel.LIMITED, limit=None),
+    FeatureKey.AI_MENTOR.value: EntitlementDetailDTO(access=AccessLevel.LIMITED, limit=FREE_AI_MENTOR_MONTHLY_LIMIT),
+    FeatureKey.ROADMAPS.value: EntitlementDetailDTO(access=AccessLevel.LIMITED, limit=FREE_ROADMAPS_LIMIT),
 }
 
 DEFAULT_PREMIUM_ENTITLEMENTS: Dict[str, EntitlementDetailDTO] = {

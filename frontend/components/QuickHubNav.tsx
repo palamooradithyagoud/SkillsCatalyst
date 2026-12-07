@@ -217,7 +217,6 @@ export default function QuickHubNav() {
                     alt="DSA Sheets 3D Checklist"
                     width={54}
                     height={54}
-                    unoptimized
                     priority
                     className="w-full h-full object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]"
                   />
@@ -355,7 +354,6 @@ export default function QuickHubNav() {
                     alt="DSA Sheets 3D Checklist"
                     width={72}
                     height={72}
-                    unoptimized
                     priority
                     className="w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.35)] transition-transform duration-300 group-hover:scale-105"
                   />

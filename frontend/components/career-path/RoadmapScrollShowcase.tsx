@@ -262,7 +262,7 @@ function InteractiveRoadmapCard({
             alt={card.title}
             width={640}
             height={1020}
-            unoptimized
+            sizes="(max-width: 768px) 85vw, 380px"
             className={`w-full h-full ${
               card.imageMode === "contain"
                 ? "object-contain p-8 opacity-95"

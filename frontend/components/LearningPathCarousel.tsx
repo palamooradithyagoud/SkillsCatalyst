@@ -68,7 +68,6 @@ export function CareerPathCard({ onClick }: { onClick?: () => void }) {
             src="/images/hub/roadmaps_hero.png"
             alt="Roadmaps 3D Illustration"
             fill
-            unoptimized
             sizes="(max-width: 640px) 160px, 280px"
             priority
             className="object-contain object-right-bottom sm:object-right"

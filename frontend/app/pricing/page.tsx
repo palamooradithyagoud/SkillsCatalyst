@@ -8,9 +8,9 @@ import "@/app/skills-landing.css";
 export const metadata: Metadata = {
   title: "Pricing & Plans — Transparent Student Pricing | SkillsCatalyst",
   description:
-    "Explore SkillsCatalyst passes starting at ₹299/month. 660+ company interview sets, AI mock interviews, and ATS resume reviews with a 100% 7-day money-back guarantee.",
+    "Explore SkillsCatalyst passes starting at ₹99/month. 660+ company interview sets, AI career mentor coaching, and ATS resume reviews with a 100% 7-day money-back guarantee.",
   openGraph: {
-    title: "SkillsCatalyst Pricing — Start Free or Upgrade from ₹299",
+    title: "SkillsCatalyst Pricing — Start Free or Upgrade from ₹99",
     description:
       "All-in-one placement preparation platform. Curated roadmaps, company interview questions, and AI mentor with a 7-day refund guarantee.",
   },

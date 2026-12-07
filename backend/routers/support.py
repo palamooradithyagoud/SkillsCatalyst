@@ -1,9 +1,14 @@
+import asyncio
+import html
+import os
+import re
 import uuid
 import logging
 from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
+from backend.config import RESEND_REPLY_TO
 from backend.services.email_service import send_email
 from backend.services.rate_limiter import enforce_rate_limit
 
@@ -11,12 +16,15 @@ logger = logging.getLogger("skillscatalyst.support")
 
 router = APIRouter(prefix="/api/support", tags=["Customer Support"])
 
+_SUPPORT_EMAIL = os.getenv("SUPPORT_CONTACT_EMAIL", RESEND_REPLY_TO or "support@skillscatalyst.in").strip()
+_SUPPORT_PHONE = os.getenv("SUPPORT_CONTACT_PHONE", "").strip()
+
 FOUNDER_CONTACT = {
-    "name": "Palamoor Adithya Goud",
-    "role": "Founder & Chief Grievance Officer",
-    "phone": "+91 7330602101",
-    "raw_phone": "7330602101",
-    "email": "palamooradithyagoud@gmail.com",
+    "name": os.getenv("SUPPORT_CONTACT_NAME", "SkillsCatalyst Support").strip(),
+    "role": os.getenv("SUPPORT_CONTACT_ROLE", "Customer Support & Grievance Officer").strip(),
+    "phone": _SUPPORT_PHONE or "Via support@skillscatalyst.in",
+    "raw_phone": re.sub(r"\D", "", _SUPPORT_PHONE),
+    "email": _SUPPORT_EMAIL,
     "office_hours": "Monday – Saturday: 9:00 AM – 8:00 PM IST",
     "emergency_support": "24/7 priority response for platform and payment issues",
     "sla_acknowledgement": "Within 2 to 4 hours",
@@ -73,16 +81,25 @@ def get_support_info():
 async def submit_support_ticket(payload: SupportTicketRequest):
     """
     Submits a customer support ticket.
-    Dispatches a real-time notification to Founder Palamoor Adithya Goud.
+    Dispatches a real-time notification to the configured support desk.
     Sends an automated confirmation acknowledging receipt to the user.
     """
     from datetime import timezone
     ticket_id = f"SC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
     created_at = datetime.now(timezone.utc).isoformat()
 
-    logger.info(f"Received support ticket {ticket_id} from {payload.email} [{payload.category}]: {payload.subject}")
+    safe_name = html.escape(payload.name.strip(), quote=True)
+    safe_email = html.escape(payload.email.strip(), quote=True)
+    safe_phone = html.escape(payload.phone.strip(), quote=True) if payload.phone else "Not provided"
+    safe_category = html.escape(payload.category.strip(), quote=True)
+    clean_subject_header = re.sub(r"[\r\n]+", " ", payload.subject.strip())
+    safe_subject_html = html.escape(clean_subject_header, quote=True)
+    safe_message_html = html.escape(payload.message.strip(), quote=True)
+    safe_reply_header = re.sub(r"[\r\n]+", "", payload.email.strip())
 
-    # 1. Format Admin Notification Email
+    logger.info(f"Received support ticket {ticket_id} [{payload.category}]")
+
+    # 1. Format Admin Notification Email (all user fields HTML-escaped)
     admin_html = f"""
     <!DOCTYPE html>
     <html>
@@ -95,18 +112,18 @@ async def submit_support_ticket(payload: SupportTicketRequest):
             </div>
             <div style="padding: 24px;">
                 <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px;">
-                    <tr><td style="padding: 6px 0; color: #64748b; width: 120px;"><strong>User Name:</strong></td><td>{payload.name}</td></tr>
-                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Email:</strong></td><td><a href="mailto:{payload.email}">{payload.email}</a></td></tr>
-                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Phone:</strong></td><td>{payload.phone or 'Not provided'}</td></tr>
-                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Category:</strong></td><td><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 600;">{payload.category}</span></td></tr>
-                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Subject:</strong></td><td><strong>{payload.subject}</strong></td></tr>
+                    <tr><td style="padding: 6px 0; color: #64748b; width: 120px;"><strong>User Name:</strong></td><td>{safe_name}</td></tr>
+                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Email:</strong></td><td><a href="mailto:{safe_email}">{safe_email}</a></td></tr>
+                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Phone:</strong></td><td>{safe_phone}</td></tr>
+                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Category:</strong></td><td><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 600;">{safe_category}</span></td></tr>
+                    <tr><td style="padding: 6px 0; color: #64748b;"><strong>Subject:</strong></td><td><strong>{safe_subject_html}</strong></td></tr>
                 </table>
                 <div style="background: #f1f5f9; padding: 16px; border-radius: 8px; border-left: 4px solid #3b82f6; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">
-{payload.message}
+{safe_message_html}
                 </div>
                 <div style="margin-top: 24px; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 12px;">
-                    Assigned to: <strong>Palamoor Adithya Goud (Founder & Lead Developer)</strong><br>
-                    Direct reply target: <a href="mailto:{payload.email}">{payload.email}</a>
+                    Assigned to: <strong>{html.escape(FOUNDER_CONTACT["name"])} ({html.escape(FOUNDER_CONTACT["role"])})</strong><br>
+                    Direct reply target: <a href="mailto:{safe_email}">{safe_email}</a>
                 </div>
             </div>
         </div>
@@ -114,18 +131,19 @@ async def submit_support_ticket(payload: SupportTicketRequest):
     </html>
     """
 
-    # Dispatch email to Founder
+    # Dispatch notification email to configured Support Desk off the asyncio event loop
     try:
-        send_email(
-            to="palamooradithyagoud@gmail.com",
-            subject=f"[{ticket_id}] New Support Ticket: {payload.subject}",
+        await asyncio.to_thread(
+            send_email,
+            to=_SUPPORT_EMAIL,
+            subject=f"[{ticket_id}] New Support Ticket: {clean_subject_header}",
             html=admin_html,
-            reply_to=payload.email,
+            reply_to=safe_reply_header,
         )
     except Exception as e:
         logger.warning(f"Unable to dispatch email to admin via Resend: {e}")
 
-    # 2. Format User Auto-Acknowledgement Email
+    # 2. Format User Auto-Acknowledgement Email (escaped and stripped of attacker subject/links to block phishing)
     user_html = f"""
     <!DOCTYPE html>
     <html>
@@ -137,22 +155,22 @@ async def submit_support_ticket(payload: SupportTicketRequest):
                 <p style="margin: 4px 0 0 0; color: #e6fffa; font-size: 13px;">We're on it! Our team is reviewing your query.</p>
             </div>
             <div style="padding: 24px; font-size: 14px; line-height: 1.6;">
-                <p>Hello <strong>{payload.name}</strong>,</p>
-                <p>Thank you for reaching out to SkillsCatalyst Customer Support. We have received your query regarding <strong>"{payload.subject}"</strong>.</p>
+                <p>Hello <strong>{safe_name}</strong>,</p>
+                <p>Thank you for reaching out to SkillsCatalyst Customer Support. Your ticket has been logged in our queue.</p>
                 
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 16px 0;">
                     <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px;">Ticket Details:</div>
                     <div style="color: #475569;"><strong>Ticket ID:</strong> {ticket_id}</div>
-                    <div style="color: #475569;"><strong>Category:</strong> {payload.category}</div>
+                    <div style="color: #475569;"><strong>Category:</strong> {safe_category}</div>
                     <div style="color: #475569;"><strong>Target SLA:</strong> Acknowledged within 2 hours • Resolved within 24 hours</div>
                 </div>
 
-                <p>If you need urgent assistance, you can also reach our founder directly:</p>
+                <p>If you need urgent assistance, you can also reach our support desk directly:</p>
                 <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 14px; margin: 16px 0;">
-                    <div style="font-weight: 700; color: #065f46;">Direct Founder Contact:</div>
-                    <div style="color: #047857;"><strong>Palamoor Adithya Goud</strong> (Founder & Chief Grievance Officer)</div>
-                    <div style="color: #047857;">Phone: <a href="tel:+917330602101" style="color: #059669; font-weight: bold;">+91 7330602101</a></div>
-                    <div style="color: #047857;">Email: <a href="mailto:palamooradithyagoud@gmail.com" style="color: #059669; font-weight: bold;">palamooradithyagoud@gmail.com</a></div>
+                    <div style="font-weight: 700; color: #065f46;">Support Desk Contact:</div>
+                    <div style="color: #047857;"><strong>{html.escape(FOUNDER_CONTACT["name"])}</strong> ({html.escape(FOUNDER_CONTACT["role"])})</div>
+                    {f'<div style="color: #047857;">Phone: <strong>{html.escape(_SUPPORT_PHONE)}</strong></div>' if _SUPPORT_PHONE else ''}
+                    <div style="color: #047857;">Email: <a href="mailto:{html.escape(_SUPPORT_EMAIL)}" style="color: #059669; font-weight: bold;">{html.escape(_SUPPORT_EMAIL)}</a></div>
                 </div>
 
                 <p style="font-size: 13px; color: #64748b; margin-top: 24px;">
@@ -167,11 +185,12 @@ async def submit_support_ticket(payload: SupportTicketRequest):
     """
 
     try:
-        send_email(
-            to=payload.email,
+        await asyncio.to_thread(
+            send_email,
+            to=safe_reply_header,
             subject=f"[{ticket_id}] Your Support Ticket has been received — SkillsCatalyst",
             html=user_html,
-            reply_to="palamooradithyagoud@gmail.com"
+            reply_to=_SUPPORT_EMAIL,
         )
     except Exception as e:
         logger.warning(f"Unable to dispatch confirmation to user via Resend: {e}")
@@ -179,7 +198,7 @@ async def submit_support_ticket(payload: SupportTicketRequest):
     return SupportTicketResponse(
         success=True,
         ticket_id=ticket_id,
-        message="Your support ticket has been submitted successfully. Founder Palamoor Adithya Goud will review and respond shortly.",
+        message=f"Your support ticket has been submitted successfully. {FOUNDER_CONTACT['name']} will review and respond shortly.",
         created_at=created_at,
         contact_support=FOUNDER_CONTACT
     )

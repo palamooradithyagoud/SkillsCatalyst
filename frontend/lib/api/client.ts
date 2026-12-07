@@ -115,8 +115,61 @@ export function purgeUnauthenticatedSession(): void {
  * Centralized fetch wrapper for FastAPI backend API calls.
  * Automatically captures X-Guest-Session-Token and handles resilient 401 auth refresh & retry.
  */
-export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const res = await fetch(input, init);
+export interface ApiFetchInit extends RequestInit {
+  /** Request timeout in milliseconds before aborting. Set to 0 to disable. */
+  timeoutMs?: number;
+}
+
+const DEFAULT_API_TIMEOUT_MS = 30_000;
+
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  timeoutMs: number
+): Promise<Response> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return fetch(input, init);
+  }
+
+  const controller = new AbortController();
+  const callerSignal = init?.signal;
+
+  const onCallerAbort = () => {
+    controller.abort(callerSignal?.reason);
+  };
+
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort(callerSignal.reason);
+    } else {
+      callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+  }
+
+  const timeoutId = setTimeout(() => {
+    controller.abort(
+      typeof DOMException !== "undefined"
+        ? new DOMException(`Request timed out after ${timeoutMs}ms`, "TimeoutError")
+        : new Error(`Request timed out after ${timeoutMs}ms`)
+    );
+  }, timeoutMs);
+
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+    if (callerSignal) {
+      callerSignal.removeEventListener("abort", onCallerAbort);
+    }
+  }
+}
+
+export async function apiFetch(input: RequestInfo | URL, init?: ApiFetchInit): Promise<Response> {
+  const { timeoutMs = DEFAULT_API_TIMEOUT_MS, ...requestInit } = init ?? {};
+  const hasInit = Object.keys(requestInit).length > 0;
+  const baseInit: RequestInit | undefined = hasInit ? requestInit : undefined;
+
+  const res = await fetchWithTimeout(input, baseInit, timeoutMs);
   handleGuestTokenFromResponse(res);
 
   // Resilient 401 handling:
@@ -125,19 +178,21 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   if (res.status === 401 && typeof window !== "undefined") {
     const refreshed = await attemptSessionRefresh();
     if (refreshed) {
+      let newToken: string | undefined;
       try {
         const { data } = await supabase.auth.getSession();
-        const newToken = data.session?.access_token;
-        if (newToken) {
-          const headers = new Headers(init?.headers);
-          headers.set("Authorization", `Bearer ${newToken}`);
-          const retryRes = await fetch(input, { ...init, headers });
-          handleGuestTokenFromResponse(retryRes);
-          if (retryRes.status !== 401) {
-            return retryRes;
-          }
-        }
+        newToken = data.session?.access_token;
       } catch {}
+
+      if (newToken) {
+        const headers = new Headers(baseInit?.headers);
+        headers.set("Authorization", `Bearer ${newToken}`);
+        const retryRes = await fetchWithTimeout(input, { ...baseInit, headers }, timeoutMs);
+        handleGuestTokenFromResponse(retryRes);
+        if (retryRes.status !== 401) {
+          return retryRes;
+        }
+      }
     }
 
     // If refresh failed or retried request still returned 401, purge stale session

@@ -166,7 +166,7 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
     markStoryAsWatched(currentStory.id);
     onClose();
     router.push(`/tech-news/${currentStory.id}`);
-  }, [currentStory?.id, markStoryAsWatched, onClose, router, stopRaf]);
+  }, [currentStory, markStoryAsWatched, onClose, router, stopRaf]);
 
   const handleNext = useCallback(() => {
     stopRaf();
@@ -189,7 +189,7 @@ export const TechNewsStoryViewer: React.FC<TechNewsStoryViewerProps> = ({
       onClose();
     }
   }, [
-    currentStory?.id,
+    currentStory,
     markStoryAsWatched,
     onClose,
     sourceIdx,

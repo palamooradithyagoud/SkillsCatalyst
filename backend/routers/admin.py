@@ -222,7 +222,7 @@ def get_admin_overview(
                 "hackathons": live_hackathons_count,
                 "scholarships": live_scholarships_count,
                 "news_updates": live_news_count,
-                "community_threads": 42,
+                "community_threads": 0,
             },
         },
         "platform_status": {

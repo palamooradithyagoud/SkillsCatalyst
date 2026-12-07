@@ -14,6 +14,7 @@ import datetime
 import logging
 import uuid
 from typing import Optional, List, Dict, Any, Tuple
+from backend.services.ai_mentor.context_sanitizer import sanitize_text, sanitize_xml_comment
 
 from backend.models.ai_mentor_personalization import (
     ExperienceLevel,
@@ -41,13 +42,21 @@ from backend.models.task import (
     TaskStatus,
 )
 from backend.services.ai_mentor.approval_service import generate_approval_token
-from backend.services.cache_service import delete_key
+from backend.services.cache_service import (
+    delete_key,
+    get_json,
+    set_json,
+    get_redis_client,
+    run_singleflight,
+)
 from backend.services.supabase_service import get_supabase
 
 logger = logging.getLogger(__name__)
 
-# Cache prefix from context_aggregator
+# Cache prefixes
 CONTEXT_CACHE_KEY_PREFIX = "mentor:context:"
+LEARNING_PROFILE_CACHE_PREFIX = "mentor:learning_profile:v1:"
+LEARNING_PROFILE_CACHE_TTL = 300
 
 
 # ---------------------------------------------------------------------------
@@ -125,65 +134,84 @@ def _normalize_role_key(role_query: str) -> str:
 def get_student_learning_profile(user_id: str) -> StudentLearningProfile:
     """
     Retrieves the authenticated student's persistent learning profile.
-    Falls back gracefully to platform-wide career preferences and academic data
-    if the learning profile row does not exist yet.
+    Uses shared Redis cache + singleflight coalescing when Redis is connected
+    to eliminate repeated 4-table queries per AI chat turn.
     """
     sb = get_supabase()
     if not sb:
         return StudentLearningProfile(user_id=user_id)
 
-    # 1. Attempt primary retrieval from student_learning_profiles
-    try:
-        res = sb.from_("student_learning_profiles").select("*").eq("user_id", user_id).execute()
-        if res.data and len(res.data) > 0:
-            row = res.data[0]
-            return StudentLearningProfile(
-                user_id=user_id,
-                career_goal=row.get("career_goal") or "",
-                experience_level=ExperienceLevel(row.get("experience_level") or "Beginner"),
-                existing_skills=row.get("existing_skills") or [],
-                target_skills=row.get("target_skills") or [],
-                learning_preferences=row.get("learning_preferences") or [],
-                preferred_daily_minutes=int(row.get("preferred_daily_minutes") or 60),
-                short_term_objective=row.get("short_term_objective") or "",
-                long_term_objective=row.get("long_term_objective") or "",
-                target_date=row.get("target_date"),
-                created_at=row.get("created_at"),
-                updated_at=row.get("updated_at"),
-            )
-    except Exception as e:
-        logger.debug(f"Learning profile fetch fallback: {e}")
+    redis_active = get_redis_client() is not None
+    cache_key = f"{LEARNING_PROFILE_CACHE_PREFIX}{user_id}"
+    if redis_active:
+        cached_raw = get_json(cache_key)
+        if isinstance(cached_raw, dict):
+            try:
+                return StudentLearningProfile(**cached_raw)
+            except Exception:
+                pass
 
-    # 2. Fallback to career_preferences and user_skills
-    career_goal = ""
-    existing_skills = []
-    try:
-        cp_res = sb.from_("career_preferences").select("target_roles").eq("user_id", user_id).execute()
-        if cp_res.data and len(cp_res.data) > 0:
-            roles = cp_res.data[0].get("target_roles") or []
-            if roles:
-                career_goal = str(roles[0]).strip()
+    def _load_profile() -> StudentLearningProfile:
+        # 1. Attempt primary retrieval from student_learning_profiles
+        try:
+            res = sb.from_("student_learning_profiles").select("*").eq("user_id", user_id).execute()
+            if res.data and len(res.data) > 0:
+                row = res.data[0]
+                prof = StudentLearningProfile(
+                    user_id=user_id,
+                    career_goal=row.get("career_goal") or "",
+                    experience_level=ExperienceLevel(row.get("experience_level") or "Beginner"),
+                    existing_skills=row.get("existing_skills") or [],
+                    target_skills=row.get("target_skills") or [],
+                    learning_preferences=row.get("learning_preferences") or [],
+                    preferred_daily_minutes=int(row.get("preferred_daily_minutes") or 60),
+                    short_term_objective=row.get("short_term_objective") or "",
+                    long_term_objective=row.get("long_term_objective") or "",
+                    target_date=row.get("target_date"),
+                    created_at=row.get("created_at"),
+                    updated_at=row.get("updated_at"),
+                )
+                if redis_active:
+                    set_json(cache_key, prof.model_dump(), ttl_seconds=LEARNING_PROFILE_CACHE_TTL)
+                return prof
+        except Exception as e:
+            logger.debug(f"Learning profile fetch fallback: {e}")
 
-        if not career_goal:
-            acad_res = sb.from_("user_academic_profile").select("target_role").eq("user_id", user_id).execute()
-            if acad_res.data and len(acad_res.data) > 0:
-                career_goal = str(acad_res.data[0].get("target_role") or "").strip()
+        # 2. Fallback to career_preferences and user_skills
+        career_goal = ""
+        existing_skills = []
+        try:
+            cp_res = sb.from_("career_preferences").select("target_roles").eq("user_id", user_id).execute()
+            if cp_res.data and len(cp_res.data) > 0:
+                roles = cp_res.data[0].get("target_roles") or []
+                if roles:
+                    career_goal = str(roles[0]).strip()
 
-        skills_res = sb.from_("user_skills").select("skill_name").eq("user_id", user_id).limit(30).execute()
-        if skills_res.data:
-            existing_skills = [str(s.get("skill_name")).strip() for s in skills_res.data if s.get("skill_name")]
-    except Exception as fallback_err:
-        logger.debug(f"Profile fallback retrieval notice: {fallback_err}")
+            if not career_goal:
+                acad_res = sb.from_("user_academic_profile").select("target_role").eq("user_id", user_id).execute()
+                if acad_res.data and len(acad_res.data) > 0:
+                    career_goal = str(acad_res.data[0].get("target_role") or "").strip()
 
-    return StudentLearningProfile(
-        user_id=user_id,
-        career_goal=career_goal,
-        experience_level=ExperienceLevel.Beginner,
-        existing_skills=existing_skills,
-        target_skills=[],
-        learning_preferences=["project-based", "hands-on practice"],
-        preferred_daily_minutes=60,
-    )
+            skills_res = sb.from_("user_skills").select("skill_name").eq("user_id", user_id).limit(30).execute()
+            if skills_res.data:
+                existing_skills = [str(s.get("skill_name")).strip() for s in skills_res.data if s.get("skill_name")]
+        except Exception as fallback_err:
+            logger.debug(f"Profile fallback retrieval notice: {fallback_err}")
+
+        prof = StudentLearningProfile(
+            user_id=user_id,
+            career_goal=career_goal,
+            experience_level=ExperienceLevel.Beginner,
+            existing_skills=existing_skills,
+            target_skills=[],
+            learning_preferences=["project-based", "hands-on practice"],
+            preferred_daily_minutes=60,
+        )
+        if redis_active:
+            set_json(cache_key, prof.model_dump(), ttl_seconds=LEARNING_PROFILE_CACHE_TTL)
+        return prof
+
+    return run_singleflight(f"lp_fetch:{user_id}", _load_profile)
 
 
 def save_student_learning_profile(
@@ -244,9 +272,10 @@ def save_student_learning_profile(
         except Exception as e:
             logger.warning(f"Failed to upsert student_learning_profiles: {e}")
 
-    # Invalidate mentor context cache
+    # Invalidate mentor context & learning profile caches
     try:
         delete_key(f"{CONTEXT_CACHE_KEY_PREFIX}{user_id}")
+        delete_key(f"{LEARNING_PROFILE_CACHE_PREFIX}{user_id}")
     except Exception:
         pass
 
@@ -281,6 +310,7 @@ def reset_student_learning_profile(user_id: str) -> bool:
 
     try:
         delete_key(f"{CONTEXT_CACHE_KEY_PREFIX}{user_id}")
+        delete_key(f"{LEARNING_PROFILE_CACHE_PREFIX}{user_id}")
     except Exception:
         pass
 
@@ -384,18 +414,16 @@ def get_student_learning_progress_state(
 def analyze_skill_gaps(
     user_id: str,
     target_role_override: Optional[str] = None,
+    profile: Optional[StudentLearningProfile] = None,
+    user_tasks: Optional[List[Dict[str, Any]]] = None,
 ) -> SkillGapAnalysisResult:
     """
     Compares the student's reported and evidenced skills against target role taxonomy.
-    Distinguishes:
-    - verified skills (evidenced in completed tasks)
-    - self_reported skills (in profile)
-    - target_desired skills (skills student requested)
-    - confirmed_gap (critical role skills missing from profile)
-    - unevaluated skills (optional supporting skills)
+    Accepts optional pre-fetched `profile` and `user_tasks` to avoid redundant DB queries.
     """
-    profile = get_student_learning_profile(user_id)
-    progress_state = get_student_learning_progress_state(user_id)
+    if profile is None:
+        profile = get_student_learning_profile(user_id)
+    progress_state = get_student_learning_progress_state(user_id, user_tasks)
 
     target_role = (target_role_override or profile.career_goal or "Full-Stack Developer").strip()
     role_key = _normalize_role_key(target_role)
@@ -932,36 +960,36 @@ def format_personalization_context_for_prompt(
     """
     profile = get_student_learning_profile(user_id)
     progress_state = get_student_learning_progress_state(user_id, user_tasks)
-    skill_gaps = analyze_skill_gaps(user_id)
+    skill_gaps = analyze_skill_gaps(user_id, profile=profile, user_tasks=user_tasks)
 
     lines = [
         "<student_learning_profile>",
-        f"  <career_goal>{profile.career_goal or 'Not specified by student'}</career_goal>",
-        f"  <experience_level>{profile.experience_level.value}</experience_level>",
-        f"  <existing_skills>{', '.join(profile.existing_skills) if profile.existing_skills else 'None reported'}</existing_skills>",
-        f"  <target_skills>{', '.join(profile.target_skills) if profile.target_skills else 'None reported'}</target_skills>",
-        f"  <learning_preferences>{', '.join(profile.learning_preferences) if profile.learning_preferences else 'Default'}</learning_preferences>",
+        f"  <career_goal>{sanitize_text(profile.career_goal, 150) if profile.career_goal else 'Not specified by student'}</career_goal>",
+        f"  <experience_level>{sanitize_text(profile.experience_level.value, 40)}</experience_level>",
+        f"  <existing_skills>{', '.join(sanitize_text(s, 60) for s in profile.existing_skills) if profile.existing_skills else 'None reported'}</existing_skills>",
+        f"  <target_skills>{', '.join(sanitize_text(s, 60) for s in profile.target_skills) if profile.target_skills else 'None reported'}</target_skills>",
+        f"  <learning_preferences>{', '.join(sanitize_text(p, 60) for p in profile.learning_preferences) if profile.learning_preferences else 'Default'}</learning_preferences>",
         f"  <daily_availability_minutes>{profile.preferred_daily_minutes}</daily_availability_minutes>",
     ]
 
     if profile.short_term_objective:
-        lines.append(f"  <short_term_objective>{profile.short_term_objective}</short_term_objective>")
+        lines.append(f"  <short_term_objective>{sanitize_text(profile.short_term_objective, 240)}</short_term_objective>")
     if profile.long_term_objective:
-        lines.append(f"  <long_term_objective>{profile.long_term_objective}</long_term_objective>")
+        lines.append(f"  <long_term_objective>{sanitize_text(profile.long_term_objective, 240)}</long_term_objective>")
     if profile.target_date:
-        lines.append(f"  <target_date>{profile.target_date}</target_date>")
+        lines.append(f"  <target_date>{sanitize_text(str(profile.target_date), 40)}</target_date>")
 
     lines.append("</student_learning_profile>")
 
     # Skill Gap Summary
     lines.append("<skill_gap_summary>")
-    lines.append(f"  <!-- TARGET ROLE: {skill_gaps.target_role} -->")
+    lines.append(f"  <!-- TARGET ROLE: {sanitize_xml_comment(skill_gaps.target_role, 120)} -->")
     if skill_gaps.confirmed_skills:
-        lines.append(f"  <confirmed_skills>{', '.join(skill_gaps.confirmed_skills)}</confirmed_skills>")
+        lines.append(f"  <confirmed_skills>{', '.join(sanitize_text(s, 60) for s in skill_gaps.confirmed_skills)}</confirmed_skills>")
     if skill_gaps.missing_critical_skills:
-        lines.append(f"  <missing_critical_gaps>{', '.join(skill_gaps.missing_critical_skills)}</missing_critical_gaps>")
+        lines.append(f"  <missing_critical_gaps>{', '.join(sanitize_text(s, 60) for s in skill_gaps.missing_critical_skills)}</missing_critical_gaps>")
     if skill_gaps.skills_in_progress:
-        lines.append(f"  <skills_in_progress>{', '.join(skill_gaps.skills_in_progress)}</skills_in_progress>")
+        lines.append(f"  <skills_in_progress>{', '.join(sanitize_text(s, 60) for s in skill_gaps.skills_in_progress)}</skills_in_progress>")
     lines.append("</skill_gap_summary>")
 
     # Progress Facts vs Inferences
@@ -969,9 +997,9 @@ def format_personalization_context_for_prompt(
     lines.append("<learning_progress_evidence>")
     lines.append(f"  <facts completed_tasks=\"{facts['completed_tasks_count']}\" pending_tasks=\"{facts['pending_tasks_count']}\" overdue_tasks=\"{facts['overdue_tasks_count']}\" />")
     if facts["evidenced_skills"]:
-        lines.append(f"  <evidenced_skills_from_tasks>{', '.join(facts['evidenced_skills'])}</evidenced_skills_from_tasks>")
+        lines.append(f"  <evidenced_skills_from_tasks>{', '.join(sanitize_text(s, 80) for s in facts['evidenced_skills'])}</evidenced_skills_from_tasks>")
     for inf in progress_state["inferences"]:
-        lines.append(f"  <!-- INFERENCE: {inf} -->")
+        lines.append(f"  <!-- INFERENCE: {sanitize_xml_comment(inf, 200)} -->")
     lines.append("</learning_progress_evidence>")
 
     return "\n".join(lines)

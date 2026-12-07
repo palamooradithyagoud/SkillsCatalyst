@@ -4,6 +4,7 @@ Service layer handling database operations, visibility conditions,
 and storage uploads for the SkillsCatalyst Events & Hackathons CMS.
 """
 
+import asyncio
 import os
 import uuid
 import base64
@@ -358,7 +359,7 @@ def create_event(data: CreateEventRequest, user_id: str) -> Dict[str, Any]:
             )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create event in database: {str(e)}",
+            detail="Failed to create event in database.",
         )
 
 
@@ -485,7 +486,7 @@ def update_event(event_id: str, data: UpdateEventRequest) -> Dict[str, Any]:
             )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update event: {str(e)}",
+            detail="Failed to update event.",
         )
 
 
@@ -537,7 +538,7 @@ def set_event_status(event_id: str, new_status: Any) -> Dict[str, Any]:
         logger.error(f"Failed to set status on event {clean_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update status: {str(e)}",
+            detail="Failed to update event status.",
         )
 
 
@@ -574,7 +575,7 @@ def delete_event(event_id: str) -> bool:
         logger.error(f"Failed to delete event {clean_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete event: {str(e)}",
+            detail="Failed to delete event.",
         )
 
 
@@ -639,49 +640,51 @@ async def upload_banner_image(file: UploadFile, user_id: str) -> str:
     unique_filename = f"event_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}{ext}"
     sb = get_supabase()
 
-    # Attempt Supabase Storage upload
-    if sb:
-        try:
-            bucket_name = "event-banners"
+    def _store_banner_sync() -> str:
+        if sb:
             try:
-                sb.storage.from_(bucket_name).upload(
-                    path=unique_filename,
-                    file=content,
-                    file_options={"content-type": raw_content_type or "image/jpeg", "upsert": "true"},
-                )
-            except Exception as up_err:
-                if "Bucket not found" in str(up_err) or "404" in str(up_err):
-                    try:
-                        sb.storage.create_bucket(bucket_name, options={"public": True})
-                        sb.storage.from_(bucket_name).upload(
-                            path=unique_filename,
-                            file=content,
-                            file_options={"content-type": raw_content_type or "image/jpeg", "upsert": "true"},
-                        )
-                    except Exception:
+                bucket_name = "event-banners"
+                try:
+                    sb.storage.from_(bucket_name).upload(
+                        path=unique_filename,
+                        file=content,
+                        file_options={"content-type": raw_content_type or "image/jpeg", "upsert": "true"},
+                    )
+                except Exception as up_err:
+                    if "Bucket not found" in str(up_err) or "404" in str(up_err):
+                        try:
+                            sb.storage.create_bucket(bucket_name, options={"public": True})
+                            sb.storage.from_(bucket_name).upload(
+                                path=unique_filename,
+                                file=content,
+                                file_options={"content-type": raw_content_type or "image/jpeg", "upsert": "true"},
+                            )
+                        except Exception:
+                            raise up_err
+                    else:
                         raise up_err
-                else:
-                    raise up_err
 
-            public_url = sb.storage.from_(bucket_name).get_public_url(unique_filename)
-            if public_url:
-                return public_url
+                public_url = sb.storage.from_(bucket_name).get_public_url(unique_filename)
+                if public_url:
+                    return public_url
+            except Exception as e:
+                logger.warning(f"Supabase Storage bucket upload note: {e}. Utilizing fallback.")
+
+        # Fallback to local static directory inside frontend/public/images/events/uploaded
+        try:
+            workspace_root = Path(__file__).resolve().parent.parent.parent
+            upload_dir = workspace_root / "frontend" / "public" / "images" / "events" / "uploaded"
+            upload_dir.mkdir(parents=True, exist_ok=True)
+
+            dest_file = upload_dir / unique_filename
+            with open(dest_file, "wb") as f:
+                f.write(content)
+
+            return f"/images/events/uploaded/{unique_filename}"
         except Exception as e:
-            logger.warning(f"Supabase Storage bucket upload note: {e}. Utilizing fallback.")
+            logger.warning(f"Static upload fallback note: {e}. Generating base64 data URI.")
+            b64_data = base64.b64encode(content).decode("utf-8")
+            mime = raw_content_type or "image/jpeg"
+            return f"data:{mime};base64,{b64_data}"
 
-    # Fallback to local static directory inside frontend/public/images/events/uploaded
-    try:
-        workspace_root = Path(__file__).resolve().parent.parent.parent
-        upload_dir = workspace_root / "frontend" / "public" / "images" / "events" / "uploaded"
-        upload_dir.mkdir(parents=True, exist_ok=True)
-
-        dest_file = upload_dir / unique_filename
-        with open(dest_file, "wb") as f:
-            f.write(content)
-
-        return f"/images/events/uploaded/{unique_filename}"
-    except Exception as e:
-        logger.warning(f"Static upload fallback note: {e}. Generating base64 data URI.")
-        b64_data = base64.b64encode(content).decode("utf-8")
-        mime = raw_content_type or "image/jpeg"
-        return f"data:{mime};base64,{b64_data}"
+    return await asyncio.to_thread(_store_banner_sync)

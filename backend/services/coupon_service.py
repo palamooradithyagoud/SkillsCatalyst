@@ -607,45 +607,84 @@ class CouponService:
                 cls._memory_coupons[coupon_id]["used_count"] = cls._memory_coupons[coupon_id].get("used_count", 0) + 1
                 cls._memory_coupons[coupon_id]["updated_at"] = now_utc.isoformat()
 
-            # 3. Claim slot and record redemption in database
+            # 3. Claim slot and record redemption in database (fail closed on DB accounting failure)
             if sb and is_valid_uuid(coupon_id):
+                if not is_valid_uuid(user_id) or not is_valid_uuid(payment_transaction_id):
+                    cls.rollback_coupon_redemption(coupon_id, payment_transaction_id)
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Cannot persist coupon redemption without a verified database transaction.",
+                    )
+
                 is_new_db_record = False
-                if is_valid_uuid(user_id) and is_valid_uuid(payment_transaction_id):
-                    try:
-                        existing = (
-                            sb.from_("coupon_redemptions")
-                            .select("id")
-                            .eq("coupon_id", coupon_id)
-                            .eq("payment_transaction_id", payment_transaction_id)
-                            .execute()
-                        )
-                        if not (existing.data and len(existing.data) > 0):
-                            redemption_record = {
-                                "coupon_id": coupon_id,
-                                "user_id": user_id,
-                                "payment_transaction_id": payment_transaction_id,
-                                "discount_in_paise": discount_in_paise,
-                                "original_amount_in_paise": original_amount_in_paise,
-                                "final_amount_in_paise": 0,
-                                "redeemed_at": now_utc.isoformat(),
-                            }
-                            ins_res = sb.from_("coupon_redemptions").insert(redemption_record).execute()
-                            if ins_res.data and len(ins_res.data) > 0:
-                                is_new_db_record = True
-                    except Exception as ins_err:
-                        logger.warning(f"Database error inserting free coupon redemption: {ins_err}")
+                try:
+                    existing = (
+                        sb.from_("coupon_redemptions")
+                        .select("id")
+                        .eq("coupon_id", coupon_id)
+                        .eq("payment_transaction_id", payment_transaction_id)
+                        .execute()
+                    )
+                    if not (existing.data and len(existing.data) > 0):
+                        redemption_record = {
+                            "coupon_id": coupon_id,
+                            "user_id": user_id,
+                            "payment_transaction_id": payment_transaction_id,
+                            "discount_in_paise": discount_in_paise,
+                            "original_amount_in_paise": original_amount_in_paise,
+                            "final_amount_in_paise": 0,
+                            "redeemed_at": now_utc.isoformat(),
+                        }
+                        ins_res = sb.from_("coupon_redemptions").insert(redemption_record).execute()
+                        if ins_res.data and len(ins_res.data) > 0:
+                            is_new_db_record = True
+                        else:
+                            raise RuntimeError("Empty insert result from coupon_redemptions")
+                except Exception as ins_err:
+                    logger.error(f"Database error inserting free coupon redemption: {ins_err}")
+                    cls.rollback_coupon_redemption(coupon_id, payment_transaction_id)
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Unable to record coupon redemption reliably. Please try again.",
+                    )
 
                 if is_new_db_record:
                     try:
-                        curr = sb.from_("coupons").select("used_count").eq("id", coupon_id).execute()
+                        curr = sb.from_("coupons").select("used_count, max_uses").eq("id", coupon_id).execute()
                         if curr.data and len(curr.data) > 0:
-                            new_count = int(curr.data[0].get("used_count", 0)) + 1
-                            sb.from_("coupons").update({
-                                "used_count": new_count,
-                                "updated_at": now_utc.isoformat(),
-                            }).eq("id", coupon_id).execute()
+                            curr_used = int(curr.data[0].get("used_count", 0))
+                            curr_max = curr.data[0].get("max_uses")
+                            if curr_max is not None and curr_used >= int(curr_max):
+                                cls.rollback_coupon_redemption(coupon_id, payment_transaction_id)
+                                raise HTTPException(
+                                    status_code=status.HTTP_400_BAD_REQUEST,
+                                    detail=f"Coupon '{coupon.code}' has reached its global redemption limit.",
+                                )
+                            upd = (
+                                sb.from_("coupons")
+                                .update({
+                                    "used_count": curr_used + 1,
+                                    "updated_at": now_utc.isoformat(),
+                                })
+                                .eq("id", coupon_id)
+                                .eq("used_count", curr_used)
+                                .execute()
+                            )
+                            if not upd.data:
+                                cls.rollback_coupon_redemption(coupon_id, payment_transaction_id)
+                                raise HTTPException(
+                                    status_code=status.HTTP_409_CONFLICT,
+                                    detail="Concurrent coupon redemption conflict. Please retry.",
+                                )
+                    except HTTPException:
+                        raise
                     except Exception as up_err:
-                        logger.warning(f"Database error incrementing used_count: {up_err}")
+                        logger.error(f"Database error incrementing used_count: {up_err}")
+                        cls.rollback_coupon_redemption(coupon_id, payment_transaction_id)
+                        raise HTTPException(
+                            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Unable to update coupon usage count reliably.",
+                        )
 
             return True
 

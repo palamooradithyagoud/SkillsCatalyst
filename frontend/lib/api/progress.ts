@@ -10,10 +10,10 @@ export async function markVideoWatched(
   const cleanId = cleanPlaylistId(playlistId);
   const sessionId = getRawGuestSessionId();
 
-  // 1. Save to Supabase via FastAPI backend
+  // 1. Primary authoritative write via FastAPI backend (handles both video_progress and learning_progress)
   try {
     const authHeaders = await getAuthHeaders();
-    await apiFetch(`${API_BASE}/api/learning/video-progress`, {
+    const res = await apiFetch(`${API_BASE}/api/learning/video-progress`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders },
       body: JSON.stringify({
@@ -22,8 +22,11 @@ export async function markVideoWatched(
         watched: watched,
       }),
     });
+    if (res.ok) {
+      return;
+    }
   } catch (e) {
-    console.warn("Backend markVideoWatched failed:", e);
+    console.warn("Backend markVideoWatched failed, falling back to direct Supabase writes:", e);
   }
 
   // 2. Direct Supabase DB Client write (video_progress table)

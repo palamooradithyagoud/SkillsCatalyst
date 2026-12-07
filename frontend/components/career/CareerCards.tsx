@@ -44,8 +44,17 @@ export default function CareerCards({
         <div className="flex overflow-x-auto gap-1.5 sm:grid sm:grid-cols-3 sm:gap-4 md:gap-6 w-full items-stretch no-scrollbar scroll-smooth snap-x snap-mandatory pb-1 pt-0.5">
           {/* ── CARD 1: Quantitative Aptitude (Pale Yellow) ── */}
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Open Quantitative Aptitude placement prep"
             onClick={() => onOpenPlacementPrep("Quantitative Aptitude")}
-            className="w-[calc((100%-0.375rem)/2)] min-w-[calc((100%-0.375rem)/2)] sm:w-auto sm:min-w-0 shrink-0 sm:shrink snap-start bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow"
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onOpenPlacementPrep("Quantitative Aptitude");
+              }
+            }}
+            className="w-[calc((100%-0.375rem)/2)] min-w-[calc((100%-0.375rem)/2)] sm:w-auto sm:min-w-0 shrink-0 sm:shrink snap-start bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] focus-visible:ring-offset-2"
           >
             {/* Top Pale Yellow Gradient Header */}
             <div className="w-full bg-gradient-to-r from-[#FEF3C7] via-[#FFFBEB] to-[#FDE68A] p-1.5 sm:p-3.5 md:p-4.5 pt-1.5 sm:pt-3 pb-1.5 sm:pb-3 border-b border-[#FDE68A]/70 dark:border-neutral-800">
@@ -80,8 +89,17 @@ export default function CareerCards({
 
           {/* ── CARD 2: Reasoning (Pale Purple) ── */}
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Open Logical Reasoning placement prep"
             onClick={() => onOpenPlacementPrep("Logical Reasoning")}
-            className="w-[calc((100%-0.375rem)/2)] min-w-[calc((100%-0.375rem)/2)] sm:w-auto sm:min-w-0 shrink-0 sm:shrink snap-start bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow"
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onOpenPlacementPrep("Logical Reasoning");
+              }
+            }}
+            className="w-[calc((100%-0.375rem)/2)] min-w-[calc((100%-0.375rem)/2)] sm:w-auto sm:min-w-0 shrink-0 sm:shrink snap-start bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] focus-visible:ring-offset-2"
           >
             {/* Top Pale Purple Gradient Header */}
             <div className="w-full bg-gradient-to-r from-[#EDE9FE] via-[#F5F3FF] to-[#E0E7FF] p-1.5 sm:p-3.5 md:p-4.5 pt-1.5 sm:pt-3 pb-1.5 sm:pb-3 border-b border-[#DDD6FE]/70 dark:border-neutral-800">
@@ -115,8 +133,17 @@ export default function CareerCards({
 
           {/* ── CARD 3: Verbal Ability (Green Grape) ── */}
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Open Verbal Ability placement prep"
             onClick={() => onOpenPlacementPrep("Verbal Ability")}
-            className="w-[calc((100%-0.375rem)/2)] min-w-[calc((100%-0.375rem)/2)] sm:w-auto sm:min-w-0 shrink-0 sm:shrink snap-start bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow"
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onOpenPlacementPrep("Verbal Ability");
+              }
+            }}
+            className="w-[calc((100%-0.375rem)/2)] min-w-[calc((100%-0.375rem)/2)] sm:w-auto sm:min-w-0 shrink-0 sm:shrink snap-start bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] focus-visible:ring-offset-2"
           >
             {/* Top Green Grape Gradient Header */}
             <div className="w-full bg-gradient-to-r from-[#ECFCCB] via-[#F7FEE7] to-[#D9F99D] p-1.5 sm:p-3.5 md:p-4.5 pt-1.5 sm:pt-3 pb-1.5 sm:pb-3 border-b border-[#D9F99D]/70 dark:border-neutral-800">
@@ -157,8 +184,17 @@ export default function CareerCards({
       <div className="grid grid-cols-2 gap-1.5 sm:gap-4 md:gap-6 w-full lg:w-[calc(66.666%+0.5rem)] items-stretch">
         {/* ── CARD 4: Resume Review ── */}
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Open AI Resume Review"
           onClick={handleResumeReviewClick}
-          className="bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow min-w-0"
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              handleResumeReviewClick();
+            }
+          }}
+          className="bg-white dark:bg-[#18191F] rounded-xl sm:rounded-2xl md:rounded-[28px] border border-slate-200/80 dark:border-neutral-800 shadow-xs flex flex-col overflow-hidden h-full cursor-pointer group hover:shadow-md transition-shadow min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] focus-visible:ring-offset-2"
         >
           {/* Top Pale Blue Gradient Header */}
           <div className="w-full bg-gradient-to-r from-[#DCEEFB] via-[#E8F3FD] to-[#D8EAFD] p-1.5 sm:p-3.5 md:p-4.5 pt-1.5 sm:pt-3 pb-1.5 sm:pb-3 border-b border-[#BFDBFE]/60 dark:border-neutral-800">

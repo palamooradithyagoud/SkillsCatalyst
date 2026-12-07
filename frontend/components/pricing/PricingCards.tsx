@@ -6,15 +6,15 @@ import { Check, X, Zap, ArrowRight, RefreshCw, AlertCircle } from "lucide-react"
 import { fetchSubscriptionPlans, SubscriptionPlan } from "@/lib/api/subscription";
 
 const COMPARISON_ROWS = [
-  { feature: "Career Roadmaps & Tracks", free: "Basic tracks", oneMonth: "All tracks unlocked", threeMonths: "All tracks unlocked" },
-  { feature: "660+ Company Interview Rounds", free: "—", oneMonth: "Full access", threeMonths: "Full access" },
-  { feature: "In-Browser Code Compilers", free: "Yes", oneMonth: "Yes", threeMonths: "Yes" },
-  { feature: "AI Mock Technical Interviews", free: "Preview", oneMonth: "Unlimited", threeMonths: "Unlimited" },
+  { feature: "Career Roadmaps & Tracks", free: "Public tracks", oneMonth: "All tracks unlocked", threeMonths: "All tracks unlocked" },
+  { feature: "660+ Company Interview Sets", free: "—", oneMonth: "Full access", threeMonths: "Full access" },
+  { feature: "DSA Sheets & Aptitude Prep", free: "Included", oneMonth: "Included", threeMonths: "Included" },
+  { feature: "AI Career Mentor Coaching", free: "Monthly cap (10)", oneMonth: "Expanded access", threeMonths: "Expanded access" },
   { feature: "ATS Resume Reviewer & Score", free: "—", oneMonth: "Full line-by-line", threeMonths: "Full line-by-line" },
   { feature: "Verified Certificate (at /verify)", free: "—", oneMonth: "—", threeMonths: "Included with QR & ID" },
   { feature: "Scholarship & Hackathon Alerts", free: "Limited", oneMonth: "Full details", threeMonths: "Full details" },
   { feature: "Money-Back Guarantee", free: "Always free", oneMonth: "100% 7-Day Refund", threeMonths: "100% 7-Day Refund" },
-  { feature: "Support Desk SLA", free: "Community", oneMonth: "Within 24h", threeMonths: "Priority <12h" },
+  { feature: "Support Desk SLA", free: "Email support", oneMonth: "Within 24h", threeMonths: "Priority <12h" },
 ];
 
 export default function PricingCards() {
@@ -134,19 +134,19 @@ export default function PricingCards() {
           const features = isFree
             ? [
                 "Access to public career roadmaps",
-                "Interactive code compilers & practice playground",
-                "Daily SkillBits micro-learning exercises",
-                "1 saved learning roadmap / video solution",
+                "Curated DSA sheets & quantitative aptitude drills",
+                "Daily SkillBits micro-learning reels",
+                "1 saved learning playlist",
                 "Preview of scholarship alerts & student tech news",
-                "Basic AI Mentor query previews",
+                "Free-tier AI Mentor & roadmap monthly allowance",
               ]
             : [
                 "Everything in Student Free",
                 "660+ Company-specific interview question sets & patterns",
-                "Unlimited AI Mock Technical Interviews with real-time scoring",
+                "AI Career Mentor coaching & task scheduling",
                 "ATS Resume Scanner with line-by-line feedback",
-                "Unlimited saved roadmaps, bookmarks & code sandboxes",
-                "Full scholarship deadlines, eligibility & alerts",
+                "Unlimited saved playlists, roadmaps & study tracking",
+                "Full scholarship deadlines, eligibility & hackathon alerts",
                 "Direct email support via support@skillscatalyst.in",
                 "100% 7-Day Money-Back Guarantee included",
               ];
@@ -154,9 +154,9 @@ export default function PricingCards() {
           const notIncluded = isFree
             ? [
                 "660+ Company-specific interview question sets",
-                "Full AI Mock technical & voice interview rounds",
+                "Full AI Career Mentor & resume review allowance",
                 "In-depth ATS resume scoring & bullet-point feedback",
-                "Verified course completion certificate with public URL",
+                "Verified completion certificate with public URL",
                 "Priority resolution support desk",
               ]
             : [];

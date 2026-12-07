@@ -36,14 +36,22 @@ from backend.main import app
 
 # ── Fixtures & Setup ──────────────────────────────────────────────────────────
 
+TEST_OWNER_ID = OWNER_USER_ID or "00000000-0000-4000-8000-000000000001"
+TEST_OWNER_USERNAME = OWNER_USERNAME or "test-owner"
 TARGET_STUDENT_ID = "11111111-2222-3333-4444-555555555555"
 TARGET_ADMIN_ID = "66666666-7777-8888-9999-000000000000"
 ATTACKER_ID = "99999999-8888-7777-6666-555555555555"
 
 
 @pytest.fixture(autouse=True)
-def clean_in_memory_cache():
-    """Ensure in-memory permission cache is cleared between tests."""
+def clean_in_memory_cache(monkeypatch):
+    """Ensure in-memory permission cache and authoritative owner test fixture stay isolated."""
+    monkeypatch.setattr("backend.config.OWNER_USER_ID", TEST_OWNER_ID)
+    monkeypatch.setattr("backend.services.auth_service.OWNER_USER_ID", TEST_OWNER_ID)
+    monkeypatch.setattr("backend.services.permission_service.OWNER_USER_ID", TEST_OWNER_ID)
+    monkeypatch.setattr("backend.config.OWNER_USERNAME", TEST_OWNER_USERNAME)
+    monkeypatch.setattr("backend.services.auth_service.OWNER_USERNAME", TEST_OWNER_USERNAME)
+    monkeypatch.setattr("backend.services.permission_service.OWNER_USERNAME", TEST_OWNER_USERNAME)
     _IN_MEMORY_PERMS_CACHE.clear()
     yield
     _IN_MEMORY_PERMS_CACHE.clear()
@@ -54,7 +62,7 @@ def clean_in_memory_cache():
 
 def test_owner_authoritative_resolution():
     """Verified owner UUID returns True; arbitrary UUID returns False."""
-    assert is_authoritative_owner(OWNER_USER_ID) is True
+    assert is_authoritative_owner(TEST_OWNER_ID) is True
     assert is_authoritative_owner(ATTACKER_ID) is False
     assert is_authoritative_owner(None) is False
     assert is_authoritative_owner("") is False
@@ -67,8 +75,8 @@ def test_spoofed_username_does_not_grant_owner():
     """
     spoofed_meta = {
         "app_metadata": {
-            "username": OWNER_USERNAME,
-            "email": f"{OWNER_USERNAME}@example.com",
+            "username": TEST_OWNER_USERNAME,
+            "email": f"{TEST_OWNER_USERNAME}@example.com",
             "role": "owner",
         }
     }
@@ -80,8 +88,8 @@ def test_spoofed_username_does_not_grant_owner():
 
 def test_genuine_owner_role_resolution():
     """Canonical owner ID resolves to 'owner' role."""
-    owner_meta = {"app_metadata": {"role": "owner", "email": "palamooradithyagoud@gmail.com"}}
-    role = get_user_role(user_id=OWNER_USER_ID, supa_user=owner_meta)
+    owner_meta = {"app_metadata": {"role": "owner", "email": "owner@example.com"}}
+    role = get_user_role(user_id=TEST_OWNER_ID, supa_user=owner_meta)
     assert role == "owner"
 
 
@@ -133,7 +141,7 @@ def test_owner_can_grant_admin_access(mock_get_sb):
 
     perms_to_grant = ["scholarships.read", "scholarships.create", "events.read"]
     result = grant_admin_access(
-        actor_id=OWNER_USER_ID,
+        actor_id=TEST_OWNER_ID,
         target_id=TARGET_STUDENT_ID,
         permissions=perms_to_grant,
         reason="Assigned as scholarship coordinator",
@@ -160,8 +168,8 @@ def test_owner_cannot_grant_or_modify_own_admin_access():
     """Owner cannot target their own account for admin role modification."""
     with pytest.raises(HTTPException) as exc_info:
         grant_admin_access(
-            actor_id=OWNER_USER_ID,
-            target_id=OWNER_USER_ID,
+            actor_id=TEST_OWNER_ID,
+            target_id=TEST_OWNER_ID,
             permissions=["scholarships.read"],
         )
     assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
@@ -177,7 +185,7 @@ def test_owner_can_revoke_admin_access(mock_get_sb):
     mock_sb.from_().insert().execute.return_value = MagicMock(data=[{}])
 
     result = revoke_admin_access(
-        actor_id=OWNER_USER_ID,
+        actor_id=TEST_OWNER_ID,
         target_id=TARGET_ADMIN_ID,
         reason="Role tenure completed",
     )
@@ -190,7 +198,7 @@ def test_owner_can_revoke_admin_access(mock_get_sb):
 def test_owner_cannot_revoke_own_access():
     """Accidental removal of owner's own access is strictly prevented."""
     with pytest.raises(HTTPException) as exc_info:
-        revoke_admin_access(actor_id=OWNER_USER_ID, target_id=OWNER_USER_ID)
+        revoke_admin_access(actor_id=TEST_OWNER_ID, target_id=TEST_OWNER_ID)
     assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
 
 
@@ -333,5 +341,5 @@ def test_granular_permission_enforcement_allowed_vs_forbidden():
     assert check_has_permission(TARGET_ADMIN_ID, "tech_news.read") is False
 
     # Owner has all operations unconditionally
-    assert check_has_permission(OWNER_USER_ID, "scholarships.delete") is True
-    assert check_has_permission(OWNER_USER_ID, "tech_news.create") is True
+    assert check_has_permission(TEST_OWNER_ID, "scholarships.delete") is True
+    assert check_has_permission(TEST_OWNER_ID, "tech_news.create") is True

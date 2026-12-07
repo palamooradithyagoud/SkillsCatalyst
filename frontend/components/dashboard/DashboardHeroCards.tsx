@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Gamepad2, Users, Trophy } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import { usePricingModal } from "@/contexts/PricingModalContext";
@@ -16,6 +16,7 @@ export default function DashboardHeroCards({
 }) {
   const { isPremium } = useSubscription();
   const { openPricingModal } = usePricingModal();
+  const shouldReduceMotion = useReducedMotion() ?? false;
   const [isBlinking, setIsBlinking] = useState(false);
   const [showHiBubble, setShowHiBubble] = useState(false);
   const [isWaving, setIsWaving] = useState(false);
@@ -234,12 +235,21 @@ export default function DashboardHeroCards({
 
       {/* ── Card 2 (Right): Dark Charcoal Pro Status Card with Interactive Mascot ── */}
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        role="button"
+        tabIndex={0}
+        aria-label={isPremium ? "Pro User — Explore features" : "Buy Pro — Explore features"}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.1 }}
-        whileHover={{ y: -3, scale: 1.015 }}
-        whileTap={{ scale: 0.985 }}
+        transition={shouldReduceMotion ? { duration: 0.01 } : { duration: 0.35, delay: 0.1 }}
+        whileHover={shouldReduceMotion ? undefined : { y: -3, scale: 1.015 }}
+        whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
         onClick={handleProAction}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            handleProAction();
+          }
+        }}
         className="group relative flex flex-col justify-between w-full h-[155px] sm:h-[185px] lg:h-[212px] rounded-[22px] sm:rounded-[26px] bg-[#1D1D1D] dark:bg-[#1D1D1D] border border-white/10 dark:border-white/[0.08] shadow-sm hover:shadow-xl transition-[box-shadow,border-color] duration-300 overflow-hidden cursor-pointer p-3 sm:p-4 select-none"
       >
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.04),transparent_70%)] pointer-events-none" />
@@ -277,25 +287,35 @@ export default function DashboardHeroCards({
 
         {/* 3D Penguin Mascot (Interactive: Press to Wave & Say "Hi!") */}
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Wave to SkillsCatalyst mascot"
           onClick={handlePenguinPress}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              handlePenguinPress(e as unknown as React.MouseEvent);
+            }
+          }}
           className="absolute -bottom-1 -right-0.5 sm:bottom-0 sm:right-1 h-[82%] sm:h-[88%] aspect-[791/979] z-20 flex items-end justify-center cursor-pointer pointer-events-auto"
         >
           {/* Interactive Speech Bubble: ONLY appears when user presses on the penguin */}
           <AnimatePresence>
             {showHiBubble && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.5, y: 10 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.5, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.6, y: 6 }}
-                transition={{ type: "spring", stiffness: 450, damping: 24 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 6 }}
+                transition={shouldReduceMotion ? { duration: 0.01 } : { type: "spring", stiffness: 450, damping: 24 }}
                 className="absolute -top-3.5 sm:-top-4 -left-1 sm:-left-2 z-30 flex items-center gap-1 px-2.5 py-0.5 sm:py-1 rounded-full bg-white text-zinc-950 shadow-xl border border-black/10 select-none pointer-events-none"
               >
                 <span className="text-[11px] sm:text-xs font-black tracking-tight text-zinc-950">
                   Hi!
                 </span>
                 <motion.span
-                  animate={{ rotate: [0, 18, -10, 18, 0] }}
-                  transition={{ duration: 1.2, repeat: Infinity }}
+                  animate={shouldReduceMotion ? undefined : { rotate: [0, 18, -10, 18, 0] }}
+                  transition={shouldReduceMotion ? undefined : { duration: 1.2, repeat: Infinity }}
                   className="inline-block text-xs origin-bottom-right"
                 >
                   👋
@@ -308,15 +328,23 @@ export default function DashboardHeroCards({
 
           {/* Animated Mascot Body (Idle Swaying + Active Excited Wave Bounce) */}
           <motion.div
-            animate={{
-              y: isWaving ? [0, -6, 0, -3, 0] : [0, -3, 0, -2, 0],
-              rotate: isWaving ? [0, 3, -3, 3, 0] : [0, 0.8, 0, -0.8, 0],
-            }}
-            transition={{
-              duration: isWaving ? 1.3 : 3.8,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
+            animate={
+              shouldReduceMotion
+                ? undefined
+                : {
+                    y: isWaving ? [0, -6, 0, -3, 0] : [0, -3, 0, -2, 0],
+                    rotate: isWaving ? [0, 3, -3, 3, 0] : [0, 0.8, 0, -0.8, 0],
+                  }
+            }
+            transition={
+              shouldReduceMotion
+                ? undefined
+                : {
+                    duration: isWaving ? 1.3 : 3.8,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }
+            }
             className="relative w-full h-full flex items-end justify-center transform-gpu will-change-transform"
           >
             {/* Open Eyes Mascot Body Image */}
@@ -352,16 +380,24 @@ export default function DashboardHeroCards({
                 height: "23.90%",
                 transformOrigin: "87.9% 12.8%",
               }}
-              animate={{
-                rotate: isWaving
-                  ? [0, -24, -6, -26, -8, -22, 0]
-                  : [0, -3, 0, -2, 0],
-              }}
-              transition={{
-                duration: isWaving ? 1.3 : 3.8,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
+              animate={
+                shouldReduceMotion
+                  ? undefined
+                  : {
+                      rotate: isWaving
+                        ? [0, -24, -6, -26, -8, -22, 0]
+                        : [0, -3, 0, -2, 0],
+                    }
+              }
+              transition={
+                shouldReduceMotion
+                  ? undefined
+                  : {
+                      duration: isWaving ? 1.3 : 3.8,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }
+              }
               className="z-20 pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] transform-gpu will-change-transform"
             >
               <Image

@@ -6,6 +6,7 @@ Phase: Payments Phase 1 — Subscription + Entitlement Foundation
 """
 
 import logging
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List, Tuple, Union
@@ -28,7 +29,19 @@ from backend.services.cache_service import (
     get_cached_user_subscription,
     set_cached_user_subscription,
     invalidate_user_subscription,
+    get_json,
+    set_json,
+    delete_key,
+    delete_pattern,
+    get_redis_client,
+    run_singleflight,
 )
+
+logger = logging.getLogger(__name__)
+
+_PLAN_CACHE_LOCK = threading.Lock()
+_PLAN_ENTITLEMENTS_REDIS_PREFIX = "plan:entitlements:v1:"
+_PAYMENT_SYNC_COOLDOWN_SEC = 120
 
 logger = logging.getLogger(__name__)
 
@@ -200,126 +213,153 @@ class SubscriptionService:
         except Exception as cache_err:
             logger.warning(f"Error reading subscription cache for {user_id}: {cache_err}")
 
-        # 2. Authoritative Supabase Lookup
-        sub = SubscriptionService.get_user_subscription_record(user_id)
-        now = datetime.now(timezone.utc)
-
-        # If user has no active subscription or is expired, check if any pending payment completed
-        if not sub or (sub.get("expires_at") and (_parse_timestamp(sub.get("expires_at")) or now) <= now):
+        # 2. Authoritative Supabase Lookup (coalesced per user_id to avoid concurrent storm)
+        def _resolve_from_db() -> Dict[str, Any]:
+            # Re-check cache once inside singleflight in case previous flight populated it
             try:
-                from backend.services.payment_service import PaymentService
-                if PaymentService.sync_pending_user_payments(user_id):
-                    sub = SubscriptionService.get_user_subscription_record(user_id)
-            except Exception as sync_err:
-                logger.debug(f"Pending payment sync error for {user_id}: {sync_err}")
+                cached_inner = get_cached_user_subscription(user_id)
+                if cached_inner and isinstance(cached_inner, dict):
+                    try:
+                        p_code = PlanCode(cached_inner.get("plan", "free"))
+                    except Exception:
+                        p_code = PlanCode.FREE
+                    try:
+                        s_enum = SubscriptionStatus(cached_inner.get("status", "active"))
+                    except Exception:
+                        s_enum = SubscriptionStatus.ACTIVE
+                    cached_exp_inner = _parse_timestamp(cached_inner.get("expires_at"))
+                    if not (cached_exp_inner and cached_exp_inner <= datetime.now(timezone.utc)):
+                        return {
+                            "plan": p_code,
+                            "status": s_enum,
+                            "is_premium": bool(cached_inner.get("is_premium", False)),
+                            "started_at": _parse_timestamp(cached_inner.get("started_at")),
+                            "expires_at": cached_exp_inner,
+                            "cancelled_at": _parse_timestamp(cached_inner.get("cancelled_at")),
+                            "raw_sub": None,
+                        }
+            except Exception:
+                pass
 
-        if not sub:
-            result = {
-                "plan": PlanCode.FREE,
-                "status": SubscriptionStatus.ACTIVE,
-                "is_premium": False,
-                "started_at": None,
-                "expires_at": None,
-                "cancelled_at": None,
-                "raw_sub": None,
-            }
+            sub = SubscriptionService.get_user_subscription_record(user_id)
+            now = datetime.now(timezone.utc)
+
+            # Throttle passive out-of-band PhonePe reconciliation across workers via cooldown key
+            if not sub or (sub.get("expires_at") and (_parse_timestamp(sub.get("expires_at")) or now) <= now):
+                sync_cooldown_key = f"payment:sync_cooldown:v1:{user_id}"
+                if not get_json(sync_cooldown_key):
+                    set_json(sync_cooldown_key, True, ttl_seconds=_PAYMENT_SYNC_COOLDOWN_SEC)
+                    try:
+                        from backend.services.payment_service import PaymentService
+                        if PaymentService.sync_pending_user_payments(user_id):
+                            sub = SubscriptionService.get_user_subscription_record(user_id)
+                    except Exception as sync_err:
+                        logger.debug(f"Pending payment sync error for {user_id}: {sync_err}")
+
+            if not sub:
+                result = {
+                    "plan": PlanCode.FREE,
+                    "status": SubscriptionStatus.ACTIVE,
+                    "is_premium": False,
+                    "started_at": None,
+                    "expires_at": None,
+                    "cancelled_at": None,
+                    "raw_sub": None,
+                }
+                try:
+                    set_cached_user_subscription(user_id, result)
+                except Exception as cache_err:
+                    logger.warning(f"Error caching subscription for {user_id}: {cache_err}")
+                return result
+
+            status_str = str(sub.get("status", "expired")).lower()
+            started_at = _parse_timestamp(sub.get("started_at"))
+            expires_at = _parse_timestamp(sub.get("expires_at"))
+            cancelled_at = _parse_timestamp(sub.get("cancelled_at"))
+
+            plan_rel = sub.get("subscription_plans") or {}
+            plan_code_str = str(plan_rel.get("code") or "free").strip().lower()
+            try:
+                stored_plan_code: Union[PlanCode, str] = PlanCode(plan_code_str)
+            except ValueError:
+                stored_plan_code = plan_code_str
+
+            # Case 1: Free plan row
+            if stored_plan_code == PlanCode.FREE or stored_plan_code == "free":
+                result = {
+                    "plan": PlanCode.FREE,
+                    "status": SubscriptionStatus.ACTIVE,
+                    "is_premium": False,
+                    "started_at": started_at,
+                    "expires_at": None,
+                    "cancelled_at": None,
+                    "raw_sub": sub,
+                }
+
+            # Case 2: Active or Cancelled with Future Expiry
+            else:
+                is_unexpired = expires_at is None or expires_at > now
+                if status_str == "active":
+                    if is_unexpired:
+                        result = {
+                            "plan": stored_plan_code,
+                            "status": SubscriptionStatus.ACTIVE,
+                            "is_premium": True,
+                            "started_at": started_at,
+                            "expires_at": expires_at,
+                            "cancelled_at": None,
+                            "raw_sub": sub,
+                        }
+                    else:
+                        result = {
+                            "plan": PlanCode.FREE,
+                            "status": SubscriptionStatus.EXPIRED,
+                            "is_premium": False,
+                            "started_at": started_at,
+                            "expires_at": expires_at,
+                            "cancelled_at": None,
+                            "raw_sub": sub,
+                        }
+                elif status_str == "cancelled":
+                    if is_unexpired:
+                        result = {
+                            "plan": stored_plan_code,
+                            "status": SubscriptionStatus.CANCELLED,
+                            "is_premium": True,
+                            "started_at": started_at,
+                            "expires_at": expires_at,
+                            "cancelled_at": cancelled_at,
+                            "raw_sub": sub,
+                        }
+                    else:
+                        result = {
+                            "plan": PlanCode.FREE,
+                            "status": SubscriptionStatus.EXPIRED,
+                            "is_premium": False,
+                            "started_at": started_at,
+                            "expires_at": expires_at,
+                            "cancelled_at": cancelled_at,
+                            "raw_sub": sub,
+                        }
+                else:
+                    result = {
+                        "plan": PlanCode.FREE,
+                        "status": SubscriptionStatus.EXPIRED,
+                        "is_premium": False,
+                        "started_at": started_at,
+                        "expires_at": expires_at,
+                        "cancelled_at": cancelled_at,
+                        "raw_sub": sub,
+                    }
+
             try:
                 set_cached_user_subscription(user_id, result)
             except Exception as cache_err:
                 logger.warning(f"Error caching subscription for {user_id}: {cache_err}")
+
             return result
 
-        status_str = str(sub.get("status", "expired")).lower()
-        started_at = _parse_timestamp(sub.get("started_at"))
-        expires_at = _parse_timestamp(sub.get("expires_at"))
-        cancelled_at = _parse_timestamp(sub.get("cancelled_at"))
-
-        plan_rel = sub.get("subscription_plans") or {}
-        plan_code_str = str(plan_rel.get("code") or "free").strip().lower()
-        try:
-            stored_plan_code: Union[PlanCode, str] = PlanCode(plan_code_str)
-        except ValueError:
-            stored_plan_code = plan_code_str
-
-        # Case 1: Free plan row
-        if stored_plan_code == PlanCode.FREE or stored_plan_code == "free":
-            result = {
-                "plan": PlanCode.FREE,
-                "status": SubscriptionStatus.ACTIVE,
-                "is_premium": False,
-                "started_at": started_at,
-                "expires_at": None,
-                "cancelled_at": None,
-                "raw_sub": sub,
-            }
-
-        # Case 2: Active or Cancelled with Future Expiry
-        else:
-            is_unexpired = expires_at is None or expires_at > now
-            if status_str == "active":
-                if is_unexpired:
-                    result = {
-                        "plan": stored_plan_code,
-                        "status": SubscriptionStatus.ACTIVE,
-                        "is_premium": True,
-                        "started_at": started_at,
-                        "expires_at": expires_at,
-                        "cancelled_at": None,
-                        "raw_sub": sub,
-                    }
-                else:
-                    # Expired active subscription
-                    result = {
-                        "plan": PlanCode.FREE,
-                        "status": SubscriptionStatus.EXPIRED,
-                        "is_premium": False,
-                        "started_at": started_at,
-                        "expires_at": expires_at,
-                        "cancelled_at": None,
-                        "raw_sub": sub,
-                    }
-            elif status_str == "cancelled":
-                if is_unexpired:
-                    # User cancelled renewal but retains paid access until period end
-                    result = {
-                        "plan": stored_plan_code,
-                        "status": SubscriptionStatus.CANCELLED,
-                        "is_premium": True,
-                        "started_at": started_at,
-                        "expires_at": expires_at,
-                        "cancelled_at": cancelled_at,
-                        "raw_sub": sub,
-                    }
-                else:
-                    # Cancelled and now expired
-                    result = {
-                        "plan": PlanCode.FREE,
-                        "status": SubscriptionStatus.EXPIRED,
-                        "is_premium": False,
-                        "started_at": started_at,
-                        "expires_at": expires_at,
-                        "cancelled_at": cancelled_at,
-                        "raw_sub": sub,
-                    }
-            else:
-                # Case 3: Explicitly marked expired
-                result = {
-                    "plan": PlanCode.FREE,
-                    "status": SubscriptionStatus.EXPIRED,
-                    "is_premium": False,
-                    "started_at": started_at,
-                    "expires_at": expires_at,
-                    "cancelled_at": cancelled_at,
-                    "raw_sub": sub,
-                }
-
-        # 3. Store Authoritative Result in Cache
-        try:
-            set_cached_user_subscription(user_id, result)
-        except Exception as cache_err:
-            logger.warning(f"Error caching subscription for {user_id}: {cache_err}")
-
-        return result
+        return run_singleflight(f"sub_resolve:{user_id}", _resolve_from_db)
 
 
     @staticmethod
@@ -330,73 +370,138 @@ class SubscriptionService:
 
     @staticmethod
     def invalidate_plan_entitlements_cache(plan_code: Optional[str] = None) -> None:
-        """Clears cached plan entitlements to force fresh DB retrieval on next access."""
+        """Clears cached plan entitlements across shared Redis and local memory immediately."""
         global _PLAN_ENTITLEMENTS_CACHE
+        with _PLAN_CACHE_LOCK:
+            if plan_code:
+                _PLAN_ENTITLEMENTS_CACHE.pop(plan_code, None)
+            else:
+                _PLAN_ENTITLEMENTS_CACHE.clear()
+
         if plan_code:
-            _PLAN_ENTITLEMENTS_CACHE.pop(plan_code, None)
+            delete_key(f"{_PLAN_ENTITLEMENTS_REDIS_PREFIX}{str(plan_code).strip().lower()}")
         else:
-            _PLAN_ENTITLEMENTS_CACHE.clear()
+            known_keys = [f"{_PLAN_ENTITLEMENTS_REDIS_PREFIX}{p.value}" for p in PlanCode]
+            for rk in known_keys:
+                delete_key(rk)
+            delete_pattern(f"{_PLAN_ENTITLEMENTS_REDIS_PREFIX}*")
+
+    @staticmethod
+    def _serialize_entitlements(entitlements: Dict[str, EntitlementDetailDTO]) -> Dict[str, Dict[str, Any]]:
+        return {
+            fk: {
+                "access": dto.access.value if hasattr(dto.access, "value") else str(dto.access),
+                "limit": dto.limit,
+            }
+            for fk, dto in entitlements.items()
+        }
+
+    @staticmethod
+    def _deserialize_entitlements(raw: Dict[str, Any]) -> Optional[Dict[str, EntitlementDetailDTO]]:
+        if not isinstance(raw, dict) or not raw:
+            return None
+        try:
+            out: Dict[str, EntitlementDetailDTO] = {}
+            for fk, item in raw.items():
+                if not isinstance(item, dict):
+                    return None
+                out[fk] = EntitlementDetailDTO(
+                    access=AccessLevel(item.get("access", "none")),
+                    limit=item.get("limit"),
+                )
+            return out
+        except Exception:
+            return None
 
     @staticmethod
     def get_user_entitlements(user_id: str) -> Dict[str, EntitlementDetailDTO]:
         """
         Returns full 7-feature entitlement dictionary based on user's effective plan.
-        Tries DB resolution first, falls back to canonical entitlements.
-        Guards against non-UUID / guest IDs to return default Free entitlements instantly.
+        Uses shared Redis L2 cache + singleflight loader across workers (offline fallback only when Redis unreachable).
         """
         if not user_id or not is_valid_uuid(user_id):
             return {k: v.model_copy() for k, v in DEFAULT_FREE_ENTITLEMENTS.items()}
 
         plan_code, is_premium = SubscriptionService.get_effective_plan(user_id)
         plan_key = plan_code.value if hasattr(plan_code, "value") else str(plan_code)
+        redis_key = f"{_PLAN_ENTITLEMENTS_REDIS_PREFIX}{plan_key}"
 
-        # 1. Check in-memory cache first (eliminates 300-800ms DB roundtrip on every request)
-        now_mono = time.monotonic()
-        cached = _PLAN_ENTITLEMENTS_CACHE.get(plan_key)
-        if cached and cached[0] > now_mono:
-            return {k: v.model_copy() for k, v in cached[1].items()}
+        # 1. Shared Redis cache (eliminates multi-worker split-brain)
+        r = get_redis_client()
+        if r is not None:
+            cached_raw = get_json(redis_key)
+            deserialized = SubscriptionService._deserialize_entitlements(cached_raw) if cached_raw else None
+            if deserialized:
+                return {k: v.model_copy() for k, v in deserialized.items()}
+        else:
+            now_mono = time.monotonic()
+            with _PLAN_CACHE_LOCK:
+                cached_local = _PLAN_ENTITLEMENTS_CACHE.get(plan_key)
+                if cached_local and cached_local[0] > now_mono:
+                    return {k: v.model_copy() for k, v in cached_local[1].items()}
 
-        # 2. Query dynamic Supabase plan_entitlements table
-        sb = get_supabase()
-        if sb:
-            try:
-                res = (
-                    sb.from_("plan_entitlements")
-                    .select("feature_key, access_level, limit_value, subscription_plans!inner(code)")
-                    .eq("subscription_plans.code", plan_key)
-                    .execute()
+        def _load_plan_entitlements() -> Dict[str, EntitlementDetailDTO]:
+            now_mono = time.monotonic()
+            sb = get_supabase()
+            if sb:
+                try:
+                    res = (
+                        sb.from_("plan_entitlements")
+                        .select("feature_key, access_level, limit_value, subscription_plans!inner(code)")
+                        .eq("subscription_plans.code", plan_key)
+                        .execute()
+                    )
+                    if res.data and len(res.data) > 0:
+                        entitlements: Dict[str, EntitlementDetailDTO] = {}
+                        for row in res.data:
+                            fk = row.get("feature_key")
+                            if not fk:
+                                continue
+                            try:
+                                acc = AccessLevel(row.get("access_level", "none"))
+                            except Exception:
+                                logger.warning(f"Invalid access_level '{row.get('access_level')}' for feature '{fk}', failing closed to none.")
+                                acc = AccessLevel.NONE
+                            lim = row.get("limit_value")
+                            if isinstance(lim, int) and lim < 0:
+                                lim = 0
+                            canonical_base = DEFAULT_PREMIUM_ENTITLEMENTS if is_premium else DEFAULT_FREE_ENTITLEMENTS
+                            if not is_premium and lim is None and fk in (FeatureKey.AI_MENTOR.value, FeatureKey.ROADMAPS.value):
+                                lim = canonical_base[fk].limit
+                            entitlements[fk] = EntitlementDetailDTO(access=acc, limit=lim)
+
+                        canonical_base = DEFAULT_PREMIUM_ENTITLEMENTS if is_premium else DEFAULT_FREE_ENTITLEMENTS
+                        for k in FeatureKey:
+                            if k.value not in entitlements:
+                                entitlements[k.value] = canonical_base[k.value].model_copy()
+
+                        if get_redis_client() is not None:
+                            set_json(
+                                redis_key,
+                                SubscriptionService._serialize_entitlements(entitlements),
+                                ttl_seconds=int(_PLAN_ENTITLEMENTS_CACHE_TTL),
+                            )
+                        else:
+                            with _PLAN_CACHE_LOCK:
+                                _PLAN_ENTITLEMENTS_CACHE[plan_key] = (now_mono + _PLAN_ENTITLEMENTS_CACHE_TTL, entitlements)
+                        return entitlements
+                except Exception as e:
+                    logger.warning(f"Failed to query plan_entitlements for {plan_key}: {e}")
+
+            fallback = {k: v.model_copy() for k, v in (DEFAULT_PREMIUM_ENTITLEMENTS if is_premium else DEFAULT_FREE_ENTITLEMENTS).items()}
+            if get_redis_client() is not None:
+                set_json(
+                    redis_key,
+                    SubscriptionService._serialize_entitlements(fallback),
+                    ttl_seconds=60,
                 )
-                if res.data and len(res.data) > 0:
-                    entitlements: Dict[str, EntitlementDetailDTO] = {}
-                    for row in res.data:
-                        fk = row.get("feature_key")
-                        if not fk:
-                            continue
-                        try:
-                            acc = AccessLevel(row.get("access_level", "none"))
-                        except Exception:
-                            logger.warning(f"Invalid access_level '{row.get('access_level')}' for feature '{fk}', failing closed to none.")
-                            acc = AccessLevel.NONE
-                        lim = row.get("limit_value")
-                        if isinstance(lim, int) and lim < 0:
-                            lim = 0
-                        entitlements[fk] = EntitlementDetailDTO(access=acc, limit=lim)
+            else:
+                with _PLAN_CACHE_LOCK:
+                    _PLAN_ENTITLEMENTS_CACHE[plan_key] = (now_mono + 60.0, fallback)
+            return fallback
 
-                    # Ensure all 7 canonical feature keys are present; fill missing keys with safe defaults
-                    canonical_base = DEFAULT_PREMIUM_ENTITLEMENTS if is_premium else DEFAULT_FREE_ENTITLEMENTS
-                    for k in FeatureKey:
-                        if k.value not in entitlements:
-                            entitlements[k.value] = canonical_base[k.value].model_copy()
-
-                    _PLAN_ENTITLEMENTS_CACHE[plan_key] = (now_mono + _PLAN_ENTITLEMENTS_CACHE_TTL, entitlements)
-                    return {k: v.model_copy() for k, v in entitlements.items()}
-            except Exception as e:
-                logger.warning(f"Failed to query plan_entitlements for {plan_key}: {e}")
-
-        # Fallback to canonical in-memory dictionary
-        fallback = {k: v.model_copy() for k, v in (DEFAULT_PREMIUM_ENTITLEMENTS if is_premium else DEFAULT_FREE_ENTITLEMENTS).items()}
-        _PLAN_ENTITLEMENTS_CACHE[plan_key] = (now_mono + 60.0, fallback)
-        return fallback
+        resolved_map = run_singleflight(f"plan_entitlements:{plan_key}", _load_plan_entitlements)
+        return {k: v.model_copy() for k, v in resolved_map.items()}
 
     @staticmethod
     def has_feature_access(user_id: str, feature_key: str) -> bool:

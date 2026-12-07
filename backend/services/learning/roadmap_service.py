@@ -9,14 +9,14 @@ with 5-tier fallback when Groq is unavailable.
 import json
 import logging
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from backend.services.learning.content_guard import _validate_skill_query
 
 logger = logging.getLogger(__name__)
 
 
 class RoadmapRequest(BaseModel):
-    skill: str
+    skill: str = Field(..., min_length=1, max_length=200)
     # user_id intentionally excluded — roadmap generation is not user-specific
 
 

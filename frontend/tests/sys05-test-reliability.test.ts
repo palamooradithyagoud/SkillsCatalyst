@@ -82,33 +82,39 @@ describe("SYS-05: Test Reliability & Clean-Environment Initialization Suite", ()
     });
 
     it("preserves correct client receiver 'this' during method calls", () => {
-      let receiverCaptured: any = null;
+      let receiverCaptured: unknown = null;
+      const captureReceiver = (ctx: unknown) => {
+        receiverCaptured = ctx;
+      };
       const mockClient = {
-        customMethod(this: any, arg: string) {
-          receiverCaptured = this;
+        customMethod(this: unknown, arg: string) {
+          captureReceiver(this);
           return `handled_${arg}`;
         },
-      } as any;
+      } as Record<string, unknown>;
 
-      setClientInstance(mockClient);
+      setClientInstance(mockClient as unknown as Parameters<typeof setClientInstance>[0]);
 
-      const result = (supabase as any).customMethod("test_call");
+      const result = (supabase as unknown as { customMethod: (a: string) => string }).customMethod("test_call");
       assert.strictEqual(result, "handled_test_call");
       assert.strictEqual(receiverCaptured, mockClient, "method must be invoked with client as this");
     });
 
     it("evaluates client getters with client as the receiver", () => {
-      let getterReceiver: any = null;
+      let getterReceiver: unknown = null;
+      const captureGetterReceiver = (ctx: unknown) => {
+        getterReceiver = ctx;
+      };
       const mockClient = {
         get customGetter() {
-          getterReceiver = this;
+          captureGetterReceiver(this);
           return "getter_value";
         },
-      } as any;
+      };
 
-      setClientInstance(mockClient);
+      setClientInstance(mockClient as unknown as Parameters<typeof setClientInstance>[0]);
 
-      const val = (supabase as any).customGetter;
+      const val = (supabase as unknown as { customGetter: string }).customGetter;
       assert.strictEqual(val, "getter_value");
       assert.strictEqual(getterReceiver, mockClient, "getter must evaluate with client as receiver");
     });

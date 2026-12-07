@@ -199,9 +199,7 @@ const GlowCursor = ({
 }: GlowCursorProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef<GlowCursorConfig>({} as GlowCursorConfig);
-
-  propsRef.current = {
+  const latestConfig: GlowCursorConfig = {
     color,
     secondaryColor,
     trailLength,
@@ -222,6 +220,31 @@ const GlowCursor = ({
     blendMode,
     enabled
   };
+  const propsRef = useRef<GlowCursorConfig>(latestConfig);
+
+  useEffect(() => {
+    propsRef.current = {
+      color,
+      secondaryColor,
+      trailLength,
+      trailWidth,
+      trailTaper,
+      followSpeed,
+      glowIntensity,
+      glowSpread,
+      hotspot,
+      brightness,
+      opacity,
+      pulseSpeed,
+      noiseStrength,
+      idleFade,
+      idleTimeout,
+      fadeDuration,
+      maxDevicePixelRatio,
+      blendMode,
+      enabled
+    };
+  });
 
   useEffect(() => {
     const container = containerRef.current;

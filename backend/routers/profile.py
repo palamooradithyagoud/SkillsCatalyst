@@ -10,6 +10,7 @@ from pydantic import BaseModel
 import httpx
 from backend.services.supabase_service import get_supabase
 from backend.services.auth_service import get_current_user_id, is_valid_uuid, get_optional_user_id
+from backend.services.rate_limiter import enforce_rate_limit
 from backend.services.validation_service import (
     validate_username,
     normalize_username,
@@ -401,12 +402,98 @@ async def _extract_hackerrank(input_val: str) -> Dict[str, Any]:
     if not handle:
         return {"configured": False}
 
+    url = f"https://www.hackerrank.com/profile/{handle}"
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", handle):
+        return {
+            "configured": False,
+            "verified": False,
+            "username": handle,
+            "url": url,
+            "badge": "Invalid Handle",
+            "summary": "Enter a valid HackerRank username",
+        }
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/html;q=0.9",
+    }
+    profile_api_url = f"https://www.hackerrank.com/rest/contests/master/hackers/{handle}/profile"
+    badges_api_url = f"https://www.hackerrank.com/rest/hackers/{handle}/badges"
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            resp = await client.get(profile_api_url, headers=headers)
+            if resp.status_code == 404:
+                return {
+                    "configured": False,
+                    "verified": False,
+                    "username": handle,
+                    "url": url,
+                    "badge": "Not Found",
+                    "summary": f"HackerRank profile @{handle} not found",
+                }
+            if resp.status_code == 200:
+                payload = resp.json() if resp.content else {}
+                model = payload.get("model") if isinstance(payload, dict) else None
+                if isinstance(model, dict) and model:
+                    real_handle = model.get("username") or handle
+                    badges_count = 0
+                    total_stars = 0
+                    total_solved = 0
+                    try:
+                        badges_resp = await client.get(badges_api_url, headers=headers)
+                        if badges_resp.status_code == 200:
+                            badges_payload = badges_resp.json() if badges_resp.content else {}
+                            models = badges_payload.get("models") if isinstance(badges_payload, dict) else []
+                            if isinstance(models, list):
+                                badges_count = len(models)
+                                total_stars = sum(
+                                    int(b.get("stars") or 0) for b in models if isinstance(b, dict)
+                                )
+                                total_solved = sum(
+                                    int(b.get("solved") or 0) for b in models if isinstance(b, dict)
+                                )
+                    except Exception:
+                        pass
+
+                    badge_label = f"{total_stars}★ Badges" if total_stars > 0 else "Verified"
+                    summary = (
+                        f"{badges_count} Badges | {total_stars}★ | {total_solved} Solved"
+                        if (badges_count or total_stars or total_solved)
+                        else f"Verified @{real_handle}"
+                    )
+                    return {
+                        "configured": True,
+                        "verified": True,
+                        "username": real_handle,
+                        "url": f"https://www.hackerrank.com/profile/{real_handle}",
+                        "badges_count": badges_count,
+                        "total_stars": total_stars,
+                        "total_solved": total_solved,
+                        "badge": badge_label,
+                        "summary": summary,
+                    }
+
+            page_resp = await client.get(url, headers=headers)
+            if page_resp.status_code == 404:
+                return {
+                    "configured": False,
+                    "verified": False,
+                    "username": handle,
+                    "url": url,
+                    "badge": "Not Found",
+                    "summary": f"HackerRank profile @{handle} not found",
+                }
+    except Exception as e:
+        logger.warning(f"HackerRank verification error for {handle}: {type(e).__name__}")
+
     return {
         "configured": True,
+        "verified": False,
         "username": handle,
-        "url": f"https://www.hackerrank.com/profile/{handle}",
-        "badge": "Connected",
-        "summary": f"Linked @{handle}"
+        "url": url,
+        "badge": "Unverified",
+        "summary": f"Profile link saved (@{handle} — live sync unavailable)",
     }
 
 
@@ -1182,7 +1269,7 @@ def update_certificate_identity_endpoint(
 
 
 
-@router.post("/coding")
+@router.post("/coding", dependencies=[Depends(enforce_rate_limit(max_requests=10))])
 async def save_coding_profiles(
     body: CodingProfilesInputModel,
     current_user_id: str = Depends(get_current_user_id)

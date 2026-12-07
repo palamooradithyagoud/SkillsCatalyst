@@ -44,12 +44,30 @@ def is_authoritative_owner(user_id: Optional[str]) -> bool:
     return str(user_id).strip().lower() == str(OWNER_USER_ID).strip().lower()
 
 
+USER_ROLE_CACHE_TTL = 300
+
+
+def _make_user_role_cache_key(user_id: str) -> str:
+    return f"user:role:v1:{str(user_id).strip()}"
+
+
+def invalidate_user_role_cache(user_id: str) -> None:
+    """Clears cached resolved role across workers when owner grants or revokes privileges."""
+    if not user_id:
+        return
+    try:
+        from backend.services.cache_service import delete_key
+        delete_key(_make_user_role_cache_key(user_id))
+    except Exception:
+        pass
+
+
 def get_user_role(user_id: str, supa_user: Any = None) -> str:
     """
     Authoritative Role Resolution:
     1. If user_id matches configured OWNER_USER_ID -> returns 'owner'.
-    2. Reads server-controlled app_metadata.role from Supabase Auth (encoded in JWT).
-    3. Fallback: reads public.profiles.role if populated.
+    2. Reads server-controlled app_metadata.role from Supabase Auth (encoded in JWT) with zero DB I/O.
+    3. Checks Redis cache (TTL 300s, singleflight) before falling back to public.profiles.role.
     4. Anti-Privilege Escalation:
        If an account that does NOT match OWNER_USER_ID has 'owner' string in profile or app_metadata,
        it is strictly rejected and downgraded to 'student'.
@@ -62,7 +80,7 @@ def get_user_role(user_id: str, supa_user: Any = None) -> str:
     if is_authoritative_owner(user_id):
         return "owner"
 
-    resolved_role = "student"
+    resolved_role: Optional[str] = None
 
     # 1. Authoritative check: app_metadata.role in Supabase Auth JWT
     if supa_user:
@@ -73,18 +91,34 @@ def get_user_role(user_id: str, supa_user: Any = None) -> str:
         if isinstance(app_meta, dict) and app_meta.get("role"):
             resolved_role = str(app_meta["role"]).strip().lower()
 
-    # 2. Check public.profiles.role if JWT does not specify role
-    if resolved_role == "student":
-        sb = get_supabase()
-        if sb and user_id:
-            try:
-                res = sb.from_("profiles").select("role").eq("id", user_id).execute()
-                if res.data and len(res.data) > 0:
-                    db_role = res.data[0].get("role")
-                    if db_role and str(db_role).strip():
-                        resolved_role = str(db_role).strip().lower()
-            except Exception as e:
-                logger.debug(f"profiles role query notice: {e}")
+    # 2. Check shared Redis cache & coalesce fallback public.profiles.role query
+    if not resolved_role:
+        from backend.services.cache_service import get_redis_client, get_json, set_json, run_singleflight
+        role_cache_key = _make_user_role_cache_key(user_id)
+        redis_active = get_redis_client() is not None
+        if redis_active:
+            cached_role = get_json(role_cache_key)
+            if isinstance(cached_role, str) and cached_role:
+                resolved_role = cached_role
+
+        if not resolved_role:
+            def _fetch_profile_role() -> str:
+                db_resolved = "student"
+                sb = get_supabase()
+                if sb and user_id:
+                    try:
+                        res = sb.from_("profiles").select("role").eq("id", user_id).execute()
+                        if res.data and len(res.data) > 0:
+                            db_role = res.data[0].get("role")
+                            if db_role and str(db_role).strip():
+                                db_resolved = str(db_role).strip().lower()
+                    except Exception as e:
+                        logger.debug(f"profiles role query notice: {e}")
+                if redis_active:
+                    set_json(role_cache_key, db_resolved, ttl_seconds=USER_ROLE_CACHE_TTL)
+                return db_resolved
+
+            resolved_role = run_singleflight(f"user_role:{user_id}", _fetch_profile_role)
 
     # Anti-Privilege Escalation: Non-owner IDs cannot claim owner status
     if resolved_role == "owner" and not is_authoritative_owner(user_id):
@@ -249,21 +283,28 @@ def verify_jwt_token(token: str) -> Dict[str, Any]:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Validate audience if claim exists in token
+    # Validate audience and role strictly (reject Supabase 'anon' tokens)
     if "aud" in decoded:
         aud = decoded["aud"]
-        if isinstance(aud, str) and aud not in ("authenticated", "anon"):
+        if isinstance(aud, str) and aud != "authenticated":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid token audience.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        elif isinstance(aud, list) and not any(a in ("authenticated", "anon") for a in aud):
+        elif isinstance(aud, list) and "authenticated" not in aud:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid token audience.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+
+    if str(decoded.get("role") or "").strip().lower() == "anon":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Anonymous tokens are not permitted for authenticated endpoints.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     # Validate issuer if claim exists in token and SUPABASE_URL configured
     if "iss" in decoded and SUPABASE_URL:
@@ -314,9 +355,12 @@ def require_authenticated_user(
             if is_owner:
                 role = "owner"
 
-            # Lazy import to avoid circular dependency
-            from backend.services.permission_service import get_user_permissions
-            perms = get_user_permissions(u_id)
+            # Lazy import to avoid circular dependency; skip admin_permissions DB lookup for normal students
+            if is_owner or role in ("admin", "editor", "moderator"):
+                from backend.services.permission_service import get_user_permissions
+                perms = get_user_permissions(u_id)
+            else:
+                perms = []
 
             return {
                 "user_id": u_id,
@@ -510,19 +554,13 @@ def sanitize_or_generate_guest_id(raw_session_id: Optional[str]) -> Tuple[str, s
     if raw_session_id and isinstance(raw_session_id, str):
         cleaned = raw_session_id.strip()
         if cleaned not in ("undefined", "null", "", "guest_session_default"):
-            # 1. Verify signed HMAC guest token
+            # 1. Verify signed HMAC guest token strictly (rejects arbitrary unsigned guest_* strings)
             if "." in cleaned and cleaned.startswith("guest_"):
                 raw_id = _verify_guest_id(cleaned)
                 if raw_id:
                     return raw_id, cleaned
 
-            # 2. Legacy guest token support (backward compatibility for active guest sessions)
-            # CLEANUP_PHASE_3: In Phase 3 after all active clients have migrated, remove unsigned legacy token support.
-            if cleaned.startswith("guest_") and _SAFE_GUEST_REGEX.match(cleaned):
-                signed_token = _sign_guest_id(cleaned)
-                return cleaned, signed_token
-
-            # 3. Unauthenticated raw UUID attempt — namespace to guest to prevent IDOR spoofing
+            # 2. Unauthenticated raw UUID attempt — namespace to guest to prevent IDOR spoofing
             if _UUID_REGEX.match(cleaned):
                 namespaced_guest_hex = f"guest_{cleaned.replace('-', '')[:24]}"
                 signed_token = _sign_guest_id(namespaced_guest_hex)

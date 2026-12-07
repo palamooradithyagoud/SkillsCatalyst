@@ -336,7 +336,7 @@ export default function MoodCalendarWidget() {
       }
     }
     return map;
-  }, [weeklyData?.logs]);
+  }, [weeklyData]);
 
   // Current mood for selected date
   const selectedDateMood = moodMap.get(selectedDateStr) || null;
@@ -358,7 +358,7 @@ export default function MoodCalendarWidget() {
 
       if (previous) {
         const existingIdx = previous.logs.findIndex((l) => l.log_date === selectedDateStr);
-        let updatedLogs = [...previous.logs];
+        const updatedLogs = [...previous.logs];
         if (existingIdx >= 0) {
           updatedLogs[existingIdx] = { ...updatedLogs[existingIdx], mood: newMood };
         } else {

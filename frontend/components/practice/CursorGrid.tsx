@@ -74,10 +74,7 @@ const CursorGrid = ({
 }: CursorGridProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef<GridConfig>({} as GridConfig);
-  const wakeRef = useRef<(() => void) | null>(null);
-
-  propsRef.current = {
+  const propsRef = useRef<GridConfig>({
     cellSize,
     color,
     radius,
@@ -90,8 +87,27 @@ const CursorGrid = ({
     gridOpacity,
     cellRadius,
     clickPulse,
-    pulseSpeed
-  };
+    pulseSpeed,
+  });
+  const wakeRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    propsRef.current = {
+      cellSize,
+      color,
+      radius,
+      falloff,
+      holdTime,
+      fadeDuration,
+      lineWidth,
+      maxOpacity,
+      fillOpacity,
+      gridOpacity,
+      cellRadius,
+      clickPulse,
+      pulseSpeed,
+    };
+  });
 
   useEffect(() => {
     const container = containerRef.current;

@@ -79,24 +79,24 @@ export default function TermsConditionsPage() {
             <h2 className="text-xl sm:text-2xl font-black text-black">2. Single-Learner License &amp; Permitted Use</h2>
             <p>
               SkillsCatalyst grants you a personal, non-exclusive, non-transferable, revocable license to access our
-              structured curriculum, interactive code sandboxes, and interview resources solely for your personal,
+              structured curriculum, coding practice sheets, and interview resources solely for your personal,
               non-commercial educational growth.
             </p>
             <p className="font-bold text-black">You agree NOT to:</p>
             <ul className="list-disc pl-5 space-y-1.5 text-neutral-700">
               <li>Share your account credentials with multiple individuals or third parties.</li>
               <li>Deploy automated bots, spiders, or scrapers to extract curriculum text, roadmaps, or question banks.</li>
-              <li>Reverse engineer, decompile, or disassemble our sandboxed code evaluation infrastructure.</li>
+              <li>Reverse engineer, decompile, or disassemble our evaluation and scoring infrastructure.</li>
               <li>Attempt to bypass access controls, rate limiters, or certificate verification protocols.</li>
             </ul>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-black text-black">3. Code Sandbox &amp; AI Acceptable Use</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-black">3. AI Mentor &amp; Acceptable Use</h2>
             <p>
-              Our interactive compiler and AI interview mentor are provided to help learners develop genuine engineering competency.
-              You agree not to use the sandbox to execute malicious code, crypto-miners, port scanners, denial-of-service scripts,
-              or any processes that breach server security. Violations result in immediate and permanent account termination.
+              Our practice arena and AI career mentor are provided to help learners develop genuine engineering competency.
+              You agree not to submit malicious payloads, automated abuse traffic, prompt-injection attacks,
+              or any requests intended to compromise platform security. Violations result in immediate and permanent account termination.
             </p>
           </section>
 

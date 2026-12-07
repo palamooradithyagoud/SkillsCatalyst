@@ -207,7 +207,7 @@ class PlanAdminService:
             logger.error(f"Error creating subscription plan: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to create subscription plan: {str(e)}",
+                detail="Failed to create subscription plan. Please try again later.",
             )
 
     @staticmethod

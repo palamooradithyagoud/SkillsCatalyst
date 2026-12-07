@@ -167,7 +167,6 @@ export default function RoadmapDetailHero({ roadmap }: RoadmapDetailHeroProps) {
                   src={roadmap.imageSrc}
                   alt={roadmap.imageAlt}
                   fill
-                  unoptimized
                   priority
                   sizes="(max-width: 640px) 190px, 240px"
                   className="object-contain object-center drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"

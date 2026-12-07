@@ -4,6 +4,7 @@ Service layer for SkillBits: handling creation, updates, publish validation,
 lifecycle transitions (draft/published/archived), and relational skill links.
 """
 
+import asyncio
 import logging
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
@@ -268,7 +269,7 @@ def create_skillbit(data: CreateSkillBitRequest, user_id: str) -> Dict[str, Any]
         logger.error(f"Error creating SkillBit: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create SkillBit: {str(e)}",
+            detail="Failed to create SkillBit.",
         )
 
 
@@ -363,7 +364,7 @@ def update_skillbit(skillbit_id: str, data: UpdateSkillBitRequest) -> Dict[str, 
             logger.error(f"Error updating SkillBit {skillbit_id}: {e}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to update SkillBit: {str(e)}",
+                detail="Failed to update SkillBit.",
             )
 
     # 3. Handle skill_ids replacement if explicitly provided
@@ -425,7 +426,7 @@ def publish_skillbit(skillbit_id: str) -> Dict[str, Any]:
         logger.error(f"Error publishing SkillBit {skillbit_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to publish SkillBit: {str(e)}",
+            detail="Failed to publish SkillBit.",
         )
 
 
@@ -463,7 +464,7 @@ def archive_skillbit(skillbit_id: str) -> Dict[str, Any]:
         logger.error(f"Error archiving SkillBit {skillbit_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to archive SkillBit: {str(e)}",
+            detail="Failed to archive SkillBit.",
         )
 
 
@@ -577,7 +578,7 @@ def get_admin_skillbits(
         logger.error(f"Failed to list admin SkillBits: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve SkillBits: {str(e)}",
+            detail="Failed to retrieve SkillBits.",
         )
 
 
@@ -615,7 +616,7 @@ def unpublish_skillbit(skillbit_id: str) -> Dict[str, Any]:
         logger.error(f"Error unpublishing SkillBit {skillbit_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to unpublish SkillBit: {str(e)}",
+            detail="Failed to unpublish SkillBit.",
         )
 
 
@@ -652,7 +653,7 @@ def restore_skillbit(skillbit_id: str) -> Dict[str, Any]:
         logger.error(f"Error restoring SkillBit {skillbit_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to restore SkillBit: {str(e)}",
+            detail="Failed to restore SkillBit.",
         )
 
 
@@ -707,7 +708,7 @@ def get_student_skillbits(
         logger.error(f"Failed to list student SkillBits: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve SkillBits: {str(e)}",
+            detail="Failed to retrieve SkillBits.",
         )
 
         logger.error(f"Failed to list student SkillBits: {e}")
@@ -757,7 +758,7 @@ async def request_direct_upload(skillbit_id: str, cors_origin: Optional[str] = N
             detail="Database service unavailable",
         )
 
-    existing = get_admin_skillbit_by_id(skillbit_id)
+    existing = await asyncio.to_thread(get_admin_skillbit_by_id, skillbit_id)
     if not existing:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -776,7 +777,9 @@ async def request_direct_upload(skillbit_id: str, cors_origin: Optional[str] = N
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     try:
-        sb.from_("skillbits").update(update_payload).eq("id", skillbit_id).execute()
+        await asyncio.to_thread(
+            lambda: sb.from_("skillbits").update(update_payload).eq("id", skillbit_id).execute()
+        )
     except Exception as e:
         logger.error(f"Failed to save upload session for SkillBit {skillbit_id}: {e}")
         raise HTTPException(
@@ -803,7 +806,7 @@ async def sync_video_status(skillbit_id: str) -> Dict[str, Any]:
             detail="Database service unavailable",
         )
 
-    existing = get_admin_skillbit_by_id(skillbit_id)
+    existing = await asyncio.to_thread(get_admin_skillbit_by_id, skillbit_id)
     if not existing:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -828,6 +831,9 @@ async def sync_video_status(skillbit_id: str) -> Dict[str, Any]:
 
     from backend.services import video_service
 
+    def _update_skillbit_row(fields: Dict[str, Any]) -> None:
+        sb.from_("skillbits").update(fields).eq("id", skillbit_id).execute()
+
     # Step A: If we have upload_id and need asset_id
     if upload_id and not asset_id:
         try:
@@ -837,14 +843,14 @@ async def sync_video_status(skillbit_id: str) -> Dict[str, Any]:
 
             if upload_status_val == "errored":
                 curr_status = "ERROR"
-                sb.from_("skillbits").update({"video_status": "ERROR"}).eq("id", skillbit_id).execute()
+                await asyncio.to_thread(_update_skillbit_row, {"video_status": "ERROR"})
             elif new_asset_id:
                 asset_id = new_asset_id
                 curr_status = "PROCESSING"
-                sb.from_("skillbits").update({
-                    "video_asset_id": asset_id,
-                    "video_status": "PROCESSING",
-                }).eq("id", skillbit_id).execute()
+                await asyncio.to_thread(
+                    _update_skillbit_row,
+                    {"video_asset_id": asset_id, "video_status": "PROCESSING"},
+                )
         except Exception as e:
             logger.warning(f"Error querying Mux upload {upload_id}: {e}")
 
@@ -866,19 +872,22 @@ async def sync_video_status(skillbit_id: str) -> Dict[str, Any]:
                     except (ValueError, TypeError):
                         pass
 
-                sb.from_("skillbits").update({
-                    "video_status": "READY",
-                    "playback_id": playback_id,
-                    "duration_seconds": duration,
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }).eq("id", skillbit_id).execute()
+                await asyncio.to_thread(
+                    _update_skillbit_row,
+                    {
+                        "video_status": "READY",
+                        "playback_id": playback_id,
+                        "duration_seconds": duration,
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
 
             elif asset_status == "errored":
                 curr_status = "ERROR"
-                sb.from_("skillbits").update({"video_status": "ERROR"}).eq("id", skillbit_id).execute()
+                await asyncio.to_thread(_update_skillbit_row, {"video_status": "ERROR"})
             elif asset_status == "preparing":
                 curr_status = "PROCESSING"
-                sb.from_("skillbits").update({"video_status": "PROCESSING"}).eq("id", skillbit_id).execute()
+                await asyncio.to_thread(_update_skillbit_row, {"video_status": "PROCESSING"})
         except Exception as e:
             logger.warning(f"Error querying Mux asset {asset_id}: {e}")
 
@@ -934,129 +943,132 @@ async def process_mux_webhook(raw_body: bytes, signature_header: Optional[str]) 
     if not sb:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database service unavailable.")
 
-    # 3. Idempotency Check
-    try:
-        existing_evt = sb.from_("mux_webhook_events").select("id, processing_status").eq("event_id", event_id).execute()
-        if existing_evt.data and len(existing_evt.data) > 0:
-            status_val = existing_evt.data[0].get("processing_status")
-            if status_val == "processed":
-                logger.info(f"Mux webhook event {event_id} already processed. Skipping idempotently.")
-                return {"success": True, "status": "already_processed", "event_id": event_id}
-    except Exception as e:
-        logger.warning(f"Error querying mux_webhook_events: {e}")
+    def _process_mux_webhook_sync() -> Dict[str, Any]:
+        # 3. Idempotency Check
+        try:
+            existing_evt = sb.from_("mux_webhook_events").select("id, processing_status").eq("event_id", event_id).execute()
+            if existing_evt.data and len(existing_evt.data) > 0:
+                status_val = existing_evt.data[0].get("processing_status")
+                if status_val == "processed":
+                    logger.info(f"Mux webhook event {event_id} already processed. Skipping idempotently.")
+                    return {"success": True, "status": "already_processed", "event_id": event_id}
+        except Exception as e:
+            logger.warning(f"Error querying mux_webhook_events: {e}")
 
-    passthrough = event_data.get("passthrough") or ""
-    skillbit_id = None
-    if passthrough:
-        skillbit_id = str(passthrough).strip()
+        passthrough = event_data.get("passthrough") or ""
+        skillbit_id = None
+        if passthrough:
+            skillbit_id = str(passthrough).strip()
 
-    if not skillbit_id and event_type.startswith("video.upload."):
-        upload_id = event_data.get("id")
-        if upload_id:
-            try:
-                sb_res = sb.from_("skillbits").select("id").eq("mux_upload_id", upload_id).execute()
-                if sb_res.data and len(sb_res.data) > 0:
-                    skillbit_id = str(sb_res.data[0]["id"])
-            except Exception:
-                pass
-
-    # Record event in processing state
-    try:
-        sb.from_("mux_webhook_events").upsert({
-            "event_id": event_id,
-            "event_type": event_type,
-            "skillbit_id": skillbit_id,
-            "processing_status": "processing",
-            "payload_summary": {
-                "type": event_type,
-                "asset_id": event_data.get("asset_id") or event_data.get("id"),
-            },
-        }, on_conflict="event_id").execute()
-    except Exception as e:
-        logger.warning(f"Could not insert mux_webhook_events: {e}")
-
-    # 4. Handle Lifecycle
-    try:
-        if event_type == "video.upload.asset_created":
-            asset_id = event_data.get("asset_id")
+        if not skillbit_id and event_type.startswith("video.upload."):
             upload_id = event_data.get("id")
-            if asset_id:
-                query = sb.from_("skillbits").update({
-                    "video_asset_id": asset_id,
-                    "video_status": "PROCESSING",
+            if upload_id:
+                try:
+                    sb_res = sb.from_("skillbits").select("id").eq("mux_upload_id", upload_id).execute()
+                    if sb_res.data and len(sb_res.data) > 0:
+                        skillbit_id = str(sb_res.data[0]["id"])
+                except Exception:
+                    pass
+
+        # Record event in processing state
+        try:
+            sb.from_("mux_webhook_events").upsert({
+                "event_id": event_id,
+                "event_type": event_type,
+                "skillbit_id": skillbit_id,
+                "processing_status": "processing",
+                "payload_summary": {
+                    "type": event_type,
+                    "asset_id": event_data.get("asset_id") or event_data.get("id"),
+                },
+            }, on_conflict="event_id").execute()
+        except Exception as e:
+            logger.warning(f"Could not insert mux_webhook_events: {e}")
+
+        # 4. Handle Lifecycle
+        try:
+            if event_type == "video.upload.asset_created":
+                asset_id = event_data.get("asset_id")
+                upload_id = event_data.get("id")
+                if asset_id:
+                    query = sb.from_("skillbits").update({
+                        "video_asset_id": asset_id,
+                        "video_status": "PROCESSING",
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    })
+                    if skillbit_id:
+                        query.eq("id", skillbit_id).execute()
+                    elif upload_id:
+                        query.eq("mux_upload_id", upload_id).execute()
+
+            elif event_type == "video.asset.ready":
+                asset_id = event_data.get("id")
+                playback_id = video_service.extract_playback_id(event_data)
+                duration_raw = event_data.get("duration")
+                duration_seconds = None
+                if duration_raw is not None:
+                    try:
+                        duration_seconds = int(round(float(duration_raw)))
+                    except (ValueError, TypeError):
+                        pass
+
+                update_dict: Dict[str, Any] = {
+                    "video_status": "READY",
                     "updated_at": datetime.now(timezone.utc).isoformat(),
-                })
+                }
+                if playback_id:
+                    update_dict["playback_id"] = playback_id
+                if duration_seconds is not None:
+                    update_dict["duration_seconds"] = duration_seconds
+                if asset_id:
+                    update_dict["video_asset_id"] = asset_id
+
+                query = sb.from_("skillbits").update(update_dict)
                 if skillbit_id:
                     query.eq("id", skillbit_id).execute()
+                elif asset_id:
+                    query.eq("video_asset_id", asset_id).execute()
+
+            elif event_type in ("video.asset.errored", "video.upload.errored", "video.upload.cancelled"):
+                asset_id = event_data.get("id") or event_data.get("asset_id")
+                upload_id = event_data.get("id")
+                update_dict = {
+                    "video_status": "ERROR",
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+                query = sb.from_("skillbits").update(update_dict)
+                if skillbit_id:
+                    query.eq("id", skillbit_id).execute()
+                elif asset_id:
+                    query.eq("video_asset_id", asset_id).execute()
                 elif upload_id:
                     query.eq("mux_upload_id", upload_id).execute()
 
-        elif event_type == "video.asset.ready":
-            asset_id = event_data.get("id")
-            playback_id = video_service.extract_playback_id(event_data)
-            duration_raw = event_data.get("duration")
-            duration_seconds = None
-            if duration_raw is not None:
-                try:
-                    duration_seconds = int(round(float(duration_raw)))
-                except (ValueError, TypeError):
-                    pass
+            # Mark completed
+            try:
+                sb.from_("mux_webhook_events").update({
+                    "processing_status": "processed",
+                    "processed_at": datetime.now(timezone.utc).isoformat(),
+                }).eq("event_id", event_id).execute()
+            except Exception as e:
+                logger.warning(f"Could not mark mux_webhook_events as processed: {e}")
 
-            update_dict: Dict[str, Any] = {
-                "video_status": "READY",
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-            if playback_id:
-                update_dict["playback_id"] = playback_id
-            if duration_seconds is not None:
-                update_dict["duration_seconds"] = duration_seconds
-            if asset_id:
-                update_dict["video_asset_id"] = asset_id
+            return {"success": True, "event_id": event_id, "type": event_type}
 
-            query = sb.from_("skillbits").update(update_dict)
-            if skillbit_id:
-                query.eq("id", skillbit_id).execute()
-            elif asset_id:
-                query.eq("video_asset_id", asset_id).execute()
-
-        elif event_type in ("video.asset.errored", "video.upload.errored", "video.upload.cancelled"):
-            asset_id = event_data.get("id") or event_data.get("asset_id")
-            upload_id = event_data.get("id")
-            update_dict = {
-                "video_status": "ERROR",
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-            query = sb.from_("skillbits").update(update_dict)
-            if skillbit_id:
-                query.eq("id", skillbit_id).execute()
-            elif asset_id:
-                query.eq("video_asset_id", asset_id).execute()
-            elif upload_id:
-                query.eq("mux_upload_id", upload_id).execute()
-
-        # Mark completed
-        try:
-            sb.from_("mux_webhook_events").update({
-                "processing_status": "processed",
-                "processed_at": datetime.now(timezone.utc).isoformat(),
-            }).eq("event_id", event_id).execute()
         except Exception as e:
-            logger.warning(f"Could not mark mux_webhook_events as processed: {e}")
+            logger.error(f"Error handling Mux webhook {event_id}: {e}")
+            try:
+                sb.from_("mux_webhook_events").update({
+                    "processing_status": "failed",
+                }).eq("event_id", event_id).execute()
+            except Exception:
+                pass
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Webhook processing error.",
+            )
 
-        return {"success": True, "event_id": event_id, "type": event_type}
-
-    except Exception as e:
-        logger.error(f"Error handling Mux webhook {event_id}: {e}")
-        try:
-            sb.from_("mux_webhook_events").update({
-                "processing_status": "failed",
-            }).eq("event_id", event_id).execute()
-        except Exception:
-            pass
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Webhook processing error: {str(e)}",
-        )
+    return await asyncio.to_thread(_process_mux_webhook_sync)
 
 
 # ── Step 4: Student Video Learning Progress Service ───────────────────────────

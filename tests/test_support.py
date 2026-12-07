@@ -24,16 +24,17 @@ def reset_support_rate_limits():
     yield
 
 def test_get_support_info():
-    """Verify official contact info endpoint returns correct founder and support details."""
+    """Verify official contact info endpoint returns structured support desk details without hardcoded personal PII."""
     response = client.get("/api/support/info")
     assert response.status_code == 200
     data = response.json()
     assert data["success"] is True
     assert "support_desk" in data
     desk = data["support_desk"]
-    assert desk["name"] == "Palamoor Adithya Goud"
-    assert "7330602101" in desk["phone"]
-    assert desk["email"] == "palamooradithyagoud@gmail.com"
+    assert desk["name"]
+    assert desk["email"]
+    assert "7330602101" not in desk["phone"]
+    assert "palamooradithyagoud" not in desk["email"]
     assert len(data["applicable_policies"]) >= 4
 
 def test_submit_support_ticket_success():
@@ -54,7 +55,7 @@ def test_submit_support_ticket_success():
     assert data["success"] is True
     assert "ticket_id" in data
     assert data["ticket_id"].startswith("SC-")
-    assert "Palamoor Adithya Goud" in data["message"]
+    assert "review and respond shortly" in data["message"]
 
 def test_submit_support_ticket_validation_error():
     """Verify invalid payloads (e.g. invalid email or missing message) fail with 422."""

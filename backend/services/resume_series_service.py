@@ -60,7 +60,7 @@ def create_resume_series(
         logger.error(f"Error creating resume series for user {user_id}: {exc}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while creating resume series: {str(exc)}",
+            detail="Database error while creating resume series.",
         )
 
 
@@ -144,7 +144,7 @@ def list_user_resume_series(user_id: str) -> List[Dict[str, Any]]:
         logger.error(f"Error fetching resume series for user {user_id}: {exc}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while listing resume series: {str(exc)}",
+            detail="Database error while listing resume series.",
         )
 
 
@@ -198,7 +198,7 @@ def get_resume_series_detail(user_id: str, series_id: str) -> Dict[str, Any]:
         logger.error(f"Error fetching series detail {series_id}: {exc}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while retrieving series: {str(exc)}",
+            detail="Database error while retrieving resume series.",
         )
 
 
@@ -256,7 +256,7 @@ def update_resume_series(
         logger.error(f"Error updating series {series_id}: {exc}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while updating resume series: {str(exc)}",
+            detail="Database error while updating resume series.",
         )
 
 
@@ -299,7 +299,7 @@ def delete_resume_series(user_id: str, series_id: str) -> bool:
         logger.error(f"Error deleting resume series {series_id}: {exc}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error while deleting resume series: {str(exc)}",
+            detail="Database error while deleting resume series.",
         )
 
 

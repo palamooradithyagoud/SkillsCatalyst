@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     "Placement preparation",
     "DSA sheet",
     "Tech interview questions",
-    "AI mock interview",
+    "AI career mentor",
     "ATS resume review",
     "Vardhaman College of Engineering",
     "Career roadmaps",
@@ -100,7 +100,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${caveat.variable} dark`}
+      className={`${inter.variable} ${caveat.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
@@ -112,12 +112,12 @@ export default function RootLayout({
         <link rel="manifest" href="/site.webmanifest" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{document.documentElement.classList.add("dark");localStorage.setItem("theme","dark");}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("theme");var d=t==="dark"||((!t||t==="system")&&!window.matchMedia("(prefers-color-scheme: light)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}`,
           }}
         />
       </head>
-      <body className={`${inter.className} antialiased flex flex-col min-h-screen bg-[#10110E] dark:bg-[#10110E] text-white`} suppressHydrationWarning>
-        <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark" enableSystem={false}>
+      <body className={`${inter.className} antialiased flex flex-col min-h-screen bg-white text-[#18191F] dark:bg-[#10110E] dark:text-white`} suppressHydrationWarning>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <QueryProvider>
             <TransitionProvider>
               <AuthProvider>

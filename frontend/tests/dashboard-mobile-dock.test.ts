@@ -60,12 +60,10 @@ describe("Dashboard Mobile Dock (Capsule + FAB) Suite", () => {
     );
     assert.ok(content.includes("/ai-mentor"), "Must support AI Mentor quick action");
     assert.ok(content.includes("/tasks"), "Must support To-Do List quick action");
-    assert.ok(content.includes('title: "Jobs"') && content.includes("comingSoon: true"), "Jobs card must trigger Coming Soon state");
-    assert.ok(
-      content.includes('title: "Internships"') && content.includes("comingSoon: true"),
-      "Internships card must trigger Coming Soon state"
-    );
-    assert.ok(content.includes("Coming Soon"), "Must display Coming Soon feedback when Jobs or Internships is pressed");
+    assert.ok(content.includes("/practice"), "Must support Practice Arena quick action");
+    assert.ok(content.includes("/career/resume-review"), "Must support Resume & ATS quick action");
+    assert.ok(!content.includes("comingSoon"), "Must remove Coming Soon stub cards in favor of live features");
+    assert.ok(!content.includes("Coming Soon"), "Must not display dead Coming Soon stubs in mobile quick actions");
     assert.ok(!content.includes("Get personalized guidance, anytime"), "Must keep only card names without long subtitles");
     assert.ok(!content.includes("Plan, track and get things done"), "Must keep only card names without long subtitles");
     assert.ok(!content.includes("Explore job openings"), "Must keep only card names without long subtitles");

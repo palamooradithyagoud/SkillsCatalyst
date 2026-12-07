@@ -26,6 +26,7 @@ from backend.config import (
     validate_startup_config,
 )
 from backend.services.auth_service import require_metrics_access
+from backend.services.observability import install_log_redaction_filter, redact_sensitive_str
 
 # ── Structured Production Logger Configuration ────────────────────────────────
 logging.basicConfig(
@@ -34,6 +35,7 @@ logging.basicConfig(
 )
 # Silence spammy background APScheduler logs from payment SDKs (e.g. PhonePe PG)
 logging.getLogger("apscheduler").setLevel(logging.WARNING)
+install_log_redaction_filter()
 logger = logging.getLogger("skillscatalyst.api")
 
 # ── Background Monitors ───────────────────────────────────────────────────────
@@ -55,6 +57,49 @@ async def _event_loop_lag_monitor(interval_sec: float = 0.1, threshold_sec: floa
                     f"[EVENT_LOOP_LAG] Detected event loop stall: {round(lag * 1000, 1)}ms lag "
                     f"(slept {round(elapsed * 1000, 1)}ms, expected {round(interval_sec * 1000, 1)}ms)"
                 )
+    except asyncio.CancelledError:
+        pass
+
+
+_db_health_status: str = "unconfigured"
+_db_probe_initialized: bool = False
+
+
+def probe_database_health_sync() -> str:
+    """Executes a lightweight Postgres connectivity check via PostgREST off the event loop."""
+    global _db_health_status, _db_probe_initialized
+    try:
+        from backend.services.supabase_service import get_supabase
+        sb = get_supabase()
+        if not sb:
+            _db_health_status = "unconfigured"
+        else:
+            sb.from_("profiles").select("id").limit(1).execute()
+            _db_health_status = "ok"
+    except Exception as db_err:
+        logger.warning(f"[DB_HEALTH_PROBE] Database connectivity probe failed: {redact_sensitive_str(str(db_err))}")
+        _db_health_status = "error"
+    _db_probe_initialized = True
+    return _db_health_status
+
+
+def get_cached_db_status() -> str:
+    """Returns cached database health status without blocking /health or issuing network I/O."""
+    if _db_probe_initialized:
+        return _db_health_status
+    try:
+        from backend.services.supabase_service import get_supabase
+        return "ok" if get_supabase() else "unconfigured"
+    except Exception:
+        return "error"
+
+
+async def _db_health_refresher_task(interval_sec: float = 30.0):
+    """Periodically runs database connectivity check in threadpool without blocking event loop."""
+    try:
+        while True:
+            await asyncio.to_thread(probe_database_health_sync)
+            await asyncio.sleep(interval_sec)
     except asyncio.CancelledError:
         pass
 
@@ -85,13 +130,15 @@ async def lifespan(app: FastAPI):
     from backend.config import MAX_CONCURRENT_AI_REQUESTS
     init_ai_semaphore(max_concurrent=MAX_CONCURRENT_AI_REQUESTS)
 
-    # Initial passive refresh of Redis status (in threadpool, non-blocking)
+    # Initial passive refresh of Redis and database status (in threadpool, non-blocking)
     from backend.services.cache_service import refresh_cached_redis_status
     await asyncio.to_thread(refresh_cached_redis_status)
+    await asyncio.to_thread(probe_database_health_sync)
 
-    # Start background event loop lag monitor and periodic Redis health refresher
+    # Start background event loop lag monitor and periodic Redis/DB health refreshers
     lag_task = asyncio.create_task(_event_loop_lag_monitor())
     redis_task = asyncio.create_task(_redis_health_refresher_task())
+    db_task = asyncio.create_task(_db_health_refresher_task())
 
     try:
         yield
@@ -99,7 +146,20 @@ async def lifespan(app: FastAPI):
         logger.info("Gracefully shutting down SkillsCatalyst API Backend...")
         lag_task.cancel()
         redis_task.cancel()
-        await asyncio.gather(lag_task, redis_task, return_exceptions=True)
+        db_task.cancel()
+        await asyncio.gather(lag_task, redis_task, db_task, return_exceptions=True)
+        for shutdown_fn_path in (
+            ("backend.services.supabase_service", "close_supabase_client"),
+            ("backend.services.cache_service", "close_redis_pool"),
+            ("backend.services.groq_service", "shutdown_ai_executor"),
+            ("backend.services.ai_mentor.context_aggregator", "shutdown_context_executor"),
+            ("backend.services.phonepe_service", "close_phonepe_client"),
+        ):
+            try:
+                mod = __import__(shutdown_fn_path[0], fromlist=[shutdown_fn_path[1]])
+                getattr(mod, shutdown_fn_path[1])()
+            except Exception:
+                pass
 
 # ── FastAPI App Instance ──────────────────────────────────────────────────────
 app = FastAPI(
@@ -121,9 +181,10 @@ _allowed_origins = [
     "https://www.skillscatalyst.in",
     "https://skillscatalyst.in",
     "https://skills-catalyst.vercel.app",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
 ]
+
+if ENVIRONMENT.lower() not in ("production", "prod"):
+    _allowed_origins.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
 
 _env_frontend = FRONTEND_URL.strip().rstrip("/")
 if _env_frontend:
@@ -148,7 +209,6 @@ for _orig in _extra_origins:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
-    allow_origin_regex=r"^https://skills-catalyst.*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
@@ -225,7 +285,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     Centralized HTTP Exception Handler. Returns clean JSON error payload with correlation ID.
     """
     req_id = request_id_ctx_var.get()
-    logger.warning(f"HTTPException [{exc.status_code}] on {request.url.path} | ID: {req_id}: {exc.detail}")
+    logger.warning(f"HTTPException [{exc.status_code}] on {request.url.path} | ID: {req_id}: {redact_sensitive_str(str(exc.detail))}")
     
     headers = dict(exc.headers or {})
     headers["X-Request-ID"] = req_id
@@ -254,16 +314,24 @@ from fastapi.encoders import jsonable_encoder
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """
-    Centralized Request Validation Exception Handler. Protects internal schema details.
+    Centralized Request Validation Exception Handler. Protects internal schema details and user inputs.
     """
     req_id = request_id_ctx_var.get()
-    logger.warning(f"ValidationError on {request.url.path} | ID: {req_id}: {exc.errors()}")
+    safe_errors = [
+        {
+            "loc": err.get("loc"),
+            "msg": str(err.get("msg", "Invalid parameter.")),
+            "type": str(err.get("type", "value_error")),
+        }
+        for err in (exc.errors() or [])
+    ]
+    logger.warning(f"ValidationError on {request.url.path} | ID: {req_id}: {redact_sensitive_str(str(safe_errors))}")
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content=jsonable_encoder({
             "success": False,
             "message": "Invalid request parameter format.",
-            "errors": exc.errors(),
+            "errors": safe_errors,
             "request_id": req_id,
         }),
         headers={"X-Request-ID": req_id},
@@ -276,7 +344,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     Prevents stack trace, file path, and internal environment variable exposure to client.
     """
     req_id = request_id_ctx_var.get()
-    logger.error(f"[SYSTEM_ERROR] Unhandled Exception on {request.url.path} | ID: {req_id}: {str(exc)}", exc_info=True)
+    logger.error(
+        f"[SYSTEM_ERROR] Unhandled Exception on {request.url.path} | ID: {req_id}: {redact_sensitive_str(str(exc))}",
+        exc_info=True,
+    )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
@@ -340,49 +411,53 @@ async def mux_webhook_alias(request: Request):
 
 
 # ── Railway Probes & System Endpoints ─────────────────────────────────────────
-@app.get("/health", status_code=status.HTTP_200_OK, tags=["System"])
-@app.get("/api/health", status_code=status.HTTP_200_OK, tags=["System"])
+@app.get("/health", tags=["System"])
+@app.get("/api/health", tags=["System"])
 def health_check():
     """Multi-service health check endpoint (never exposes secrets/credentials)."""
-    db_status = "unconfigured"
-    try:
-        from backend.services.supabase_service import get_supabase
-        sb = get_supabase()
-        if sb:
-            db_status = "ok"
-    except Exception:
-        db_status = "error"
+    db_status = get_cached_db_status()
 
     from backend.services.cache_service import get_cached_redis_status
     from backend.services.observability import get_system_metrics
-    # Pure in-memory status check; ZERO network I/O so /health cannot block event loop
+    # Pure in-memory status check; ZERO network I/O on request path so /health cannot block event loop
     redis_status = get_cached_redis_status()
     yt_status = "configured" if os.getenv("YOUTUBE_API_KEY") else "unconfigured"
     ai_status = "configured" if os.getenv("GROQ_API_KEY") else "unconfigured"
     email_status = "configured" if os.getenv("RESEND_API_KEY") else "unconfigured"
 
     metrics = get_system_metrics()
+    is_degraded = db_status == "error"
 
-    return {
-        "status": "healthy",
-        "services": {
-            "database": db_status,
-            "redis": redis_status,
-            "youtube": yt_status,
-            "groq_ai": ai_status,
-            "resend_email": email_status,
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE if is_degraded else status.HTTP_200_OK,
+        content={
+            "status": "degraded" if is_degraded else "healthy",
+            "services": {
+                "database": db_status,
+                "redis": redis_status,
+                "youtube": yt_status,
+                "groq_ai": ai_status,
+                "resend_email": email_status,
+            },
+            "metrics": {
+                "uptime_seconds": metrics.get("uptime_seconds", 0),
+                "redis_hit_rate_pct": metrics.get("redis_cache", {}).get("hit_rate_pct", 0),
+                "total_requests": metrics.get("requests", {}).get("total", 0),
+            },
         },
-        "metrics": {
-            "uptime_seconds": metrics.get("uptime_seconds", 0),
-            "redis_hit_rate_pct": metrics.get("redis_cache", {}).get("hit_rate_pct", 0),
-            "total_requests": metrics.get("requests", {}).get("total", 0),
-        }
-    }
+    )
 
-@app.get("/ready", status_code=status.HTTP_200_OK, tags=["System"])
+
+@app.get("/ready", tags=["System"])
 def readiness_check():
-    """Railway Readiness Probe Endpoint."""
-    return {"status": "ready"}
+    """Railway Readiness Probe Endpoint (reflects cached background DB connectivity probe)."""
+    db_status = get_cached_db_status()
+    if db_status == "error":
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not_ready", "database": "error"},
+        )
+    return {"status": "ready", "database": db_status}
 
 @app.get(
     "/api/metrics",

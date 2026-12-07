@@ -63,6 +63,9 @@ class TestAdminPaymentsDashboardPhase6(unittest.TestCase):
         SubscriptionService.invalidate_plan_entitlements_cache()
         self.student_id = "11111111-1111-4000-a000-000000000001"
         self.admin_id = "99999999-9999-4000-a000-000000000099"
+        owner_patch = patch("backend.services.auth_service.OWNER_USER_ID", self.admin_id)
+        owner_patch.start()
+        self.addCleanup(owner_patch.stop)
         self.mock_student = MockAuthUser(self.student_id, "student@skillscatalyst.in", role="student", full_name="Student User")
         self.mock_admin = MockAuthUser(self.admin_id, "admin@skillscatalyst.in", role="owner", full_name="Platform Owner")
         self.student_headers = {"Authorization": "Bearer mock-student-token"}
@@ -124,7 +127,7 @@ class TestAdminPaymentsDashboardPhase6(unittest.TestCase):
                 else:
                     resp = client.post(url, headers=self.student_headers, json={})
                 self.assertEqual(resp.status_code, 403, f"{method} {url} should return 403 for students")
-                self.assertIn("Admin or content manager privileges required", resp.json()["detail"])
+                self.assertIn("Platform Owner privileges required", resp.json()["detail"])
 
     # =========================================================================
     # 2. FINANCIAL METRICS & REVENUE DERIVATION TESTS

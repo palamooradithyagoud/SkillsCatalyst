@@ -1591,6 +1591,14 @@ button:hover .sc-fs-cta-shimmer,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .sc-fs-media-img,
   .sc-fs-heart-burst {
     animation: none !important;
@@ -1600,6 +1608,34 @@ button:hover .sc-fs-cta-shimmer,
   .sc-fs-icon-btn {
     transition: none !important;
   }
+}
+
+/* Global accessible keyboard focus visibility for interactive controls */
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [tabindex]:not([tabindex="-1"])
+):not([class*="focus-visible:ring"]):focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+.dark :where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [tabindex]:not([tabindex="-1"])
+):not([class*="focus-visible:ring"]):focus-visible {
+  outline-color: #d5ff38;
 }
 
 

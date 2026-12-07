@@ -26,16 +26,18 @@ export async function fetchDashboardData() {
 
 async function mergeLocalDashboardMetrics(backendData: any) {
   if (!backendData || !backendData.metrics) return backendData;
-  backendData.metrics.roadmapProgress = {
-    has_active_roadmap: false,
-    roadmaps: [],
-    count: 0,
-    percentage: 0,
-    subtitle: "No active roadmap",
-    roadmapName: "",
-    nextTopic: "",
-    roadmapId: null,
-  };
+  if (!backendData.metrics.roadmapProgress) {
+    backendData.metrics.roadmapProgress = {
+      has_active_roadmap: false,
+      roadmaps: [],
+      count: 0,
+      percentage: 0,
+      subtitle: "No active roadmap",
+      roadmapName: "",
+      nextTopic: "",
+      roadmapId: null,
+    };
+  }
   return backendData;
 }
 

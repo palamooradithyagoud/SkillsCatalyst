@@ -157,7 +157,7 @@ const PenguinSummitScene = React.memo(function PenguinSummitScene({
   id: string
   plumage: string
 }) {
-  const feathers = React.useMemo(buildFeathers, [])
+  const feathers = React.useMemo(() => buildFeathers(), [])
 
   return (
     <g>

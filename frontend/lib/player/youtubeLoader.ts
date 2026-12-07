@@ -3,57 +3,56 @@
  * Loads the YT IFrame API script once and notifies queued callbacks.
  */
 
-// ── YouTube IFrame API type stubs ────────────────────────────────────────────
+// ── YouTube IFrame API types ─────────────────────────────────────────────────
+export interface YTPlayer {
+  playVideo(): void;
+  pauseVideo(): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number;
+  getDuration(): number;
+  getPlayerState(): number;
+  destroy(): void;
+}
+
+export interface YTPlayerOptions {
+  videoId: string;
+  width?: string | number;
+  height?: string | number;
+  playerVars?: Record<string, string | number>;
+  events?: {
+    onReady?: (event: { target: YTPlayer }) => void;
+    onStateChange?: (event: { data: number; target: YTPlayer }) => void;
+  };
+}
+
+export const YTPlayerState = {
+  UNSTARTED: -1,
+  ENDED: 0,
+  PLAYING: 1,
+  PAUSED: 2,
+  BUFFERING: 3,
+  CUED: 5,
+} as const;
+
+export type YTPlayerStateValue = (typeof YTPlayerState)[keyof typeof YTPlayerState];
+
+export interface YTNamespace {
+  PlayerState: typeof YTPlayerState;
+  Player: new (elementId: string, options: YTPlayerOptions) => YTPlayer;
+}
+
+export type YT = YTPlayer;
+
+// Keep `import type { YT }` ergonomics for hooks expecting `YT.Player` / `YT.PlayerState`
+export type { YTPlayer as YTPlayerType };
+
 declare global {
   interface Window {
-    YT: typeof YT;
+    YT: YTNamespace;
     onYouTubeIframeAPIReady: (() => void) | undefined;
     _ytApiLoading: boolean;
     _ytApiReady: boolean;
     _ytReadyCallbacks: Array<() => void>;
-  }
-}
-
-export declare namespace YT {
-  const enum PlayerState {
-    UNSTARTED = -1,
-    ENDED = 0,
-    PLAYING = 1,
-    PAUSED = 2,
-    BUFFERING = 3,
-    CUED = 5,
-  }
-
-  interface Player {
-    playVideo(): void;
-    pauseVideo(): void;
-    seekTo(seconds: number, allowSeekAhead: boolean): void;
-    getCurrentTime(): number;
-    getDuration(): number;
-    getPlayerState(): PlayerState;
-    destroy(): void;
-  }
-
-  interface PlayerOptions {
-    videoId: string;
-    width?: string | number;
-    height?: string | number;
-    playerVars?: Record<string, string | number>;
-    events?: {
-      onReady?: (event: { target: Player }) => void;
-      onStateChange?: (event: { data: number; target: Player }) => void;
-    };
-  }
-
-  class Player {
-    constructor(elementId: string, options: PlayerOptions);
-    playVideo(): void;
-    pauseVideo(): void;
-    seekTo(seconds: number, allowSeekAhead: boolean): void;
-    getCurrentTime(): number;
-    getDuration(): number;
-    getPlayerState(): number;
-    destroy(): void;
   }
 }
 

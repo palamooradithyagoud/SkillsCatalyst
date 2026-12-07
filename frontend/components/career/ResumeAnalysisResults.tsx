@@ -925,7 +925,7 @@ export default function ResumeAnalysisResults({
                             {item.evidence.map((ev, evIdx) => (
                               <div key={evIdx} className="text-[10px] text-zinc-300 flex items-start gap-1.5 bg-[#141519] p-2 rounded-lg border border-zinc-800">
                                 <span className="font-mono text-zinc-400 shrink-0">[{ev.section}]:</span>
-                                <span className="italic line-clamp-2 text-zinc-300">"{ev.snippet}"</span>
+                                <span className="italic line-clamp-2 text-zinc-300">&ldquo;{ev.snippet}&rdquo;</span>
                               </div>
                             ))}
                           </div>

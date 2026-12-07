@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback, useRef } from "react";
+import { MotionConfig } from "framer-motion";
 
 interface TransitionContextValue {
   isTransitionActive: boolean;
@@ -46,7 +47,9 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
         finishLogoTransition,
       }}
     >
-      {children}
+      <MotionConfig reducedMotion="user">
+        {children}
+      </MotionConfig>
     </TransitionContext.Provider>
   );
 }

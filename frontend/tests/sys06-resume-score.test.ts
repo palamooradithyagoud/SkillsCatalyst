@@ -228,8 +228,8 @@ describe('SYS-06: Resume AI Score Handling & Contract Suite', () => {
 
   describe('2. Dashboard Score Resolution & User Isolation', () => {
     it('authoritative database score is preserved over stale higher localStorage score', () => {
-      let dbScore = 65; // User newly received a lower score
-      let userId: string | null = 'user-auth-123';
+      const dbScore = 65; // User newly received a lower score
+      const userId: string | null = 'user-auth-123';
       localStorage.setItem('skillscatalyst_latest_resume_score', '95'); // Stale older score
 
       let resumeScore = dbScore;
@@ -253,8 +253,8 @@ describe('SYS-06: Resume AI Score Handling & Contract Suite', () => {
     });
 
     it('authenticated user with no DB score does NOT inherit guest localStorage score', () => {
-      let dbScore = 0; // Authenticated user has not uploaded a resume yet
-      let userId: string | null = 'user-auth-new-456';
+      const dbScore = 0; // Authenticated user has not uploaded a resume yet
+      const userId: string | null = 'user-auth-new-456';
       localStorage.setItem('skillscatalyst_latest_resume_score', '88'); // Leftover from previous guest
 
       let resumeScore = dbScore;
@@ -278,8 +278,8 @@ describe('SYS-06: Resume AI Score Handling & Contract Suite', () => {
     });
 
     it('safely uses localStorage when unauthenticated / guest (userId is null)', () => {
-      let dbScore = 0;
-      let userId: string | null = null; // Guest user
+      const dbScore = 0;
+      const userId: string | null = null; // Guest user
       localStorage.setItem('skillscatalyst_latest_resume_score', '88');
 
       let resumeScore = dbScore;
@@ -302,7 +302,7 @@ describe('SYS-06: Resume AI Score Handling & Contract Suite', () => {
 
       for (const val of invalidValues) {
         let resumeScore = 0;
-        let userId: string | null = null;
+        const userId: string | null = null;
         localStorage.setItem('skillscatalyst_latest_resume_score', val);
 
         if (!userId && typeof window !== 'undefined') {
@@ -340,8 +340,8 @@ describe('SYS-06: Resume AI Score Handling & Contract Suite', () => {
       assert.strictEqual(localStorage.getItem('skillscatalyst_latest_resume_score'), null);
 
       // Now User B logs in with no DB score:
-      let userB_dbScore = 0;
-      let userB_id: string | null = 'user-b-789';
+      const userB_dbScore = 0;
+      const userB_id: string | null = 'user-b-789';
       let resumeScore = userB_dbScore;
 
       if (!userB_id && typeof window !== 'undefined') {

@@ -101,6 +101,18 @@ def get_ai_executor() -> ThreadPoolExecutor:
     return _ai_executor
 
 
+def shutdown_ai_executor() -> None:
+    """Gracefully shuts down the dedicated AI threadpool executor during server teardown."""
+    global _ai_executor
+    if _ai_executor is not None:
+        try:
+            _ai_executor.shutdown(wait=False, cancel_futures=True)
+        except Exception:
+            pass
+        finally:
+            _ai_executor = None
+
+
 def init_ai_semaphore(max_concurrent: int = 6) -> asyncio.Semaphore:
     """Initializes the AI request concurrency semaphore in lifespan context."""
     global _ai_semaphore
@@ -300,47 +312,61 @@ def chat_with_groq(
     """
     Sends a prompt or structured message list to the active LLM provider with
     seamless model switching and automatic cross-provider fallback.
-    Supports Groq models, NVIDIA Integrate models (Moonshot AI Kimi K3, etc.),
-    and multi-tier fallback cascade.
+    Enforces a single shared wall-clock ceiling (_GROQ_HARD_CEILING) across requested NVIDIA calls,
+    Groq model fallbacks, and NVIDIA backup retries so background worker threads do not outlive
+    run_bounded_ai_call().
     """
+    t_start = time.monotonic()
+    deadline = t_start + _GROQ_HARD_CEILING
+    attempted_nvidia = False
+
+    def _remaining_budget() -> float:
+        return deadline - time.monotonic()
+
     # 1. Direct routing if the user explicitly selected an NVIDIA model
     if is_nvidia_model(model):
-        try:
-            logger.info(f"Routing to requested NVIDIA model '{model}' (effort={effort})...")
-            from backend.services.nvidia_service import chat_with_nvidia
-            return chat_with_nvidia(
-                prompt=prompt,
-                system_prompt=system_prompt,
-                messages=messages,
-                model=model,
-                reasoning_effort=effort or "max",
-            )
-        except Exception as nv_err:
-            logger.warning(
-                f"Requested NVIDIA model '{model}' encountered error [{type(nv_err).__name__}: {nv_err}]. "
-                f"Engaging automatic fallback cascade to backup models..."
-            )
-            # Proceed directly to Groq fallback cascade below
+        remaining = _remaining_budget()
+        if remaining >= 2.0:
+            attempted_nvidia = True
+            nv_timeout = min(15.0, remaining)
+            try:
+                logger.info(f"Routing to requested NVIDIA model '{model}' (effort={effort}, timeout={nv_timeout:.1f}s)...")
+                from backend.services.nvidia_service import chat_with_nvidia
+                return chat_with_nvidia(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    messages=messages,
+                    model=model,
+                    reasoning_effort=effort or "max",
+                    timeout=nv_timeout,
+                )
+            except Exception as nv_err:
+                logger.warning(
+                    f"Requested NVIDIA model '{model}' encountered error [{type(nv_err).__name__}]. "
+                    f"Engaging fallback cascade within remaining budget ({_remaining_budget():.1f}s)..."
+                )
 
     if not groq_client:
-        logger.warning("Groq client is not initialised; checking NVIDIA Integrate fallback...")
-        try:
-            from backend.services.nvidia_service import chat_with_nvidia
-            return chat_with_nvidia(
-                prompt=prompt,
-                system_prompt=system_prompt,
-                messages=messages,
-                reasoning_effort=effort or "medium",
-            )
-        except Exception:
-            pass
+        remaining = _remaining_budget()
+        if not attempted_nvidia and remaining >= 2.0:
+            logger.warning("Groq client is not initialised; checking NVIDIA Integrate fallback...")
+            try:
+                from backend.services.nvidia_service import chat_with_nvidia
+                return chat_with_nvidia(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    messages=messages,
+                    reasoning_effort=effort or "medium",
+                    timeout=min(15.0, remaining),
+                )
+            except Exception:
+                pass
         logger.error("Groq client is not initialised. Cannot process prompt.")
         record_ai_call(success=False, provider="groq", error_category="client_uninitialized")
         raise AIProviderUnavailableError("AI provider service is temporarily unavailable. Please try again shortly.")
 
     last_error_category = "unknown"
     last_exception: Optional[AIProviderError] = None
-    t_start = time.monotonic()
 
     # Prioritize requested Groq model if provided
     candidate_models = list(FALLBACK_MODELS)
@@ -596,20 +622,24 @@ def chat_with_groq(
         f"Last failure category: '{last_error_category}'."
     )
 
-    # Cross-provider fallback: attempt NVIDIA Integrate API before raising error
-    try:
-        from backend.config import NVIDIA_API_KEY
-        if NVIDIA_API_KEY:
-            logger.info("Attempting cross-provider fallback to NVIDIA Integrate API...")
-            from backend.services.nvidia_service import chat_with_nvidia
-            return chat_with_nvidia(
-                prompt=prompt,
-                system_prompt=system_prompt,
-                messages=messages,
-                reasoning_effort=effort or "medium",
-            )
-    except Exception as nv_fallback_err:
-        logger.warning(f"Cross-provider fallback to NVIDIA also failed: {nv_fallback_err}")
+    # Cross-provider fallback: attempt NVIDIA Integrate API only if not already tried and budget allows
+    remaining_for_nvidia = _remaining_budget()
+    if not attempted_nvidia and remaining_for_nvidia >= 3.0:
+        try:
+            from backend.config import NVIDIA_API_KEY
+            if NVIDIA_API_KEY:
+                nv_timeout = min(15.0, remaining_for_nvidia)
+                logger.info(f"Attempting cross-provider fallback to NVIDIA Integrate API (budget={nv_timeout:.1f}s)...")
+                from backend.services.nvidia_service import chat_with_nvidia
+                return chat_with_nvidia(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    messages=messages,
+                    reasoning_effort=effort or "medium",
+                    timeout=nv_timeout,
+                )
+        except Exception as nv_fallback_err:
+            logger.warning(f"Cross-provider fallback to NVIDIA failed [{type(nv_fallback_err).__name__}]: {nv_fallback_err}")
 
     if last_exception is not None:
         raise last_exception

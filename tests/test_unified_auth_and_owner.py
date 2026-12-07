@@ -46,13 +46,25 @@ class MockUser:
 class TestUnifiedAuthAndOwnerSystem(unittest.TestCase):
 
     def setUp(self):
-        self.owner_id = "4113d832-6ac1-402a-bd00-1fd7f2b7ab26"
-        self.owner_email = "palamooradithyagoud@gmail.com"
+        self.owner_id = "00000000-0000-4000-8000-000000000001"
+        self.owner_email = "owner@example.com"
         self.student_id = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
         self.student_email = "student.learner@gmail.com"
 
-        self.mock_owner_user = MockUser(self.owner_id, self.owner_email, role="owner", full_name="Adithya goud Palamoor")
+        self._owner_patches = [
+            patch("backend.config.OWNER_USER_ID", self.owner_id),
+            patch("backend.services.auth_service.OWNER_USER_ID", self.owner_id),
+            patch("backend.services.permission_service.OWNER_USER_ID", self.owner_id),
+        ]
+        for p in self._owner_patches:
+            p.start()
+
+        self.mock_owner_user = MockUser(self.owner_id, self.owner_email, role="owner", full_name="Platform Owner")
         self.mock_student_user = MockUser(self.student_id, self.student_email, role="student", full_name="Student Learner")
+
+    def tearDown(self):
+        for p in reversed(self._owner_patches):
+            p.stop()
 
     # =========================================================================
     # 1-4: AUTHENTICATION & ROLE RESOLUTION TESTS
@@ -372,16 +384,22 @@ class TestUnifiedAuthAndOwnerSystem(unittest.TestCase):
     def test_25_live_bootstrap_owner_verified(self):
         """25. Authoritative owner account has role=owner verified in live Supabase Auth."""
         from backend.services.supabase_service import get_supabase
+        live_owner_id = os.getenv("OWNER_USER_ID", "").strip()
+        live_owner_email = os.getenv("OWNER_EMAIL", "").strip().lower()
         sb = get_supabase()
-        if sb:
-            user_res = sb.auth.admin.get_user_by_id(self.owner_id)
+        if sb and live_owner_id:
+            user_res = sb.auth.admin.get_user_by_id(live_owner_id)
             self.assertIsNotNone(user_res.user)
-            self.assertEqual(user_res.user.email, self.owner_email)
+            if live_owner_email:
+                self.assertEqual(user_res.user.email, live_owner_email)
             self.assertEqual((user_res.user.app_metadata or {}).get("role"), "owner")
 
     def test_26_owner_email_config_match(self):
-        """26. OWNER_EMAIL in backend config matches palamooradithyagoud@gmail.com."""
-        self.assertEqual(OWNER_EMAIL, "palamooradithyagoud@gmail.com")
+        """26. OWNER_EMAIL comes from environment without hardcoded personal Gmail fallback."""
+        import inspect
+        import backend.config as cfg
+        assert "palamooradithyagoud@gmail.com" not in inspect.getsource(cfg)
+        self.assertIsInstance(OWNER_EMAIL, str)
 
 
 if __name__ == "__main__":

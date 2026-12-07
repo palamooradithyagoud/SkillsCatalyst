@@ -7,6 +7,7 @@ delivery via VAPID Web Push, and duplicate prevention.
 
 import uuid
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from typing import Dict, Any, List, Optional, Tuple
@@ -314,34 +315,179 @@ def send_bulk_notifications(
     body: str,
     url: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
-    batch_size: int = 50,
+    batch_size: int = 100,
+    check_preferences: bool = True,
 ) -> int:
     """
-    Sends notifications to multiple users in efficient batches.
+    Sends notifications to multiple users using batched Supabase queries,
+    bulk inserts, and bounded parallel Web Push delivery (avoids O(N*5) sequential fan-out).
     Returns the count of successfully created notifications.
     """
     if not user_ids:
         return 0
 
+    sb = get_supabase()
+    if not sb:
+        logger.error("Supabase client is not available")
+        return 0
+
+    # Deduplicate user IDs preserving order
+    unique_user_ids: List[str] = []
+    seen_uids = set()
+    for uid in user_ids:
+        if uid and uid not in seen_uids:
+            seen_uids.add(uid)
+            unique_user_ids.append(uid)
+
+    if not unique_user_ids:
+        return 0
+
+    meta = metadata.copy() if metadata else {}
+    pref_col_map = {
+        NotificationType.STREAK.value: "streak_enabled",
+        NotificationType.EVENT.value: "events_enabled",
+        NotificationType.SCHOLARSHIP.value: "scholarships_enabled",
+    }
+    pref_col = pref_col_map.get(notification_type)
+    source_id = meta.get("source_id")
+    streak_date = meta.get("streak_date")
+    milestone_day = meta.get("milestone_day")
+
     sent_count = 0
-    # Process in chunks to avoid blocking
-    for i in range(0, len(user_ids), batch_size):
-        chunk = user_ids[i:i + batch_size]
-        for uid in chunk:
+    for i in range(0, len(unique_user_ids), max(1, batch_size)):
+        chunk = unique_user_ids[i:i + max(1, batch_size)]
+
+        # 1. Batch preference check (1 query per chunk)
+        eligible = chunk
+        if check_preferences and pref_col:
             try:
-                res = send_notification(
-                    user_id=uid,
-                    notification_type=notification_type,
-                    title=title,
-                    body=body,
-                    url=url,
-                    metadata=metadata,
-                    check_preferences=True,
+                pref_res = (
+                    sb.table("notification_preferences")
+                    .select(f"user_id, {pref_col}")
+                    .in_("user_id", chunk)
+                    .execute()
                 )
-                if res:
-                    sent_count += 1
-            except Exception as e:
-                logger.error(f"Error sending bulk notification to user {uid}: {e}")
+                disabled = {
+                    r["user_id"]
+                    for r in (pref_res.data or [])
+                    if r.get(pref_col) is False
+                }
+                if disabled:
+                    eligible = [uid for uid in chunk if uid not in disabled]
+            except Exception as pref_err:
+                logger.warning(f"Batch preference lookup failed for chunk: {pref_err}")
+
+        if not eligible:
+            continue
+
+        # 2. Batch deduplication check (1 query per chunk when applicable)
+        already_sent = set()
+        try:
+            if notification_type in (NotificationType.EVENT.value, NotificationType.SCHOLARSHIP.value) and source_id:
+                ex_res = (
+                    sb.table("notifications")
+                    .select("user_id")
+                    .in_("user_id", eligible)
+                    .eq("type", notification_type)
+                    .filter("metadata->>source_id", "eq", str(source_id))
+                    .execute()
+                )
+                already_sent = {r["user_id"] for r in (ex_res.data or []) if r.get("user_id")}
+            elif notification_type == NotificationType.STREAK.value and (streak_date or milestone_day):
+                q = (
+                    sb.table("notifications")
+                    .select("user_id")
+                    .in_("user_id", eligible)
+                    .eq("type", notification_type)
+                )
+                if streak_date:
+                    q = q.filter("metadata->>streak_date", "eq", str(streak_date))
+                if milestone_day:
+                    q = q.filter("metadata->>milestone_day", "eq", str(milestone_day))
+                ex_res = q.execute()
+                already_sent = {r["user_id"] for r in (ex_res.data or []) if r.get("user_id")}
+        except Exception as dedup_err:
+            logger.warning(f"Batch dedup check failed for chunk: {dedup_err}")
+
+        target_uids = [uid for uid in eligible if uid not in already_sent]
+        if not target_uids:
+            continue
+
+        # 3. Bulk insert notification rows (1 query per chunk)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        records = []
+        notif_id_by_uid: Dict[str, str] = {}
+        for uid in target_uids:
+            nid = str(uuid.uuid4())
+            notif_id_by_uid[uid] = nid
+            records.append({
+                "id": nid,
+                "user_id": uid,
+                "type": notification_type,
+                "title": title.strip(),
+                "body": body.strip(),
+                "url": url,
+                "metadata": meta,
+                "is_read": False,
+                "sent_at": now_iso,
+                "created_at": now_iso,
+            })
+
+        inserted_uids: List[str] = []
+        try:
+            ins_res = sb.table("notifications").insert(records).execute()
+            inserted_rows = ins_res.data if isinstance(ins_res.data, list) else records
+            inserted_uids = [r["user_id"] for r in inserted_rows if r.get("user_id")] or target_uids
+            sent_count += len(inserted_uids)
+        except Exception as bulk_err:
+            if "idx_notifications_" in str(bulk_err):
+                # Partial unique constraint race inside chunk -> safely insert individually
+                for rec in records:
+                    try:
+                        sb.table("notifications").insert(rec).execute()
+                        inserted_uids.append(rec["user_id"])
+                        sent_count += 1
+                    except Exception:
+                        pass
+            else:
+                logger.error(f"Bulk notifications insert failed: {bulk_err}")
+                continue
+
+        if not inserted_uids:
+            continue
+
+        # 4. Batch fetch push subscriptions & deliver in bounded threadpool (1 query per chunk)
+        try:
+            subs_res = (
+                sb.table("push_subscriptions")
+                .select("user_id, endpoint, p256dh, auth")
+                .in_("user_id", inserted_uids)
+                .execute()
+            )
+            subscriptions = subs_res.data or []
+            if subscriptions:
+                def _push_one(sub_row: Dict[str, Any]):
+                    uid_sub = sub_row.get("user_id", "")
+                    nid_sub = notif_id_by_uid.get(uid_sub, "")
+                    try:
+                        _ok, is_expired, _err = send_web_push(
+                            subscription=sub_row,
+                            title=title,
+                            body=body,
+                            url=url,
+                            notification_type=notification_type,
+                            notification_id=nid_sub,
+                            metadata=meta,
+                        )
+                        if is_expired:
+                            purge_expired_subscription(sub_row.get("endpoint", ""))
+                    except Exception as push_exc:
+                        logger.warning(f"Web Push delivery error for user {uid_sub}: {push_exc}")
+
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    list(pool.map(_push_one, subscriptions))
+        except Exception as subs_err:
+            logger.warning(f"Batch Web Push delivery error: {subs_err}")
 
     return sent_count
 
@@ -485,15 +631,24 @@ def notify_new_event(
     body = custom_message or f"{event_title} is now available on SkillsCatalyst."
     url = f"/explore?tab=events&eventId={event_id}"
 
-    # Query all users with active push subscriptions or who haven't disabled events
+    # Query all users with active push subscriptions or who haven't disabled events (paginated)
     try:
-        # Find users with events_enabled != False
         pref_res = sb.table("notification_preferences").select("user_id").eq("events_enabled", False).execute()
         disabled_uids = {r["user_id"] for r in (pref_res.data or [])}
 
-        # Target all users registered in auth/profiles
-        users_res = sb.table("profiles").select("id").execute()
-        target_uids = [r["id"] for r in (users_res.data or []) if r["id"] not in disabled_uids]
+        target_uids: List[str] = []
+        page_size = 1000
+        offset = 0
+        while True:
+            users_res = sb.table("profiles").select("id").range(offset, offset + page_size - 1).execute()
+            batch_rows = users_res.data or []
+            for r in batch_rows:
+                uid = r.get("id")
+                if uid and uid not in disabled_uids:
+                    target_uids.append(uid)
+            if len(batch_rows) < page_size:
+                break
+            offset += page_size
 
         logger.info(f"Broadcasting event notification '{event_title}' to {len(target_uids)} users...")
         return send_bulk_notifications(
@@ -507,6 +662,7 @@ def notify_new_event(
                 "source_id": str(event_id),
                 "category": event_category,
             },
+            check_preferences=False,
         )
     except Exception as e:
         logger.error(f"Failed to dispatch event notification for event {event_id}: {e}")
@@ -536,32 +692,38 @@ def notify_new_scholarship(
         pref_res = sb.table("notification_preferences").select("user_id").eq("scholarships_enabled", False).execute()
         disabled_uids = {r["user_id"] for r in (pref_res.data or [])}
 
-        profiles_query = sb.table("profiles").select("id, branch, graduation_year, gender, category")
-        profiles_res = profiles_query.execute()
-        candidates = profiles_res.data or []
-
         eligible_uids = []
-        for p in candidates:
-            uid = p.get("id")
-            if uid in disabled_uids:
-                continue
-
-            # Personalized eligibility filtering if scholarship criteria specified
-            if scholarship_data:
-                # E.g. branch match
-                req_branches = scholarship_data.get("eligible_branches") or []
-                if req_branches and p.get("branch") and p.get("branch") not in req_branches:
-                    continue
-                # E.g. graduation year match
-                req_years = scholarship_data.get("eligible_graduation_years") or []
-                if req_years and p.get("graduation_year") and p.get("graduation_year") not in req_years:
-                    continue
-                # E.g. gender requirement (e.g. women in STEM)
-                req_gender = scholarship_data.get("eligible_gender")
-                if req_gender and p.get("gender") and p.get("gender").lower() != req_gender.lower():
+        page_size = 1000
+        offset = 0
+        while True:
+            profiles_res = (
+                sb.table("profiles")
+                .select("id, branch, graduation_year, gender, category")
+                .range(offset, offset + page_size - 1)
+                .execute()
+            )
+            candidates = profiles_res.data or []
+            for p in candidates:
+                uid = p.get("id")
+                if not uid or uid in disabled_uids:
                     continue
 
-            eligible_uids.append(uid)
+                # Personalized eligibility filtering if scholarship criteria specified
+                if scholarship_data:
+                    req_branches = scholarship_data.get("eligible_branches") or []
+                    if req_branches and p.get("branch") and p.get("branch") not in req_branches:
+                        continue
+                    req_years = scholarship_data.get("eligible_graduation_years") or []
+                    if req_years and p.get("graduation_year") and p.get("graduation_year") not in req_years:
+                        continue
+                    req_gender = scholarship_data.get("eligible_gender")
+                    if req_gender and p.get("gender") and p.get("gender").lower() != req_gender.lower():
+                        continue
+
+                eligible_uids.append(uid)
+            if len(candidates) < page_size:
+                break
+            offset += page_size
 
         logger.info(f"Broadcasting scholarship notification '{scholarship_title}' to {len(eligible_uids)} eligible users...")
         return send_bulk_notifications(
@@ -574,6 +736,7 @@ def notify_new_scholarship(
                 "source_type": "scholarship",
                 "source_id": str(scholarship_id),
             },
+            check_preferences=False,
         )
     except Exception as e:
         logger.error(f"Failed to dispatch scholarship notification for {scholarship_id}: {e}")

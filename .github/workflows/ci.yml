@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend Test & Dependency Hygiene
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: offline
+      SUPABASE_SERVICE_KEY: offline
+      SUPABASE_ANON_KEY: offline
+      REDIS_URL: offline
+      NVIDIA_API_KEY: " "
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies and test runner
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest
+          pip check
+
+      - name: Run offline backend & AST guard test suites
+        run: |
+          pytest backend/tests \
+            tests/test_rate_limiter.py \
+            tests/test_ast_event_loop_guard.py \
+            tests/test_health_and_observability.py \
+            tests/test_auth_guest_security.py \
+            tests/test_subscription_foundation.py \
+            tests/test_phonepe_payments_phase2.py \
+            tests/test_sys14_scholarship_total_count.py \
+            tests/test_welcome_email_system.py \
+            tests/test_welcome_email_dedup.py \
+            tests/test_unified_auth_and_owner.py \
+            tests/test_support.py \
+            tests/test_ai_mentor_personalization.py \
+            tests/test_payment_recovery_hardening.py \
+            tests/test_admin_plans_pricing_phase2.py \
+            tests/test_admin_payments_dashboard_phase6.py \
+            tests/test_coupons_promotions_phase4.py \
+            tests/test_payment_integrity_failure_recovery_phase5.py \
+            tests/test_scholarships_system.py \
+            tests/test_dashboard_performance_and_isolation.py \
+            -q --tb=short
+
+  frontend:
+    name: Frontend Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://offline.supabase.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: offline-anon-key
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
+      - name: ESLint check
+        run: npm run lint -- --quiet
+
+      - name: Run frontend unit & React DOM tests
+        run: npm test
+
+      - name: Production webpack build
+        run: npx next build --webpack

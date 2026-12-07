@@ -69,16 +69,19 @@ export async function executeRemoteSync(record: VideoProgress): Promise<void> {
     updated_at: record.updatedAt,
   };
 
-  // 1. FastAPI backend /api/learning/save-progress
+  // 1. Primary authoritative write via FastAPI backend /api/learning/save-progress
   try {
     const authHeaders = await getAuthHeaders();
-    await fetch(`${API_BASE}/api/learning/save-progress`, {
+    const res = await fetch(`${API_BASE}/api/learning/save-progress`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders },
       body: JSON.stringify(payload),
-    }).catch(() => {});
+    });
+    if (res.ok) {
+      return;
+    }
   } catch (e) {
-    // Network failure is non-fatal: local storage is already written
+    // Network failure: fallback below keeps persistence resilient
   }
 
   // 2. Direct Supabase DB Write (for authenticated users in video_progress table)

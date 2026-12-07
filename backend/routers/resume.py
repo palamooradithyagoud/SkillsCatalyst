@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 import datetime
@@ -5,7 +6,9 @@ import re
 from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, File, UploadFile, HTTPException, status, Depends, Form, Query
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from backend.config import MAX_LLM_PROMPT_CHARS
 
 from backend.services.resume_extractor import (
     extract_document,
@@ -26,7 +29,7 @@ from backend.services.skill_evidence_engine import verify_skill_evidence
 from backend.services.recruiter_engine import evaluate_recruiter_lens
 from backend.services.job_matching_engine import evaluate_job_match
 from backend.services.auth_service import get_current_user_id, is_valid_uuid
-from backend.services.rate_limiter import enforce_rate_limit, RATE_LIMIT_RESUME_RPM
+from backend.services.rate_limiter import enforce_rate_limit, RATE_LIMIT_RESUME_RPM, RATE_LIMIT_AI_RPM
 from backend.models.subscription import FeatureKey, EntitlementDetailDTO
 from backend.dependencies.subscription import require_entitlement
 from backend.services.ai_mentor_quota_service import (
@@ -83,6 +86,9 @@ from backend.services.resume_ai_writer_service import (
     improve_bullet_point,
     improve_summary,
     improve_project_description,
+    improve_bullet_point_async,
+    improve_summary_async,
+    improve_project_description_async,
     analyze_writing_feedback,
 )
 from backend.services.job_optimizer_service import (
@@ -148,39 +154,39 @@ class SaveVersionRequest(BaseModel):
 
 
 class ImproveBulletRequest(BaseModel):
-    bullet: str
-    action: str = "improve"
-    role_context: Optional[str] = None
+    bullet: str = Field(..., min_length=1, max_length=MAX_LLM_PROMPT_CHARS)
+    action: str = Field("improve", max_length=64)
+    role_context: Optional[str] = Field(None, max_length=200)
 
 
 class ImproveSummaryRequest(BaseModel):
-    summary: str
-    target_role: Optional[str] = None
-    experience_level: Optional[str] = None
+    summary: str = Field(..., max_length=MAX_LLM_PROMPT_CHARS)
+    target_role: Optional[str] = Field(None, max_length=200)
+    experience_level: Optional[str] = Field(None, max_length=100)
 
 
 class ImproveProjectRequest(BaseModel):
-    project_name: str
-    description: str
-    technologies: str = ""
+    project_name: str = Field(..., min_length=1, max_length=200)
+    description: str = Field(..., max_length=MAX_LLM_PROMPT_CHARS)
+    technologies: str = Field("", max_length=500)
 
 
 class WritingFeedbackRequest(BaseModel):
-    bullet: str
+    bullet: str = Field(..., min_length=1, max_length=MAX_LLM_PROMPT_CHARS)
 
 
 class AnalyzeJDRequest(BaseModel):
-    job_description: str
-    target_role: Optional[str] = None
-    experience_level: Optional[str] = None
+    job_description: str = Field(..., min_length=1, max_length=15000)
+    target_role: Optional[str] = Field(None, max_length=200)
+    experience_level: Optional[str] = Field(None, max_length=100)
 
 
 class CreateOptSessionRequest(BaseModel):
-    job_description: str
+    job_description: str = Field(..., min_length=1, max_length=15000)
     document_id: Optional[str] = None
-    job_title: Optional[str] = None
-    company_name: Optional[str] = None
-    experience_level: Optional[str] = None
+    job_title: Optional[str] = Field(None, max_length=200)
+    company_name: Optional[str] = Field(None, max_length=200)
+    experience_level: Optional[str] = Field(None, max_length=100)
     resume_data: Optional[Dict[str, Any]] = None
 
 
@@ -333,7 +339,10 @@ def format_resume_review_markdown(
 # 1. Existing Extract Endpoint (Maintained for Backward Compatibility)
 # ---------------------------------------------------------------------------
 @router.post("/extract", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_RESUME_RPM))])
-async def extract_resume(file: UploadFile = File(...)):
+async def extract_resume(
+    file: UploadFile = File(...),
+    current_user_id: str = Depends(get_current_user_id),
+):
     """
     Hardened resume extraction endpoint with stream size enforcement and magic bytes validation.
     Extracts plain text from PDF, DOCX, TXT, MD documents without reading oversized payloads into memory.
@@ -407,7 +416,7 @@ async def extract_resume(file: UploadFile = File(...)):
                 }
             )
 
-        report = extract_document(content, filename)
+        report = await asyncio.to_thread(extract_document, content, filename)
 
         return {
             "success": True,
@@ -535,7 +544,7 @@ async def _execute_resume_analysis_pipeline(
     reservation_id: Optional[str] = None
     if entitlement.limit is not None:
         try:
-            usage = get_ai_mentor_usage(current_user_id)
+            usage = await asyncio.to_thread(get_ai_mentor_usage, current_user_id)
             if usage >= entitlement.limit:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -546,7 +555,7 @@ async def _execute_resume_analysis_pipeline(
                         "message": "Free tier limit reached. Please upgrade to Pro for unlimited reviews.",
                     },
                 )
-            res = reserve_ai_mentor_slot(current_user_id, entitlement.limit)
+            res = await asyncio.to_thread(reserve_ai_mentor_slot, current_user_id, entitlement.limit)
             if not res.allowed:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -565,14 +574,14 @@ async def _execute_resume_analysis_pipeline(
     storage_path: Optional[str] = None
 
     # 4. Logical Series & Version Resolution (Phase 4.1)
-    if resume_series_id:
-        # Validate series ownership
-        get_resume_series_detail(user_id=current_user_id, series_id=resume_series_id)
-        series_id = resume_series_id
-        version_number = get_next_version_number(series_id)
-        previous_analysis_id = get_latest_analysis_id_for_series(series_id)
-    else:
-        # Auto-create series for standalone uploads
+    def _resolve_series_sync():
+        if resume_series_id:
+            get_resume_series_detail(user_id=current_user_id, series_id=resume_series_id)
+            return (
+                resume_series_id,
+                get_next_version_number(resume_series_id),
+                get_latest_analysis_id_for_series(resume_series_id),
+            )
         series_title = clean_filename.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").title()
         if not series_title:
             series_title = "General Resume"
@@ -581,15 +590,16 @@ async def _execute_resume_analysis_pipeline(
             title=series_title,
             target_role=target_role,
         )
-        series_id = created_series["id"]
-        version_number = 1
-        previous_analysis_id = None
+        return created_series["id"], 1, None
+
+    series_id, version_number, previous_analysis_id = await asyncio.to_thread(_resolve_series_sync)
 
     jd_hash = compute_jd_hash(job_description)
 
     try:
         # 5. Upload original file to private Supabase Storage
-        storage_path = upload_resume_to_storage(
+        storage_path = await asyncio.to_thread(
+            upload_resume_to_storage,
             user_id=current_user_id,
             resume_id=resume_id,
             filename=clean_filename,
@@ -599,7 +609,7 @@ async def _execute_resume_analysis_pipeline(
 
         # 6. Document text extraction
         try:
-            report = extract_document(content, clean_filename)
+            report = await asyncio.to_thread(extract_document, content, clean_filename)
         except ValueError as ve:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -682,9 +692,12 @@ async def _execute_resume_analysis_pipeline(
             target_role=target_role,
         )
 
-        # Commit quota reservation
+        # Commit quota reservation ONLY if AI evaluation actually succeeded; refund on fallback status
         if reservation_id:
-            commit_ai_mentor_reservation(current_user_id, reservation_id)
+            if ai_rep is not None and getattr(ai_rep, "evaluation_status", "AI_SUCCESS") == "AI_SUCCESS":
+                await asyncio.to_thread(commit_ai_mentor_reservation, current_user_id, reservation_id)
+            else:
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
             reservation_id = None
 
         # 15. Unified 7-Dimensional Scoring (100% total)
@@ -748,7 +761,8 @@ async def _execute_resume_analysis_pipeline(
         }
 
         # 16. Persist in database
-        saved_record = persist_resume_analysis(
+        saved_record = await asyncio.to_thread(
+            persist_resume_analysis,
             analysis_id=resume_id,
             user_id=current_user_id,
             original_filename=clean_filename,
@@ -793,16 +807,16 @@ async def _execute_resume_analysis_pipeline(
 
     except Exception as exc:
         if reservation_id:
-            release_ai_mentor_slot(current_user_id, reservation_id)
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
         if storage_path:
-            delete_resume_from_storage(storage_path)
+            await asyncio.to_thread(delete_resume_from_storage, storage_path)
 
         if isinstance(exc, HTTPException):
             raise exc
         logger.error(f"Error in resume analyze & store workflow: {exc}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An error occurred while analyzing and storing the resume: {str(exc)}",
+            detail="An error occurred while analyzing and storing the resume. Please try again.",
         )
 
 
@@ -840,7 +854,7 @@ async def analyze_and_store_resume(
 # 3. Phase 3: Resume History Retrieval (Paginated & Lightweight)
 # ---------------------------------------------------------------------------
 @router.get("/history")
-async def get_resume_history(
+def get_resume_history(
     page: int = Query(1, ge=1, description="Page number starting at 1"),
     page_size: int = Query(10, ge=1, le=50, description="Items per page"),
     sort_by: str = Query("created_at", pattern="^(created_at|overall_score|ats_score)$"),
@@ -874,7 +888,7 @@ async def get_resume_history(
 # 4. Phase 3: Individual Saved Analysis Detail
 # ---------------------------------------------------------------------------
 @router.get("/history/{analysis_id}")
-async def get_single_analysis(
+def get_single_analysis(
     analysis_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -899,7 +913,7 @@ async def get_single_analysis(
 # 5. Phase 3: Secure Resume Download (Signed URL)
 # ---------------------------------------------------------------------------
 @router.get("/history/{analysis_id}/download")
-async def download_resume_file(
+def download_resume_file(
     analysis_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -939,7 +953,7 @@ async def download_resume_file(
 # 6. Phase 3: Delete Analysis & Storage File
 # ---------------------------------------------------------------------------
 @router.delete("/history/{analysis_id}")
-async def delete_resume_analysis_endpoint(
+def delete_resume_analysis_endpoint(
     analysis_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -965,7 +979,7 @@ async def delete_resume_analysis_endpoint(
 # 7. Phase 4: Resume Series Management
 # ---------------------------------------------------------------------------
 @router.post("/series", status_code=status.HTTP_201_CREATED)
-async def create_series_endpoint(
+def create_series_endpoint(
     payload: CreateSeriesRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -987,7 +1001,7 @@ async def create_series_endpoint(
 
 
 @router.get("/series")
-async def list_series_endpoint(
+def list_series_endpoint(
     current_user_id: str = Depends(get_current_user_id),
 ):
     """
@@ -1003,7 +1017,7 @@ async def list_series_endpoint(
 
 
 @router.get("/series/{series_id}")
-async def get_series_detail_endpoint(
+def get_series_detail_endpoint(
     series_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1020,7 +1034,7 @@ async def get_series_detail_endpoint(
 
 
 @router.patch("/series/{series_id}")
-async def update_series_endpoint(
+def update_series_endpoint(
     series_id: str,
     payload: UpdateSeriesRequest,
     current_user_id: str = Depends(get_current_user_id),
@@ -1044,7 +1058,7 @@ async def update_series_endpoint(
 
 
 @router.delete("/series/{series_id}")
-async def delete_series_endpoint(
+def delete_series_endpoint(
     series_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1079,7 +1093,9 @@ async def upload_series_version_endpoint(
     Preserves previous versions and sets previous_analysis_id.
     """
     # Verify series exists and belongs to user
-    series_detail = get_resume_series_detail(user_id=current_user_id, series_id=series_id)
+    series_detail = await asyncio.to_thread(
+        get_resume_series_detail, user_id=current_user_id, series_id=series_id
+    )
     effective_role = target_role or series_detail.get("target_role") or "Fullstack Software Engineer"
 
     return await _execute_resume_analysis_pipeline(
@@ -1095,7 +1111,7 @@ async def upload_series_version_endpoint(
 
 
 @router.get("/series/{series_id}/versions")
-async def list_series_versions_endpoint(
+def list_series_versions_endpoint(
     series_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1121,7 +1137,7 @@ async def list_series_versions_endpoint(
 # 9. Phase 4: Intelligent Resume Version Comparison
 # ---------------------------------------------------------------------------
 @router.get("/compare")
-async def compare_versions_endpoint(
+def compare_versions_endpoint(
     older_id: str = Query(..., description="UUID of baseline / older version"),
     newer_id: str = Query(..., description="UUID of current / newer version"),
     current_user_id: str = Depends(get_current_user_id),
@@ -1151,7 +1167,7 @@ async def compare_versions_endpoint(
 # 10. Phase 4: Career Progress & Score Improvement Tracking
 # ---------------------------------------------------------------------------
 @router.get("/series/{series_id}/progress")
-async def get_series_progress_endpoint(
+def get_series_progress_endpoint(
     series_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1175,7 +1191,7 @@ async def get_series_progress_endpoint(
 # 11. Phase 4: Professional Downloadable Analysis Report (PDF)
 # ---------------------------------------------------------------------------
 @router.get("/history/{analysis_id}/report")
-async def download_analysis_pdf_report(
+def download_analysis_pdf_report(
     analysis_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1209,7 +1225,7 @@ async def download_analysis_pdf_report(
 # 12. Phase 5: Template Catalog
 # ---------------------------------------------------------------------------
 @router.get("/builder/templates")
-async def get_builder_templates():
+def get_builder_templates():
     """
     Returns available ATS-optimized resume rendering templates.
     """
@@ -1264,7 +1280,7 @@ async def get_builder_templates():
 # 13. Phase 5: Resume Builder Document CRUD & Drafts
 # ---------------------------------------------------------------------------
 @router.post("/builder/documents")
-async def create_builder_document_endpoint(
+def create_builder_document_endpoint(
     payload: CreateBuilderDocRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1274,19 +1290,29 @@ async def create_builder_document_endpoint(
             detail="Authentication required to create resume drafts.",
         )
 
+    series_id = payload.resume_series_id.strip() if payload.resume_series_id else None
+    if series_id:
+        # Enforce series tenant ownership (prevents BOLA linking another user's series)
+        owned_series = get_resume_series_detail(user_id=current_user_id, series_id=series_id)
+        if not owned_series:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Resume series not found or access denied.",
+            )
+
     doc = create_builder_document(
         user_id=current_user_id,
         title=payload.title,
         selected_template=payload.selected_template,
         structured_resume_data=payload.structured_resume_data or {},
         target_role=payload.target_role,
-        resume_series_id=payload.resume_series_id,
+        resume_series_id=series_id,
     )
     return {"success": True, "data": doc}
 
 
 @router.get("/builder/documents")
-async def list_builder_documents_endpoint(
+def list_builder_documents_endpoint(
     current_user_id: str = Depends(get_current_user_id),
 ):
     if not current_user_id:
@@ -1300,7 +1326,7 @@ async def list_builder_documents_endpoint(
 
 
 @router.get("/builder/documents/{document_id}")
-async def get_builder_document_endpoint(
+def get_builder_document_endpoint(
     document_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1320,7 +1346,7 @@ async def get_builder_document_endpoint(
 
 
 @router.patch("/builder/documents/{document_id}")
-async def update_builder_document_endpoint(
+def update_builder_document_endpoint(
     document_id: str,
     payload: UpdateBuilderDocRequest,
     current_user_id: str = Depends(get_current_user_id),
@@ -1331,6 +1357,16 @@ async def update_builder_document_endpoint(
             detail="Authentication required to update resume drafts.",
         )
 
+    series_id = payload.resume_series_id.strip() if payload.resume_series_id else None
+    if series_id:
+        # Enforce series tenant ownership (prevents BOLA linking another user's series)
+        owned_series = get_resume_series_detail(user_id=current_user_id, series_id=series_id)
+        if not owned_series:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Resume series not found or access denied.",
+            )
+
     updated = update_builder_document(
         document_id=document_id,
         user_id=current_user_id,
@@ -1338,7 +1374,7 @@ async def update_builder_document_endpoint(
         selected_template=payload.selected_template,
         structured_resume_data=payload.structured_resume_data,
         target_role=payload.target_role,
-        resume_series_id=payload.resume_series_id,
+        resume_series_id=series_id,
     )
     if not updated:
         raise HTTPException(
@@ -1349,7 +1385,7 @@ async def update_builder_document_endpoint(
 
 
 @router.delete("/builder/documents/{document_id}")
-async def delete_builder_document_endpoint(
+def delete_builder_document_endpoint(
     document_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1369,7 +1405,7 @@ async def delete_builder_document_endpoint(
 
 
 @router.post("/builder/import/{analysis_id}")
-async def import_resume_from_analysis_endpoint(
+def import_resume_from_analysis_endpoint(
     analysis_id: str,
     payload: ImportResumeRequest,
     current_user_id: str = Depends(get_current_user_id),
@@ -1402,7 +1438,7 @@ async def import_resume_from_analysis_endpoint(
 # 14. Phase 5: Version Saving & ATS Re-Evaluation Integration
 # ---------------------------------------------------------------------------
 @router.post("/builder/documents/{document_id}/save-version")
-async def save_builder_version_endpoint(
+def save_builder_version_endpoint(
     document_id: str,
     payload: SaveVersionRequest,
     current_user_id: str = Depends(get_current_user_id),
@@ -1434,7 +1470,7 @@ async def save_builder_version_endpoint(
 
 
 @router.get("/builder/documents/{document_id}/versions")
-async def list_builder_versions_endpoint(
+def list_builder_versions_endpoint(
     document_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1451,65 +1487,124 @@ async def list_builder_versions_endpoint(
 # ---------------------------------------------------------------------------
 # 15. Phase 5: AI Writing Assistant
 # ---------------------------------------------------------------------------
-@router.post("/builder/ai/improve-bullet")
+async def _execute_metered_builder_ai(
+    current_user_id: str,
+    entitlement: EntitlementDetailDTO,
+    coro_factory,
+) -> Dict[str, Any]:
+    """Enforces monthly AI quota & atomic Redis reservation on Resume Builder AI routes."""
+    if not current_user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required for AI writing assistant.",
+        )
+
+    reservation_id: Optional[str] = None
+    if entitlement.limit is not None:
+        try:
+            usage = await asyncio.to_thread(get_ai_mentor_usage, current_user_id)
+            if usage >= entitlement.limit:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "LIMIT_REACHED",
+                        "feature": "ai_mentor",
+                        "limit": entitlement.limit,
+                    },
+                )
+            res = await asyncio.to_thread(reserve_ai_mentor_slot, current_user_id, entitlement.limit)
+            if not res.allowed:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "LIMIT_REACHED",
+                        "feature": "ai_mentor",
+                        "limit": entitlement.limit,
+                    },
+                )
+            reservation_id = res.reservation_id
+        except QuotaStorageUnavailableError:
+            logger.error(f"Quota store unavailable for user {current_user_id} in builder AI route.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "QUOTA_UNAVAILABLE",
+                    "message": "Usage limit verification is temporarily unavailable. Please try again shortly.",
+                    "feature": "ai_mentor",
+                },
+            )
+
+    try:
+        payload, used_ai = await coro_factory()
+        if reservation_id:
+            if used_ai:
+                await asyncio.to_thread(commit_ai_mentor_reservation, current_user_id, reservation_id)
+            else:
+                await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
+            reservation_id = None
+        return payload
+    except Exception:
+        if reservation_id:
+            await asyncio.to_thread(release_ai_mentor_slot, current_user_id, reservation_id)
+        raise
+
+
+@router.post("/builder/ai/improve-bullet", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AI_RPM))])
 async def ai_improve_bullet_endpoint(
     payload: ImproveBulletRequest,
     current_user_id: str = Depends(get_current_user_id),
+    entitlement: EntitlementDetailDTO = Depends(require_entitlement(FeatureKey.AI_MENTOR.value)),
 ):
-    if not current_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required for AI writing assistant.",
-        )
-
-    res = improve_bullet_point(
-        original_bullet=payload.bullet,
-        action=payload.action,
-        role_context=payload.role_context,
+    res = await _execute_metered_builder_ai(
+        current_user_id,
+        entitlement,
+        lambda: improve_bullet_point_async(
+            original_bullet=payload.bullet,
+            action=payload.action,
+            role_context=payload.role_context,
+        ),
     )
     return {"success": True, "data": res}
 
 
-@router.post("/builder/ai/improve-summary")
+@router.post("/builder/ai/improve-summary", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AI_RPM))])
 async def ai_improve_summary_endpoint(
     payload: ImproveSummaryRequest,
     current_user_id: str = Depends(get_current_user_id),
+    entitlement: EntitlementDetailDTO = Depends(require_entitlement(FeatureKey.AI_MENTOR.value)),
 ):
-    if not current_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required for AI writing assistant.",
-        )
-
-    res = improve_summary(
-        original_summary=payload.summary,
-        target_role=payload.target_role,
-        experience_level=payload.experience_level,
+    res = await _execute_metered_builder_ai(
+        current_user_id,
+        entitlement,
+        lambda: improve_summary_async(
+            original_summary=payload.summary,
+            target_role=payload.target_role,
+            experience_level=payload.experience_level,
+        ),
     )
     return {"success": True, "data": res}
 
 
-@router.post("/builder/ai/improve-project")
+@router.post("/builder/ai/improve-project", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AI_RPM))])
 async def ai_improve_project_endpoint(
     payload: ImproveProjectRequest,
     current_user_id: str = Depends(get_current_user_id),
+    entitlement: EntitlementDetailDTO = Depends(require_entitlement(FeatureKey.AI_MENTOR.value)),
 ):
-    if not current_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required for AI writing assistant.",
-        )
-
-    res = improve_project_description(
-        project_name=payload.project_name,
-        original_description=payload.description,
-        technologies=payload.technologies,
+    res = await _execute_metered_builder_ai(
+        current_user_id,
+        entitlement,
+        lambda: improve_project_description_async(
+            project_name=payload.project_name,
+            original_description=payload.description,
+            technologies=payload.technologies,
+        ),
     )
     return {"success": True, "data": res}
 
 
-@router.post("/builder/ai/writing-feedback")
-async def ai_writing_feedback_endpoint(
+@router.post("/builder/ai/writing-feedback", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AI_RPM))])
+def ai_writing_feedback_endpoint(
     payload: WritingFeedbackRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1526,8 +1621,8 @@ async def ai_writing_feedback_endpoint(
 # ---------------------------------------------------------------------------
 # 16. Phase 5: Job-Specific Resume Optimization
 # ---------------------------------------------------------------------------
-@router.post("/builder/optimize/analyze-jd")
-async def analyze_jd_endpoint(
+@router.post("/builder/optimize/analyze-jd", dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AI_RPM))])
+def analyze_jd_endpoint(
     payload: AnalyzeJDRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1546,7 +1641,7 @@ async def analyze_jd_endpoint(
 
 
 @router.post("/builder/optimize/session")
-async def create_optimization_session_endpoint(
+def create_optimization_session_endpoint(
     payload: CreateOptSessionRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1556,10 +1651,19 @@ async def create_optimization_session_endpoint(
             detail="Authentication required to create optimization session.",
         )
 
+    doc_id = payload.document_id.strip() if payload.document_id else None
+    if doc_id:
+        owned_doc = get_builder_document(document_id=doc_id, user_id=current_user_id)
+        if not owned_doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Resume builder document not found or access denied.",
+            )
+
     session = create_job_optimization_session(
         user_id=current_user_id,
         job_description=payload.job_description,
-        document_id=payload.document_id,
+        document_id=doc_id,
         job_title=payload.job_title,
         company_name=payload.company_name,
         experience_level=payload.experience_level,
@@ -1569,7 +1673,7 @@ async def create_optimization_session_endpoint(
 
 
 @router.get("/builder/optimize/session/{session_id}")
-async def get_optimization_session_endpoint(
+def get_optimization_session_endpoint(
     session_id: str,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1592,7 +1696,7 @@ async def get_optimization_session_endpoint(
 # 17. Phase 5: Document Export (DOCX & PDF)
 # ---------------------------------------------------------------------------
 @router.post("/builder/export/docx")
-async def export_resume_docx_endpoint(
+def export_resume_docx_endpoint(
     payload: ExportDocxRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):
@@ -1624,7 +1728,7 @@ async def export_resume_docx_endpoint(
 
 
 @router.post("/builder/export/pdf")
-async def export_resume_pdf_endpoint(
+def export_resume_pdf_endpoint(
     payload: ExportPdfRequest,
     current_user_id: str = Depends(get_current_user_id),
 ):

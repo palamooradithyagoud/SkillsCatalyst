@@ -7,7 +7,7 @@ Usage:
 
 Examples:
     python backend/scripts/setup_owner.py
-    python backend/scripts/setup_owner.py palamooradithyagoud@gmail.com
+    python backend/scripts/setup_owner.py owner@example.com
 """
 
 import os
@@ -22,11 +22,14 @@ if str(root_dir) not in sys.path:
 from backend.services.supabase_service import get_supabase
 from backend.config import SUPABASE_SERVICE_KEY
 
-DEFAULT_OWNER_EMAIL = "palamooradithyagoud@gmail.com"
+DEFAULT_OWNER_EMAIL = os.getenv("OWNER_EMAIL", "").strip().lower()
 
 
 def setup_owner(target_email: str = DEFAULT_OWNER_EMAIL) -> bool:
-    clean_email = target_email.strip().lower()
+    clean_email = (target_email or "").strip().lower()
+    if not clean_email:
+        print("[ERROR] Target owner email is required via CLI arg or OWNER_EMAIL env var.")
+        return False
     print("=" * 70)
     print(f"[SkillsCatalyst Owner Bootstrap] Target Account: {clean_email}")
     print("=" * 70)

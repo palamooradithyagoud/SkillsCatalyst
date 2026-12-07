@@ -21,35 +21,45 @@ _INJECTION_PATTERNS = re.compile(
 )
 
 
+def _normalize_untrusted_text(text: Optional[str], max_chars: int = 150) -> str:
+    """Strips control chars, neutralizes prompt-injection markers, and bounds text length."""
+    if not text:
+        return ""
+
+    cleaned = str(text).strip()
+    cleaned = re.sub(r"[\r\n\t]+", " ", cleaned)
+    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", cleaned)
+    cleaned = _INJECTION_PATTERNS.sub("[redacted-phrase]", cleaned)
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars].rstrip() + "..."
+    return cleaned
+
+
 def sanitize_text(text: Optional[str], max_chars: int = 150) -> str:
     """
     Sanitizes untrusted user-provided text fields:
     - Strips leading/trailing whitespace
     - Replaces newlines/tabs with single space
-    - Neutralizes XML/HTML tag angle brackets
+    - Neutralizes XML/HTML tag angle brackets and attribute quotes
     - Neutralizes common prompt-injection override keywords
     - Hard caps length to max_chars
     """
-    if not text:
+    cleaned = _normalize_untrusted_text(text, max_chars=max_chars)
+    if not cleaned:
         return ""
+    return (
+        cleaned.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#39;")
+    )
 
-    cleaned = str(text).strip()
-    # Replace newlines/control characters with a single space
-    cleaned = re.sub(r"[\r\n\t]+", " ", cleaned)
-    # Remove null bytes or non-printable ASCII
-    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", cleaned)
 
-    # Neutralize XML tag angle brackets to prevent delimiter breakout
-    cleaned = cleaned.replace("<", "&lt;").replace(">", "&gt;")
-
-    # Mask known injection attack strings safely
-    cleaned = _INJECTION_PATTERNS.sub("[redacted-phrase]", cleaned)
-
-    # Cap length
-    if len(cleaned) > max_chars:
-        cleaned = cleaned[:max_chars].rstrip() + "..."
-
-    return cleaned
+def sanitize_xml_comment(text: Optional[str], max_chars: int = 200) -> str:
+    """Sanitizes untrusted text embedded inside XML comments (`<!-- ... -->`)."""
+    cleaned = sanitize_text(text, max_chars=max_chars)
+    return cleaned.replace("--", "- -")
 
 
 def format_context_for_prompt(context: MentorContext) -> str:

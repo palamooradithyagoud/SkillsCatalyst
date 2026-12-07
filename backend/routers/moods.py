@@ -37,7 +37,7 @@ def _get_supabase_or_503():
 
 
 @router.get("", response_model=MonthlyMoodSummaryResponse)
-async def get_monthly_moods(
+def get_monthly_moods(
     year: Optional[int] = Query(None, description="Year (e.g. 2026)"),
     month: Optional[int] = Query(None, ge=1, le=12, description="Month (1-12)"),
     user_id: str = Depends(get_current_user_id),
@@ -106,12 +106,12 @@ async def get_monthly_moods(
         logger.error(f"Error fetching monthly moods for user {user_id}: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch mood logs: {str(e)}",
+            detail="Failed to fetch mood logs. Please try again later.",
         )
 
 
 @router.post("", response_model=MoodLogResponse, status_code=status.HTTP_200_OK)
-async def log_daily_mood(
+def log_daily_mood(
     payload: LogMoodRequest,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -161,12 +161,12 @@ async def log_daily_mood(
         logger.error(f"Error saving mood log for user {user_id}: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to save mood log: {str(e)}",
+            detail="Failed to save mood log. Please try again later.",
         )
 
 
 @router.delete("/{log_date}")
-async def delete_mood_log(
+def delete_mood_log(
     log_date: str,
     user_id: str = Depends(get_current_user_id),
 ):
@@ -188,5 +188,5 @@ async def delete_mood_log(
         logger.error(f"Error deleting mood log for user {user_id}: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete mood log: {str(e)}",
+            detail="Failed to delete mood log. Please try again later.",
         )

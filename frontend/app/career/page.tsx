@@ -54,14 +54,18 @@ export default function CareerPage() {
     };
 
     handlePrepParam();
-    const onCustomChange = (e: any) => {
-      if (e.detail) handlePrepParam(e.detail);
+    const onCustomChange = (e: Event) => {
+      const detail = (e as CustomEvent<string | undefined>).detail;
+      if (detail) handlePrepParam(detail);
+    };
+    const onPopState = () => {
+      handlePrepParam();
     };
     window.addEventListener("career-prep-change", onCustomChange);
-    window.addEventListener("popstate", () => handlePrepParam());
+    window.addEventListener("popstate", onPopState);
     return () => {
       window.removeEventListener("career-prep-change", onCustomChange);
-      window.removeEventListener("popstate", () => handlePrepParam());
+      window.removeEventListener("popstate", onPopState);
     };
   }, []);
 

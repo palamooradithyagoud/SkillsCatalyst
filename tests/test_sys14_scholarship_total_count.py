@@ -47,10 +47,18 @@ class MockAuthUser:
 
 class TestSYS14ScholarshipTotalCount(unittest.TestCase):
     def setUp(self):
-        self.owner_id = "4113d832-6ac1-402a-bd00-1fd7f2b7ab26"
-        self.owner_email = "palamooradithyagoud@gmail.com"
+        self.owner_id = "00000000-0000-4000-8000-000000000001"
+        self.owner_email = "owner@example.com"
         self.student_id = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
         self.student_email = "student.learner@gmail.com"
+
+        self._owner_patches = [
+            patch("backend.config.OWNER_USER_ID", self.owner_id),
+            patch("backend.services.auth_service.OWNER_USER_ID", self.owner_id),
+            patch("backend.services.permission_service.OWNER_USER_ID", self.owner_id),
+        ]
+        for p in self._owner_patches:
+            p.start()
 
         self.mock_owner_user = MockAuthUser(self.owner_id, self.owner_email, role="owner", full_name="Platform Owner")
         self.mock_student_user = MockAuthUser(self.student_id, self.student_email, role="student", full_name="Student Learner")
@@ -115,6 +123,10 @@ class TestSYS14ScholarshipTotalCount(unittest.TestCase):
             })
 
         # Total valid published = 12
+
+    def tearDown(self):
+        for p in reversed(self._owner_patches):
+            p.stop()
 
     # =========================================================================
     # A. BASIC COUNT CORRECTNESS & PAGINATION

@@ -4,6 +4,7 @@ Provides production-ready email sending for notifications, welcome emails,
 and transactional communications across SkillsCatalyst.
 """
 
+import html as _html
 import logging
 from typing import Optional, Dict, Any, List, Union, cast
 import resend
@@ -34,7 +35,7 @@ def send_email(
     :param subject: Subject line of the email.
     :param html: HTML body of the email.
     :param from_email: Sender email (defaults to RESEND_FROM_EMAIL or 'SkillsCatalyst <welcome@skillscatalyst.in>').
-    :param reply_to: Reply-to address (defaults to RESEND_REPLY_TO or 'skillscatalyst5@gmail.com').
+    :param reply_to: Reply-to address (defaults to RESEND_REPLY_TO or 'support@skillscatalyst.in').
     :param text: Optional plaintext fallback.
     :param headers: Optional custom headers (e.g. X-Entity-Ref-ID for provider idempotency).
     :return: Dict containing success boolean, id, or error details.
@@ -52,16 +53,16 @@ def send_email(
 
     sender = from_email or RESEND_FROM_EMAIL or "SkillsCatalyst <welcome@skillscatalyst.in>"
     recipients = [to] if isinstance(to, str) else to
+    support_addr = RESEND_REPLY_TO or "support@skillscatalyst.in"
 
     # Resend requires a verified domain or 'onboarding@resend.dev' as the sender.
     # Gmail addresses (@gmail.com) cannot be used directly in 'from' because Google DMARC blocks them.
-    # We automatically route via 'SkillsCatalyst <onboarding@resend.dev>' and set reply_to='skillscatalyst5@gmail.com'.
     if "@gmail.com" in sender.lower():
         actual_from = "SkillsCatalyst <onboarding@resend.dev>"
         reply_to_addr = sender
     else:
         actual_from = sender
-        reply_to_addr = reply_to or RESEND_REPLY_TO or "skillscatalyst5@gmail.com"
+        reply_to_addr = reply_to or support_addr
 
     payload: Dict[str, Any] = {
         "from": actual_from,
@@ -78,7 +79,7 @@ def send_email(
     try:
         response = resend.Emails.send(cast(resend.Emails.SendParams, payload))
         msg_id = response.get("id") if isinstance(response, dict) else getattr(response, "id", None)
-        logger.info(f"Email sent successfully via Resend to {recipients}. ID: {msg_id}")
+        logger.info(f"Email sent successfully via Resend (count={len(recipients)}). ID: {msg_id}")
         return {
             "success": True,
             "id": msg_id,
@@ -86,32 +87,31 @@ def send_email(
         }
     except Exception as exc:
         err_msg = str(exc)
-        logger.error(f"Failed to send email via Resend to {recipients}: {err_msg}")
+        logger.error(f"Failed to send email via Resend (count={len(recipients)}): {err_msg}")
 
         # Resend Free / Test Mode Domain Restriction Notice
         if "only send testing emails to your own email address" in err_msg:
             logger.warning(
-                f"[Resend Test Mode Notice] To send emails to external recipients ({recipients}), "
-                "please verify your custom domain (e.g. skillscatalyst.in) at https://resend.com/domains. "
-                "In testing mode, Resend only delivers to the account email (skillscatalyst5@gmail.com)."
+                f"[Resend Test Mode Notice] Sandbox restriction hit (count={len(recipients)}); "
+                "verify custom domain at https://resend.com/domains."
             )
-            # Notify the admin account about the registration
+            # Notify the support desk about the registration if RESEND_REPLY_TO is set
             try:
                 admin_notice_html = f"""
                 <div style="font-family: sans-serif; padding: 16px; border: 1px solid #e2e8f0; border-radius: 8px;">
                     <h3 style="color: #4f46e5; margin: 0 0 12px 0;">New User Signup on SkillsCatalyst 🎉</h3>
-                    <p>A new user signed up with email: <strong>{recipients}</strong></p>
+                    <p>A new user signup event occurred.</p>
                     <p style="color: #64748b; font-size: 13px;">
-                        <em>Note: The welcome email was held by Resend because your custom domain is not yet verified on resend.com/domains.</em>
+                        <em>Note: The welcome email was held because the Resend domain is in sandbox mode.</em>
                     </p>
                 </div>
                 """
                 resend.Emails.send(cast(resend.Emails.SendParams, {
                     "from": "SkillsCatalyst <welcome@skillscatalyst.in>",
-                    "to": "skillscatalyst5@gmail.com",
-                    "subject": f"New User Signup: {recipients[0] if recipients else 'New User'}",
+                    "to": support_addr,
+                    "subject": "New User Signup Notification",
                     "html": admin_notice_html,
-                    "reply_to": "skillscatalyst5@gmail.com",
+                    "reply_to": support_addr,
                 }))
             except Exception:
                 pass
@@ -129,10 +129,11 @@ def send_welcome_email(
 ) -> Dict[str, Any]:
     """
     Sends a beautifully formatted welcome email to a newly signed up user.
-    Uses 'SkillsCatalyst <welcome@skillscatalyst.in>' with reply-to 'skillscatalyst5@gmail.com'.
+    Uses 'SkillsCatalyst <welcome@skillscatalyst.in>' with configurable reply-to.
     Passes X-Entity-Ref-ID header for provider-level idempotency if user_id is provided.
     """
-    name = full_name or "Learner"
+    name = _html.escape(full_name or "Learner", quote=True)
+    support_addr_safe = _html.escape(RESEND_REPLY_TO or "support@skillscatalyst.in", quote=True)
     subject = "Welcome to SkillsCatalyst — Learn Faster. Grow Smarter! 🚀"
 
     html = f"""
@@ -200,7 +201,7 @@ def send_welcome_email(
                     </div>
 
                     <p style="font-size: 13px; line-height: 1.6; color: #64748b; margin: 24px 0 0 0;">
-                        Have questions or suggestions? Simply reply to this email at <a href="mailto:skillscatalyst5@gmail.com" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">skillscatalyst5@gmail.com</a>. We'd love to help!
+                        Have questions or suggestions? Simply reply to this email at <a href="mailto:{support_addr_safe}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">{support_addr_safe}</a>. We'd love to help!
                     </p>
                 </td>
             </tr>
@@ -212,7 +213,7 @@ def send_welcome_email(
                         © 2026 SkillsCatalyst. All rights reserved.
                     </p>
                     <p style="font-size: 11px; color: #94a3b8; margin: 0;">
-                        Support & Contact: <a href="mailto:skillscatalyst5@gmail.com" style="color: #64748b; text-decoration: none;">skillscatalyst5@gmail.com</a>
+                        Support & Contact: <a href="mailto:{support_addr_safe}" style="color: #64748b; text-decoration: none;">{support_addr_safe}</a>
                     </p>
                 </td>
             </tr>
@@ -230,6 +231,6 @@ def send_welcome_email(
         subject=subject,
         html=html,
         from_email=RESEND_FROM_EMAIL or "SkillsCatalyst <welcome@skillscatalyst.in>",
-        reply_to=RESEND_REPLY_TO or "skillscatalyst5@gmail.com",
+        reply_to=RESEND_REPLY_TO or "support@skillscatalyst.in",
         headers=custom_headers,
     )

@@ -78,6 +78,14 @@ def _normalize_str_list(val: Any) -> List[str]:
 _CONTEXT_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="mentor_ctx_db")
 
 
+def shutdown_context_executor() -> None:
+    """Gracefully shuts down the mentor context threadpool during server teardown."""
+    try:
+        _CONTEXT_EXECUTOR.shutdown(wait=False, cancel_futures=True)
+    except Exception:
+        pass
+
+
 def _fetch_student_profile(sb, user_id: str) -> tuple[StudentProfileContext, Optional[str]]:
     display_name = "Learner"
     college_val = None

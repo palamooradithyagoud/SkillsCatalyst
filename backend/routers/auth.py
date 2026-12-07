@@ -21,7 +21,8 @@ from pydantic import BaseModel, Field
 from backend.services.email_service import send_welcome_email
 from backend.services.cache_service import get_redis_client
 from backend.services.supabase_service import get_supabase
-from backend.services.auth_service import require_authenticated_user
+from backend.services.auth_service import require_authenticated_user, is_valid_uuid
+from backend.services.rate_limiter import enforce_rate_limit, RATE_LIMIT_AUTH_RPM
 from backend.services.welcome_email_store import (
     get_welcome_email_event,
     create_welcome_email_event,
@@ -72,7 +73,7 @@ def _process_welcome_email_job(user_id: str, email: str, full_name: Optional[str
     clean_email = str(email).strip().lower()
 
     try:
-        logger.info(f"welcome_email_processing: executing send for user_id={clean_user_id} email={clean_email}")
+        logger.info(f"welcome_email_processing: executing send for user_id={clean_user_id}")
         res = send_welcome_email(to=clean_email, full_name=full_name, user_id=clean_user_id)
 
         if res.get("success") and res.get("id"):
@@ -97,7 +98,11 @@ def _process_welcome_email_job(user_id: str, email: str, full_name: Optional[str
                 pass
 
 
-@router.post("/welcome-email", status_code=status.HTTP_200_OK)
+@router.post(
+    "/welcome-email",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(enforce_rate_limit(max_requests=RATE_LIMIT_AUTH_RPM))],
+)
 def trigger_welcome_email(
     payload: WelcomeEmailRequest,
     background_tasks: BackgroundTasks,
@@ -237,7 +242,11 @@ def trigger_welcome_email(
     }
 
 
-@router.get("/me", status_code=status.HTTP_200_OK)
+@router.get(
+    "/me",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(enforce_rate_limit(max_requests=60))],
+)
 def get_auth_me(current_user: dict = Depends(require_authenticated_user)):
     """
     Authoritative identity & role endpoint for authenticated clients.
@@ -251,3 +260,113 @@ def get_auth_me(current_user: dict = Depends(require_authenticated_user)):
         "role": current_user["role"],
         "is_owner": current_user["is_owner"],
     }
+
+
+class SyncStreakRequest(BaseModel):
+    sync_level: bool = False
+
+
+@router.post(
+    "/sync-streak",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(enforce_rate_limit(max_requests=30))],
+)
+def sync_daily_streak_endpoint(
+    payload: Optional[SyncStreakRequest] = None,
+    current_user: dict = Depends(require_authenticated_user),
+):
+    """
+    Authoritative backend endpoint for daily login streak & level synchronization (P1-07).
+    Derives user_id exclusively from verified JWT and executes service-role RPCs
+    `record_daily_login` / `recalculate_user_level`, preventing client PostgREST spoofing.
+    """
+    user_id = current_user.get("user_id", "")
+    sync_level = bool(payload.sync_level) if payload else False
+
+    sb = get_supabase()
+    if not sb or not is_valid_uuid(user_id):
+        return {
+            "success": True,
+            "streak_days": 1,
+            "last_login_date": datetime.now(timezone.utc).date().isoformat(),
+        }
+
+    streak_days = 1
+    last_login_date = datetime.now(timezone.utc).date().isoformat()
+    total_xp = None
+    level = None
+
+    try:
+        rpc_res = sb.rpc("record_daily_login", {"p_user_id": user_id}).execute()
+        rpc_data = rpc_res.data
+        if isinstance(rpc_data, list) and rpc_data:
+            rpc_data = rpc_data[0]
+        if isinstance(rpc_data, dict):
+            streak_days = max(1, int(rpc_data.get("streak_days") or 1))
+            if rpc_data.get("last_login_date"):
+                last_login_date = str(rpc_data["last_login_date"])
+    except Exception as rpc_err:
+        logger.warning(f"record_daily_login RPC fallback for {user_id}: {rpc_err}")
+        try:
+            today_d = datetime.now(timezone.utc).date()
+            yesterday_iso = (today_d - timedelta(days=1)).isoformat()
+            today_iso = today_d.isoformat()
+            last_login_date = today_iso
+
+            existing = (
+                sb.table("user_progress")
+                .select("streak_days, last_login_date")
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+            now_iso = datetime.now(timezone.utc).isoformat()
+            if existing.data:
+                cur_streak = int(existing.data[0].get("streak_days") or 0)
+                prev_date = str(existing.data[0].get("last_login_date") or "").strip()
+                if prev_date == today_iso:
+                    streak_days = max(1, cur_streak)
+                elif prev_date == yesterday_iso:
+                    streak_days = max(0, cur_streak) + 1
+                else:
+                    streak_days = 1
+                sb.table("user_progress").update({
+                    "streak_days": streak_days,
+                    "last_login_date": today_iso,
+                    "last_active_at": now_iso,
+                    "updated_at": now_iso,
+                }).eq("user_id", user_id).execute()
+            else:
+                streak_days = 1
+                sb.table("user_progress").insert({
+                    "user_id": user_id,
+                    "streak_days": 1,
+                    "last_login_date": today_iso,
+                    "last_active_at": now_iso,
+                    "updated_at": now_iso,
+                }).execute()
+        except Exception as fb_err:
+            logger.warning(f"user_progress server fallback failed for {user_id}: {fb_err}")
+
+    if sync_level:
+        try:
+            lvl_res = sb.rpc("recalculate_user_level", {"p_user_id": user_id}).execute()
+            lvl_data = lvl_res.data
+            if isinstance(lvl_data, list) and lvl_data:
+                lvl_data = lvl_data[0]
+            if isinstance(lvl_data, dict):
+                total_xp = lvl_data.get("total_xp")
+                level = lvl_data.get("level")
+        except Exception as lvl_err:
+            logger.debug(f"recalculate_user_level RPC notice for {user_id}: {lvl_err}")
+
+    resp: Dict[str, Any] = {
+        "success": True,
+        "streak_days": streak_days,
+        "last_login_date": last_login_date,
+    }
+    if total_xp is not None:
+        resp["total_xp"] = total_xp
+    if level is not None:
+        resp["level"] = level
+    return resp

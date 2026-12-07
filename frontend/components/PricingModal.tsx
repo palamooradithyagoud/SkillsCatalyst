@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   X,
   ShieldCheck,
@@ -35,6 +35,7 @@ export interface PricingModalProps {
 
 export default function PricingModal({ isOpen, onClose }: PricingModalProps) {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion() ?? false;
   const { session, isLoading: authLoading } = useAuth();
   const {
     plan: currentPlan,
@@ -349,20 +350,21 @@ export default function PricingModal({ isOpen, onClose }: PricingModalProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={shouldReduceMotion ? { duration: 0.01 } : undefined}
             onClick={() => {
               if (activeCheckout) setActiveCheckout(null);
               else onClose();
             }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-xl"
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
           />
 
-          {/* Modal Content with Transparent Blur Glass Color */}
+          {/* Modal Content with Crisp Dark Frosted Surface (single-layer compositing) */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 20 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 15 }}
-            transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="relative z-10 w-full max-w-6xl my-auto bg-black/40 backdrop-blur-2xl border border-white/20 rounded-3xl p-4 sm:p-8 text-white shadow-[0_25px_70px_rgba(0,0,0,0.6)] overflow-hidden max-h-[92vh] overflow-y-auto"
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 15 }}
+            transition={shouldReduceMotion ? { duration: 0.01 } : { type: "spring", stiffness: 350, damping: 28 }}
+            className="relative z-10 w-full max-w-6xl my-auto bg-[#121318]/95 border border-white/20 rounded-3xl p-4 sm:p-8 text-white shadow-[0_25px_70px_rgba(0,0,0,0.6)] overflow-hidden max-h-[92vh] overflow-y-auto"
           >
             {/* Top Close Button */}
             <button
