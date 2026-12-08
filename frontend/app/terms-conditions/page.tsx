@@ -103,7 +103,7 @@ export default function TermsConditionsPage() {
           <section className="space-y-3">
             <h2 className="text-xl sm:text-2xl font-black text-black">4. Paid Pro Passes &amp; 7-Day Refund Policy</h2>
             <p>
-              SkillsCatalyst offers student-accessible pricing tiers (e.g. 1-Month Sprint Pass at ₹99 and 3-Month Pro Pass at ₹250).
+              SkillsCatalyst offers student-accessible pricing tiers (e.g. 1-Month Sprint Pass at ₹149 and 3-Month Pro Pass at ₹400).
             </p>
             <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-neutral-900 text-sm space-y-2">
               <p className="font-bold text-black">100% 7-Day Money-Back Guarantee:</p>

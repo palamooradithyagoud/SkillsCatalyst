@@ -14,17 +14,23 @@ describe("Pricing page Acid Lime theme, pricing tiers, spacing, and smooth scrol
   const pageSrc = readPricingFile("app/pricing/page.tsx");
   const sectionSrc = readPricingFile("components/pricing/SkillsCatalystPricingSection.tsx");
 
-  it("configures clean monthly (99) and 3 months (250) canonical pricing without crossed-out strikethrough text", () => {
+  it("configures monthly (₹499 -> ₹149, 70% OFF) and 3 months (₹1,497 -> ₹400, 73% OFF) canonical pricing", () => {
     assert.deepEqual(PRICING_PLANS_CONFIG, {
       monthly: {
-        price: 99,
+        price: 149,
+        originalPrice: 499,
+        discountPercent: 70,
+        discountLabel: "70% OFF",
       },
       threeMonths: {
-        price: 250,
+        price: 400,
+        originalPrice: 1497,
+        discountPercent: 73,
+        discountLabel: "73% OFF",
       },
     });
-    assert.ok(!sectionSrc.includes("line-through"), "Pricing section must not display crossed-out strikethrough pricing");
-    assert.ok(!sectionSrc.includes("originalPrice"), "Pricing section must not include crossed-out originalPrice values");
+    assert.ok(sectionSrc.includes("line-through"), "Pricing section must display crossed-out original MRP pricing");
+    assert.ok(sectionSrc.includes("originalPrice"), "Pricing section must use canonical originalPrice compare-at values");
   });
 
   it("removes all blue accents and glow shadows/blurs across the pricing page and section", () => {

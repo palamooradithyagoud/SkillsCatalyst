@@ -118,7 +118,7 @@ export default function AboutPage() {
               <div className="text-xs text-slate-400 mt-1">Compiled languages (C++, Py, Java, JS)</div>
             </div>
             <div className="p-4 rounded-xl bg-[#0F1117] border border-white/[0.06]">
-              <div className="text-2xl sm:text-3xl font-black text-[#d5ff38]">₹99</div>
+              <div className="text-2xl sm:text-3xl font-black text-[#d5ff38]">₹149</div>
               <div className="text-xs text-slate-400 mt-1">Monthly student starter pass</div>
             </div>
           </div>

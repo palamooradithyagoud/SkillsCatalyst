@@ -64,7 +64,7 @@ const MENU_ITEMS = [
   {
     id: "pricing",
     label: "Pricing",
-    subtitle: "Student Pass (₹99) & Catalyst Pro",
+    subtitle: "Student Pass (₹149) & Catalyst Pro",
     shapeIndex: "5",
   },
   {

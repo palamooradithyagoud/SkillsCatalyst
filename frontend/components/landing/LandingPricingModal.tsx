@@ -92,8 +92,8 @@ export default function LandingPricingModal({
 
   const monthlyPlan = serverPlans.find((p) => p.code === "premium_monthly");
   const threeMonthsPlan = serverPlans.find((p) => p.code === "premium_3_month");
-  const monthlyPrice = monthlyPlan ? monthlyPlan.price_in_paise / 100 : 99;
-  const threeMonthsPrice = threeMonthsPlan ? threeMonthsPlan.price_in_paise / 100 : 250;
+  const monthlyPrice = monthlyPlan ? monthlyPlan.price_in_paise / 100 : 149;
+  const threeMonthsPrice = threeMonthsPlan ? threeMonthsPlan.price_in_paise / 100 : 400;
 
   const landingPlans: PricingPlan[] = [
     {

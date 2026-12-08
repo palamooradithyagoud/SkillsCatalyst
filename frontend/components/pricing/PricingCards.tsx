@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, X, Zap, ArrowRight, RefreshCw, AlertCircle } from "lucide-react";
 import { fetchSubscriptionPlans, SubscriptionPlan } from "@/lib/api/subscription";
+import { PRICING_PLANS_CONFIG } from "@/components/pricing/SkillsCatalystPricingSection";
 
 const COMPARISON_ROWS = [
   { feature: "Career Roadmaps & Tracks", free: "Public tracks", oneMonth: "All tracks unlocked", threeMonths: "All tracks unlocked" },
@@ -90,8 +91,12 @@ export default function PricingCards() {
   // Derive monthly and 3-month dynamic pricing for comparison matrix
   const monthlyPlan = plans.find((p) => p.code === "premium_monthly");
   const threeMonthsPlan = plans.find((p) => p.code === "premium_3_month");
-  const monthlyPriceStr = monthlyPlan ? `₹${monthlyPlan.price_in_paise / 100}` : "₹99";
-  const threeMonthsPriceStr = threeMonthsPlan ? `₹${threeMonthsPlan.price_in_paise / 100}` : "₹250";
+  const monthlyPriceStr = monthlyPlan
+    ? `₹${Math.round(monthlyPlan.price_in_paise / 100)}`
+    : `₹${PRICING_PLANS_CONFIG.monthly.price}`;
+  const threeMonthsPriceStr = threeMonthsPlan
+    ? `₹${Math.round(threeMonthsPlan.price_in_paise / 100)}`
+    : `₹${PRICING_PLANS_CONFIG.threeMonths.price}`;
 
   return (
     <>
@@ -109,6 +114,17 @@ export default function PricingCards() {
             : plan.duration_days
             ? `for ${plan.duration_days} days`
             : "per period";
+
+          const originalPriceRupees = isPopular
+            ? PRICING_PLANS_CONFIG.threeMonths.originalPrice
+            : isSprint
+            ? PRICING_PLANS_CONFIG.monthly.originalPrice
+            : null;
+          const discountBadge = isPopular
+            ? PRICING_PLANS_CONFIG.threeMonths.discountLabel
+            : isSprint
+            ? PRICING_PLANS_CONFIG.monthly.discountLabel
+            : null;
 
           // Calculate monthly equivalent savings if duration > 30 days
           let monthlyEquivalent: string | null = null;
@@ -193,7 +209,19 @@ export default function PricingCards() {
 
                 {/* Authoritative Price Display */}
                 <div className="mb-6 pb-6 border-b border-white/10">
-                  <div className="flex items-baseline gap-2">
+                  {discountBadge && (
+                    <div className="mb-2">
+                      <span className="inline-block px-3 py-0.5 rounded-full bg-[#D5FF38] text-[#111317] text-xs font-black uppercase tracking-wide">
+                        {discountBadge}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline gap-2.5 flex-wrap">
+                    {originalPriceRupees !== null && (
+                      <span className="text-2xl sm:text-3xl font-black text-rose-400 line-through decoration-rose-400 decoration-[3px] tabular-nums">
+                        ₹{originalPriceRupees.toLocaleString("en-IN")}
+                      </span>
+                    )}
                     <span className="text-4xl sm:text-5xl font-black text-white tracking-tight">
                       {priceFormatted}
                     </span>

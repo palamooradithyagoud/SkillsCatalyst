@@ -89,8 +89,18 @@ const PricingSwitch = ({
 };
 
 export const PRICING_PLANS_CONFIG = {
-  monthly: { price: 99 },
-  threeMonths: { price: 250 },
+  monthly: {
+    price: 149,
+    originalPrice: 499,
+    discountPercent: 70,
+    discountLabel: "70% OFF",
+  },
+  threeMonths: {
+    price: 400,
+    originalPrice: 1497,
+    discountPercent: 73,
+    discountLabel: "73% OFF",
+  },
 } as const;
 
 export default function SkillsCatalystPricingSection() {
@@ -150,6 +160,20 @@ export default function SkillsCatalystPricingSection() {
     setIsThreeMonths(Number.parseInt(value, 10) === 1);
 
   const currentPrice = isThreeMonths ? planPrices.threeMonths : planPrices.monthly;
+  const currentConfig = isThreeMonths
+    ? PRICING_PLANS_CONFIG.threeMonths
+    : PRICING_PLANS_CONFIG.monthly;
+  const currentOriginalPrice = currentConfig.originalPrice;
+  const currentDiscountPercent =
+    currentPrice < currentOriginalPrice
+      ? Math.floor(((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100)
+      : 0;
+  const currentDiscountLabel =
+    currentPrice === currentConfig.price
+      ? currentConfig.discountLabel
+      : currentDiscountPercent > 0
+      ? `${currentDiscountPercent}% OFF`
+      : null;
 
   // SkillsCatalyst Placement Prep Features (Exact 9 Context Items)
   const features = [
@@ -229,17 +253,32 @@ export default function SkillsCatalystPricingSection() {
                 duration={0.6}
                 className="flex flex-col xs:flex-row sm:grid sm:grid-cols-2 items-start sm:items-center gap-5 sm:gap-4 px-1"
               >
-                <div className="flex items-baseline">
-                  <span
-                    data-testid="pricing-current-price"
-                    className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 flex items-baseline"
-                  >
-                    <span>₹</span>
-                    <NumberFlow
-                      value={currentPrice}
-                      className="text-4xl sm:text-5xl font-black tabular-nums"
-                    />
-                  </span>
+                <div className="flex flex-col">
+                  {currentDiscountLabel && (
+                    <div className="mb-1.5">
+                      <span className="inline-block px-3.5 py-1 rounded-full bg-[#D5FF38] border-2 border-[#121418] text-[#121418] text-xs sm:text-sm font-black uppercase tracking-wide shadow-xs">
+                        {currentDiscountLabel}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline gap-2.5 flex-wrap">
+                    <span className="text-2xl sm:text-3xl font-black text-rose-600 line-through decoration-rose-600 decoration-[3px] tabular-nums">
+                      ₹{currentOriginalPrice.toLocaleString("en-IN")}
+                    </span>
+                    <span
+                      data-testid="pricing-current-price"
+                      className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 flex items-baseline"
+                    >
+                      <span>₹</span>
+                      <NumberFlow
+                        value={currentPrice}
+                        className="text-4xl sm:text-5xl font-black tabular-nums"
+                      />
+                    </span>
+                    <span className="text-sm font-semibold text-slate-600">
+                      {isThreeMonths ? "/ 3 months" : "/ month"}
+                    </span>
+                  </div>
                 </div>
 
                 <button

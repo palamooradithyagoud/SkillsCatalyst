@@ -435,7 +435,7 @@ export default function SupportPage() {
               </p>
               <h4 className="font-extrabold text-slate-900 dark:text-white pt-2">1. 7-Day Money Back Guarantee</h4>
               <p>
-                All 1-Month Sprint Passes (₹99) and 3-Month Pro Passes (₹250) are eligible for a 100% refund within 7 calendar days from the date and time of purchase if you have not fully completed an accredited roadmap track.
+                All 1-Month Sprint Passes (₹149) and 3-Month Pro Passes (₹400) are eligible for a 100% refund within 7 calendar days from the date and time of purchase if you have not fully completed an accredited roadmap track.
               </p>
               <h4 className="font-extrabold text-slate-900 dark:text-white pt-2">2. Refund Request Procedure</h4>
               <p>

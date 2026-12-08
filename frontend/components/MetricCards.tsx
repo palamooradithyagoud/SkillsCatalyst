@@ -11,7 +11,6 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { fetchSavedPlaylists, fetchPlaylistsStats, cleanPlaylistId, Playlist, PlaylistStats } from "@/lib/api";
 import SkillsCatalystLogo from "@/components/SkillsCatalystLogo";
-import PricingModal from "@/components/PricingModal";
 import EventHeroCard from "@/components/EventHeroCard";
 import CourseCard from "@/components/CourseCard";
 import { getTrialDaysRemaining, isUserTrialClaimed } from "@/lib/trial";
@@ -88,7 +87,6 @@ export default function MetricCards({
   const [savedPlaylists, setSavedPlaylists] = useState<SavedYTPlaylistItem[]>([]);
   const [cachedLcStats, setCachedLcStats] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [isPricingModalOpen, setIsPricingModalOpen] = useState<boolean>(false);
 
   // Client-side local cache hydration after mount
   useEffect(() => {
@@ -296,7 +294,7 @@ export default function MetricCards({
     <div className="space-y-3.5 sm:space-y-4 select-none">
       {/* ── Top Hero Event Banner with Moving Events & Get PRO Trigger ── */}
       {!hideEventCard && (showOnly === "all" || showOnly === "metrics") && (
-        <EventHeroCard onOpenPricing={() => setIsPricingModalOpen(true)} />
+        <EventHeroCard onOpenPricing={() => router.push("/pro")} />
       )}
 
       {/* ── 3 Compact Metric Cards (Aligned to Left, Matching Event Card Width) ── */}
@@ -626,11 +624,6 @@ export default function MetricCards({
         </div>
       )}
 
-      {/* ── 3-Card Retro Pricing Modal ── */}
-      <PricingModal
-        isOpen={isPricingModalOpen}
-        onClose={() => setIsPricingModalOpen(false)}
-      />
     </div>
   );
 }

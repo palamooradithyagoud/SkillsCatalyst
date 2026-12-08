@@ -75,7 +75,7 @@ describe("Subscription Module API & Types Integrity", () => {
         code: "premium_monthly",
         name: "Premium Monthly",
         description: "Fast-paced interview sprint preparation with unrestricted access",
-        price_in_paise: 9900,
+        price_in_paise: 14900,
         currency: "INR",
         duration_days: 30,
         is_active: true,
@@ -83,8 +83,8 @@ describe("Subscription Module API & Types Integrity", () => {
       {
         code: "premium_3_month",
         name: "Premium 3 Months",
-        description: "Complete 90-day placement preparation pack (Save ~16%)",
-        price_in_paise: 25000,
+        description: "Complete 90-day placement preparation pack (Save 73%)",
+        price_in_paise: 40000,
         currency: "INR",
         duration_days: 90,
         is_active: true,
@@ -92,8 +92,8 @@ describe("Subscription Module API & Types Integrity", () => {
     ];
 
     assert.strictEqual(mockPlans[0].price_in_paise, 0);
-    assert.strictEqual(mockPlans[1].price_in_paise, 9900);
-    assert.strictEqual(mockPlans[2].price_in_paise, 25000);
+    assert.strictEqual(mockPlans[1].price_in_paise, 14900);
+    assert.strictEqual(mockPlans[2].price_in_paise, 40000);
     assert.strictEqual(mockPlans[1].duration_days, 30);
     assert.strictEqual(mockPlans[2].duration_days, 90);
   });

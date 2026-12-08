@@ -37,7 +37,6 @@ import {
   Lock,
   MapPin,
   Building,
-  Calendar,
   Flame,
   Target,
   Camera,
@@ -119,16 +118,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-  const { isPremium, expiresAt } = useSubscription();
+  const { isPremium } = useSubscription();
   const { openPricingModal } = usePricingModal();
-
-  const formattedExpiry = expiresAt
-    ? new Date(expiresAt).toLocaleDateString("en-IN", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
 
   // Active action button state (filled only after user clicks on it; no glow)
   const [activeActionBtn, setActiveActionBtn] = useState<"resume" | "projects" | "edit" | null>(null);
@@ -1566,64 +1557,61 @@ export default function ProfilePage() {
             {/* Scrollable Content */}
             <div className="max-w-md mx-auto w-full px-4 py-3 space-y-3.5 pb-28 flex-1 flex flex-col justify-between">
               <div className="space-y-3.5">
-                {/* 1. User Profile Summary Card */}
+                {/* 1. Plan Status Banner (Buy PRO or PRO User) */}
                 <div
-                  onClick={() => {
-                    setIsMobileSettingsOpen(false);
-                    router.push("/settings/edit");
+                  style={{
+                    backgroundColor: "#1F1F23",
+                    backgroundImage:
+                      "linear-gradient(90deg, #1F1F23 0%, #242529 25%, #39334A 50%, #574678 75%, #685292 90%, #7459A5 100%)",
+                    backgroundOrigin: "border-box",
+                    backgroundClip: "border-box",
+                    backgroundRepeat: "no-repeat",
                   }}
-                  className="p-3.5 sm:p-4 rounded-2xl bg-[#18191E] border border-white/10 flex items-center justify-between cursor-pointer hover:bg-[#20222A] transition-all group"
+                  className="p-4 sm:px-5 sm:py-4 rounded-2xl border border-white/15 overflow-hidden flex items-center justify-between gap-4 shadow-[0_12px_30px_rgba(0,0,0,0.4)]"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div className="w-12 h-12 rounded-full overflow-hidden bg-[#38BDF8] border border-white/15 flex items-center justify-center shrink-0">
-                      {personalForm.avatar_url ? (
-                        <img src={personalForm.avatar_url} alt={displayName} className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-base font-bold text-white select-none">
-                          {getInitials(displayName)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-white truncate">{displayName}</p>
-                      <p className="text-xs text-neutral-400 font-medium truncate pt-0.5">
-                        {userHandle || `@${(displayName || "user").toLowerCase().replace(/\s+/g, "")}`}
-                      </p>
-
-                      {/* Pro Status or Buy Pro */}
-                      {isPremium ? (
-                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#D5FF38] text-black text-[10px] font-black tracking-tight shadow-xs">
-                            <Crown className="w-2.5 h-2.5 text-black shrink-0" />
-                            <span>PRO User</span>
-                          </span>
-                          <span className="text-[11px] text-neutral-400 font-semibold flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-neutral-400 shrink-0" />
-                            <span>{formattedExpiry ? `Valid till ${formattedExpiry}` : "Lifetime validity"}</span>
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="mt-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (openPricingModal) {
-                                openPricingModal();
-                              } else {
-                                window.dispatchEvent(new CustomEvent("open-pricing-modal"));
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D5FF38] hover:bg-[#c6f432] text-black font-extrabold text-xs shadow-xs transition-all active:scale-95 cursor-pointer leading-tight"
-                          >
-                            <Crown className="w-3.5 h-3.5 text-black shrink-0" />
-                            <span>Buy PRO</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                  <div className="min-w-0">
+                    {isPremium ? (
+                      <>
+                        <p className="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+                          SkillsCatalyst <span className="text-[#D5FF38]">PRO</span>
+                        </p>
+                        <p className="text-xs sm:text-[13px] font-medium text-neutral-300 mt-0.5">
+                          Full access active
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+                          SkillsCatalyst <span className="text-[#D5FF38]">PRO</span>
+                        </p>
+                        <p className="text-xs sm:text-[13px] font-medium text-neutral-300 mt-0.5">
+                          Get full access
+                        </p>
+                      </>
+                    )}
                   </div>
-                  <ChevronRight className="w-5 h-5 text-neutral-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+
+                  {isPremium ? (
+                    <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#D5FF38] text-[#0D0F12] text-xs sm:text-sm font-extrabold tracking-tight shadow-sm shrink-0">
+                      <Crown className="w-3.5 h-3.5 text-[#0D0F12] shrink-0" />
+                      <span>PRO User</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileSettingsOpen(false);
+                        if (openPricingModal) {
+                          openPricingModal();
+                        } else {
+                          router.push("/pro");
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white hover:bg-[#D5FF38] text-[#0D0F12] text-xs sm:text-sm font-bold shadow-sm transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1F1F23]"
+                    >
+                      <span>Buy PRO</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* 2. Notifications Card */}

@@ -125,12 +125,12 @@ export const LANDING_NAV_ITEMS: LandingNavItem[] = [
         href: "/pricing",
       },
       {
-        title: "Sprint Pass (₹99/mo)",
+        title: "Sprint Pass (₹149/mo)",
         description: "660+ company sets, ATS resume reviews & AI Mentor",
         href: "/pricing",
       },
       {
-        title: "Pro Pass (₹250 / 3 mo)",
+        title: "Pro Pass (₹400 / 3 mo)",
         description: "90-day placement prep pass with 7-day refund guarantee",
         href: "/pricing",
       },

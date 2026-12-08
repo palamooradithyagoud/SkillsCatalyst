@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import PricingModal from "@/components/PricingModal";
 
 interface PricingModalContextType {
@@ -12,15 +13,27 @@ interface PricingModalContextType {
 const PricingModalContext = createContext<PricingModalContextType | undefined>(undefined);
 
 export function PricingModalProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
 
   const openPricingModal = useCallback(() => {
-    setIsPricingModalOpen(true);
-  }, []);
+    setIsPricingModalOpen(false);
+    router.push("/pro");
+  }, [router]);
 
   const closePricingModal = useCallback(() => {
     setIsPricingModalOpen(false);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleLegacyEvent = () => {
+      setIsPricingModalOpen(false);
+      router.push("/pro");
+    };
+    window.addEventListener("open-pricing-modal", handleLegacyEvent);
+    return () => window.removeEventListener("open-pricing-modal", handleLegacyEvent);
+  }, [router]);
 
   return (
     <PricingModalContext.Provider
@@ -47,7 +60,7 @@ export function usePricingModal(): PricingModalContextType {
       isPricingModalOpen: false,
       openPricingModal: () => {
         if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("open-pricing-modal"));
+          window.location.assign("/pro");
         }
       },
       closePricingModal: () => {},

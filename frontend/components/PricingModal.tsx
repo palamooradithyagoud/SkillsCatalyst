@@ -137,8 +137,8 @@ export default function PricingModal({ isOpen, onClose }: PricingModalProps) {
   const monthlyAvailable = monthlyPlan ? monthlyPlan.is_active : false;
   const threeMonthsAvailable = threeMonthsPlan ? threeMonthsPlan.is_active : false;
 
-  const monthlyPrice = monthlyPlan ? monthlyPlan.price_in_paise / 100 : 99;
-  const threeMonthsPrice = threeMonthsPlan ? threeMonthsPlan.price_in_paise / 100 : 250;
+  const monthlyPrice = monthlyPlan ? monthlyPlan.price_in_paise / 100 : 149;
+  const threeMonthsPrice = threeMonthsPlan ? threeMonthsPlan.price_in_paise / 100 : 400;
 
   const handleApplyCoupon = async () => {
     if (!couponCodeInput.trim() || !activeCheckout) return;
@@ -300,7 +300,7 @@ export default function PricingModal({ isOpen, onClose }: PricingModalProps) {
       billingNote: is3MonthsActive && formattedExpiry
         ? `Active until ${formattedExpiry}`
         : `Billed every 3 months • ₹${Math.round(threeMonthsPrice / 3)}/month`,
-      description: "Complete 90-day placement preparation pack (Save ~16%)",
+      description: "Complete 90-day placement preparation pack (Save 73%)",
       buttonText: is3MonthsActive
         ? "Current Plan (Active)"
         : plansLoading

@@ -15,6 +15,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthPage = pathname === "/login" || pathname === "/reset-password";
   const isLandingPage = pathname === "/";
   const isPricingPage = pathname === "/pricing" || pathname.startsWith("/pricing/");
+  const isProPage = pathname === "/pro" || pathname.startsWith("/pro/");
   const isCareerPathPage = pathname === "/career-path" || pathname.startsWith("/career-path/");
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const isAIMentorPage = pathname === "/ai-mentor" || pathname.startsWith("/ai-mentor");
@@ -33,13 +34,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <PricingModalProvider>
       <NotificationProvider>
-        {isAuthPage || isLandingPage || isPricingPage || isCareerPathPage || isAdminPage || isAIMentorPage || isLegalPage ? (
+        {isAuthPage || isLandingPage || isPricingPage || isProPage || isCareerPathPage || isAdminPage || isAIMentorPage || isLegalPage ? (
           <div
             className={`w-full min-h-screen min-h-[100dvh] m-0 p-0 overflow-x-clip flex flex-col ${
               isLandingPage
                 ? "dark bg-[#06070d] text-white"
                 : isCareerPathPage
                 ? "dark bg-[#121418] text-white"
+                : isProPage
+                ? "dark bg-[#111317] text-white"
                 : isPricingPage
                 ? "bg-white text-slate-900"
                 : isAdminPage
@@ -54,7 +57,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <ErrorBoundary>
               {children}
             </ErrorBoundary>
-            {!isLandingPage && !isAuthPage && !isPricingPage && !isCareerPathPage && !isLegalPage && (
+            {!isLandingPage && !isAuthPage && !isPricingPage && !isProPage && !isCareerPathPage && !isLegalPage && (
               <NotificationPermissionBanner />
             )}
           </div>
