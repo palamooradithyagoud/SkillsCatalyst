@@ -14,7 +14,7 @@ const COMPARISON_ROWS = [
   { feature: "ATS Resume Reviewer & Score", free: "—", oneMonth: "Full line-by-line", threeMonths: "Full line-by-line" },
   { feature: "Verified Certificate (at /verify)", free: "—", oneMonth: "—", threeMonths: "Included with QR & ID" },
   { feature: "Scholarship & Hackathon Alerts", free: "Limited", oneMonth: "Full details", threeMonths: "Full details" },
-  { feature: "Money-Back Guarantee", free: "Always free", oneMonth: "100% 7-Day Refund", threeMonths: "100% 7-Day Refund" },
+  { feature: "Refund Policy", free: "Always free", oneMonth: "No refund after buying", threeMonths: "No refund after buying" },
   { feature: "Support Desk SLA", free: "Email support", oneMonth: "Within 24h", threeMonths: "Priority <12h" },
 ];
 
@@ -164,7 +164,7 @@ export default function PricingCards() {
                 "Unlimited saved playlists, roadmaps & study tracking",
                 "Full scholarship deadlines, eligibility & hackathon alerts",
                 "Direct email support via support@skillscatalyst.in",
-                "100% 7-Day Money-Back Guarantee included",
+                "Instant PRO activation upon payment (no refund after buying)",
               ];
 
           const notIncluded = isFree
@@ -277,7 +277,7 @@ export default function PricingCards() {
                 <p className="text-[11px] text-center text-slate-400 mt-2.5">
                   {isFree
                     ? "No credit card required"
-                    : "Backed by 7-day 100% money-back guarantee"}
+                    : "All sales final • No refund after buying"}
                 </p>
               </div>
             </div>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -9,6 +10,8 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Code2,
   Crown,
   GitBranch,
@@ -20,7 +23,6 @@ import {
   Sparkles,
   Tag,
   Video,
-  X,
 } from "lucide-react";
 import { PRICING_PLANS_CONFIG } from "@/components/pricing/SkillsCatalystPricingSection";
 import { useAuth } from "@/lib/auth";
@@ -86,6 +88,8 @@ export default function GoProPage() {
   const [plansError, setPlansError] = useState<string | null>(null);
 
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showProDetails, setShowProDetails] = useState(false);
+  const [showCouponBox, setShowCouponBox] = useState(false);
   const [couponCodeInput, setCouponCodeInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResponse | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
@@ -178,12 +182,18 @@ export default function GoProPage() {
     selectedBilling === "1month" ? monthlyOriginalPrice : threeMonthsOriginalPrice;
   const activeDiscountLabel =
     selectedBilling === "1month" ? monthlyDiscountLabel : threeMonthsDiscountLabel;
-  const activePlanName =
-    selectedBilling === "1month"
-      ? "SkillsCatalyst PRO (1 Month)"
-      : "SkillsCatalyst PRO (3 Months)";
   const activePeriodLabel =
     selectedBilling === "1month" ? "/ month" : "/ 3 months";
+  const activeOfferSavings = Math.max(0, activeOriginalPrice - activePrice);
+  const finalPayableRupees = appliedCoupon
+    ? appliedCoupon.final_amount_in_paise / 100
+    : activePrice;
+  const formattedFinalPayable = Number.isInteger(finalPayableRupees)
+    ? String(finalPayableRupees)
+    : finalPayableRupees.toFixed(2).replace(/\.00$/, "");
+  const couponSavingsRupees = appliedCoupon
+    ? Math.max(0, activePrice - finalPayableRupees)
+    : 0;
   const isCurrentSelectedActive = isPremium && currentPlan === activePlanCode;
   const isSelectedAvailable =
     selectedBilling === "1month" ? monthlyAvailable : threeMonthsAvailable;
@@ -300,7 +310,7 @@ export default function GoProPage() {
           "linear-gradient(125deg, #111318 0%, #15181F 45%, #1D212A 45.2%, #14171D 68%, #0E1014 100%)",
       }}
     >
-      <div className="w-full max-w-[680px] mx-auto px-4 sm:px-7 pt-4 sm:pt-6 flex-1 flex flex-col justify-between">
+      <div className="w-full max-w-[680px] sm:max-w-[780px] md:max-w-[840px] mx-auto px-4 sm:px-7 pt-3 sm:pt-5 flex-1 flex flex-col justify-between">
         {/* Top Back Button Only (Zero Logo) */}
         <header className="relative z-30 flex items-center justify-between gap-3">
           <button
@@ -425,10 +435,10 @@ export default function GoProPage() {
               </p>
             </motion.div>
 
-            {/* Curved Acid-Lime Pointer Arrow Under PRO Ticket */}
+            {/* Curved Acid-Lime Pointer Arrow Below PRO Ticket */}
             <div
               aria-hidden="true"
-              className="hidden sm:flex w-[50%] justify-start pl-8 pt-[152px]"
+              className="hidden sm:flex w-[50%] justify-start pl-12 pt-[198px] md:pt-[214px]"
             >
               <svg
                 width="34"
@@ -449,45 +459,46 @@ export default function GoProPage() {
           </div>
         </div>
 
-        {/* Middle Poster Row: PRO Benefits + Plan Switcher Downside Benefits (Left) & Big White Price Card (Right) */}
-        <div className="mt-4 sm:mt-5 grid grid-cols-1 sm:grid-cols-12 gap-7 sm:gap-5 items-center">
-          {/* Left: PRO Benefits Card + 1 Month / 3 Months Switcher Directly Downside Benefits */}
-          <div className="sm:col-span-7 flex flex-col gap-4">
-            <div className="relative pt-3">
-              <div className="absolute -top-0.5 left-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#1C1F26] border border-[#D5FF38]/35 p-1 pr-3 shadow-md">
-                <span className="px-2.5 py-0.5 rounded-full bg-[#D5FF38] text-[#111317] text-xs font-black tracking-tight">
-                  PRO
-                </span>
-                <span className="text-xs font-bold text-white">Benefits</span>
-              </div>
-
-              <div className="rounded-[22px] border border-[#D5FF38]/25 bg-[#15171C]/95 p-4 pt-6 sm:p-5 sm:pt-7 space-y-3 shadow-[0_20px_50px_rgba(0,0,0,0.45)] -rotate-[0.75deg]">
-                {PRO_BENEFITS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.id} className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#21242D] border border-white/[0.1] flex items-center justify-center shrink-0 text-[#D5FF38]">
-                        <Icon className="w-4 h-4 stroke-[2.2]" />
-                      </div>
-                      <div className="min-w-0">
-                        <h2 className="text-[13.5px] sm:text-sm font-bold text-white leading-tight">
-                          {item.title}
-                        </h2>
-                        <p className="text-[11px] sm:text-xs text-neutral-400 mt-0.5 leading-snug">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+        {/* Middle Poster Row: PRO Benefits (Left) & Plan Switcher Above White Price Card (Right) */}
+        <div className="mt-4 sm:mt-4 grid grid-cols-1 sm:grid-cols-12 gap-7 sm:gap-6 items-center">
+          {/* Left: PRO Benefits Card */}
+          <div className="sm:col-span-6 relative pt-3">
+            <div className="absolute -top-0.5 left-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#1C1F26] border border-[#D5FF38]/35 p-1 pr-3 shadow-md">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#D5FF38] text-[#111317] text-xs font-black tracking-tight">
+                PRO
+              </span>
+              <span className="text-xs font-bold text-white">Benefits</span>
             </div>
 
-            {/* 1 Month / 3 Months Switcher Directly Downside PRO Benefits With Sliding Spring Pill */}
+            <div className="rounded-[22px] border border-[#D5FF38]/25 bg-[#15171C]/95 p-4 pt-6 sm:p-4 sm:pt-6 space-y-2.5 sm:space-y-3 shadow-[0_20px_50px_rgba(0,0,0,0.45)] -rotate-[0.75deg]">
+              {PRO_BENEFITS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.id} className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#21242D] border border-white/[0.1] flex items-center justify-center shrink-0 text-[#D5FF38]">
+                      <Icon className="w-4 h-4 stroke-[2.2]" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-[13.5px] sm:text-sm font-bold text-white leading-tight">
+                        {item.title}
+                      </h2>
+                      <p className="text-[11px] sm:text-xs text-neutral-400 mt-0.5 leading-snug">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Plan Duration Switcher Directly Above Big White Notched Price Card */}
+          <div className="sm:col-span-6 flex flex-col items-center justify-center">
+            {/* 1 Month / 3 Months Switcher Above Pricing Card With Sliding Spring Pill */}
             <div
               role="tablist"
               aria-label="Choose PRO billing duration"
-              className="w-full grid grid-cols-2 p-1 rounded-full bg-[#1B1D24] border border-white/15"
+              className="w-full max-w-[330px] sm:max-w-[365px] mb-8 grid grid-cols-2 p-1 rounded-full bg-[#1B1D24] border border-white/15"
             >
               <button
                 type="button"
@@ -538,10 +549,7 @@ export default function GoProPage() {
                 <span className="relative z-10">3 Months · ₹{threeMonthsPrice}</span>
               </button>
             </div>
-          </div>
 
-          {/* Right: Big White Notched Price Card With Tactile Switch Animation & Continue Button */}
-          <div className="sm:col-span-5 flex flex-col items-center justify-center pt-4 sm:pt-2">
             {/* Big White Notched Ticket */}
             <motion.div
               initial={{ rotate: -1.5, y: 0 }}
@@ -562,7 +570,7 @@ export default function GoProPage() {
                   ? { duration: 0.01 }
                   : { type: "spring", stiffness: 320, damping: 22 }
               }
-              className="relative w-full max-w-[330px] rounded-[24px] bg-[#F4F3EE] text-[#111317] px-6 sm:px-7 pt-8 pb-6 text-center shadow-[0_24px_56px_rgba(0,0,0,0.6)] flex flex-col justify-between"
+              className="relative w-full max-w-[330px] sm:max-w-[365px] rounded-[24px] bg-[#F4F3EE] text-[#111317] px-5 sm:px-6 pt-8 pb-6 sm:pt-9 sm:pb-7 text-center shadow-[0_24px_56px_rgba(0,0,0,0.6)] flex flex-col justify-between"
             >
               <span
                 aria-hidden="true"
@@ -600,7 +608,7 @@ export default function GoProPage() {
                 </motion.span>
               </AnimatePresence>
 
-              <div className="overflow-hidden">
+              <div className="overflow-hidden px-1">
                 <AnimatePresence mode="wait" initial={false} custom={billingDirection}>
                   <motion.div
                     key={selectedBilling}
@@ -635,10 +643,10 @@ export default function GoProPage() {
                     </p>
 
                     {/* Price Shock Comparison: Big Crossed-Out MRP Left, Highlighted Price Right */}
-                    <div className="flex items-baseline justify-center gap-3.5 my-3">
+                    <div className="flex items-baseline justify-center gap-2.5 sm:gap-3 my-3">
                       <span
                         data-testid="pro-ticket-original-price"
-                        className="text-[28px] sm:text-[34px] font-black text-[#DC2626] line-through decoration-[#DC2626] decoration-[3.5px] tracking-tight tabular-nums leading-none shrink-0"
+                        className="text-[24px] sm:text-[26px] md:text-[30px] font-black text-[#DC2626] line-through decoration-[#DC2626] decoration-[3.5px] tracking-tight tabular-nums leading-none shrink-0"
                       >
                         ₹{activeOriginalPrice.toLocaleString("en-IN")}
                       </span>
@@ -653,11 +661,11 @@ export default function GoProPage() {
                               ? { duration: 0.01 }
                               : { duration: 0.28, delay: 0.06, ease: [0.22, 1, 0.36, 1] }
                           }
-                          className="origin-left absolute inset-x-0 bottom-1 h-4.5 sm:h-5.5 rounded-md bg-[#D5FF38] -rotate-1"
+                          className="origin-left absolute inset-x-0 bottom-1 h-4 sm:h-5 rounded-md bg-[#D5FF38] -rotate-1"
                         />
                         <span
                           data-testid="pro-ticket-selling-price"
-                          className="relative text-[44px] sm:text-[52px] font-black tracking-tight text-[#111317] leading-none tabular-nums"
+                          className="relative text-[40px] sm:text-[42px] md:text-[48px] font-black tracking-tight text-[#111317] leading-none tabular-nums"
                         >
                           {plansLoading ? "..." : `₹${activePrice}`}
                         </span>
@@ -728,251 +736,374 @@ export default function GoProPage() {
         </div>
       </div>
 
-      {/* Bottom Half-Page Buying Sheet (Covers Strictly Bottom ~Half of Page When Upgrade Clicked) */}
+      {/* Checkout Screen Inspired By Clean Order-Summary Layout In SkillsCatalyst Dark + Acid Lime Context */}
       <AnimatePresence>
         {showCheckout && (
-          <div
+          <motion.div
             role="dialog"
             aria-modal="true"
             aria-label="Complete PRO purchase"
             data-testid="pro-checkout-sheet"
-            className="fixed inset-0 z-50 flex flex-col justify-end"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.01 }
+                : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="fixed inset-0 z-50 bg-[#0D0F13] text-white flex flex-col"
           >
-            {/* Upper Scrim Leaving Poster Visible Above */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={shouldReduceMotion ? { duration: 0.01 } : undefined}
-              onClick={() => {
-                if (!isInitiatingPayment) setShowCheckout(false);
-              }}
-              className="fixed inset-0 bg-black/60"
-            />
+            {/* Top Navigation Bar */}
+            <header className="shrink-0 border-b border-white/[0.08] bg-[#12141A]">
+              <div className="w-full max-w-[580px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isInitiatingPayment) setShowCheckout(false);
+                  }}
+                  disabled={isInitiatingPayment}
+                  aria-label="Back to PRO plans"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-neutral-200 hover:text-white transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Checkout</span>
+                </button>
 
-            {/* Bottom Half-Page Drawer (~50% Height) */}
-            <motion.div
-              initial={shouldReduceMotion ? false : { y: "100%" }}
-              animate={{ y: 0 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { y: "100%" }}
-              transition={
-                shouldReduceMotion
-                  ? { duration: 0.01 }
-                  : { type: "spring", stiffness: 360, damping: 34 }
-              }
-              className="relative z-10 w-full max-w-[680px] mx-auto max-h-[54dvh] overflow-y-auto rounded-t-[28px] border-t border-x border-white/15 bg-[#161820] px-5 sm:px-7 pt-3 pb-6 shadow-[0_-20px_60px_rgba(0,0,0,0.85)]"
-            >
-              {/* Drag Indicator Pill */}
-              <div
-                aria-hidden="true"
-                className="w-11 h-1 rounded-full bg-white/20 mx-auto mb-3.5"
-              />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-neutral-400">
+                  <Lock className="w-3.5 h-3.5 text-[#D5FF38]" />
+                  <span>PhonePe Secure</span>
+                </span>
+              </div>
+            </header>
 
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold text-[#D5FF38] flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>PhonePe Checkout</span>
-                    </p>
-                    <h2 className="text-base sm:text-lg font-extrabold text-white mt-0.5">
-                      {activePlanName}
-                    </h2>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#D5FF38] text-[#111317] text-[11px] font-black tracking-tight uppercase">
-                          {activeDiscountLabel}
+            {/* Scrollable Order Summary Body */}
+            <div className="flex-1 overflow-y-auto">
+              <div className="w-full max-w-[580px] mx-auto px-4 sm:px-6 py-5 space-y-6">
+                {/* 1. Plan Summary Card */}
+                <div className="rounded-2xl bg-[#15171C] border border-white/[0.1] p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#D5FF38] text-[#111317] text-[10px] font-black uppercase tracking-wider">
+                          PRO · {activeDiscountLabel}
                         </span>
                       </div>
-                      {appliedCoupon ? (
-                        <div className="flex items-baseline justify-end gap-2 mt-1">
-                          <span className="text-sm sm:text-base font-black text-rose-400 line-through decoration-2 tabular-nums">
-                            ₹{activeOriginalPrice.toLocaleString("en-IN")}
-                          </span>
-                          <span className="text-xs text-neutral-400 line-through tabular-nums">
-                            ₹{activePrice}
-                          </span>
-                          <span className="text-xl font-black text-[#D5FF38] tabular-nums">
-                            ₹
-                            {(appliedCoupon.final_amount_in_paise / 100)
-                              .toFixed(2)
-                              .replace(/\.00$/, "")}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex items-baseline justify-end gap-2 mt-1">
-                          <span className="text-base sm:text-lg font-black text-rose-400 line-through decoration-2 tabular-nums">
-                            ₹{activeOriginalPrice.toLocaleString("en-IN")}
-                          </span>
-                          <span className="text-xl sm:text-2xl font-black text-white tabular-nums">
-                            ₹{activePrice}
-                          </span>
-                        </div>
-                      )}
+                      <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white mt-2 leading-tight">
+                        SkillsCatalyst PRO
+                      </h2>
+                      <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
+                        {selectedBilling === "1month"
+                          ? "1 Month Pass • Billed monthly"
+                          : "3 Months Pass • 90-day placement access"}
+                      </p>
                     </div>
+
                     <button
                       type="button"
-                      aria-label="Close checkout"
-                      disabled={isInitiatingPayment}
-                      onClick={() => setShowCheckout(false)}
-                      className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.15] flex items-center justify-center text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                      onClick={() => setShowProDetails((prev) => !prev)}
+                      className="shrink-0 px-3.5 py-2 rounded-full bg-white text-[#111317] hover:bg-[#D5FF38] font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1"
                     >
-                      <X className="w-4 h-4" />
+                      <span>{showProDetails ? "Hide details" : "View PRO details"}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${
+                          showProDetails ? "rotate-180" : ""
+                        }`}
+                      />
                     </button>
                   </div>
-                </div>
 
-                {/* Plan Picker Inside Bottom Buying Drawer (MRP Crossed Left, Offer Right, Big Discount Badge) */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isInitiatingPayment}
-                    onClick={() => handleSelectBilling("1month")}
-                    className={`rounded-2xl border px-3 py-2 text-left transition-all cursor-pointer ${
-                      selectedBilling === "1month"
-                        ? "bg-[#D5FF38]/10 border-[#D5FF38]"
-                        : "bg-black/30 border-white/10 hover:border-white/25"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-white">
-                        1 Month
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#D5FF38] text-[#111317] text-[10px] font-black uppercase shadow-xs">
-                        {monthlyDiscountLabel}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-baseline gap-2 flex-wrap">
-                      <span className="text-base sm:text-lg font-black text-rose-400 line-through decoration-2 tabular-nums">
-                        ₹{monthlyOriginalPrice.toLocaleString("en-IN")}
-                      </span>
-                      <span className="text-lg sm:text-xl font-black text-white tabular-nums">
-                        ₹{monthlyPrice}
-                      </span>
-                      <span className="text-[10px] text-neutral-400">/mo</span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isInitiatingPayment}
-                    onClick={() => handleSelectBilling("3months")}
-                    className={`rounded-2xl border px-3 py-2 text-left transition-all cursor-pointer ${
-                      selectedBilling === "3months"
-                        ? "bg-[#D5FF38]/10 border-[#D5FF38]"
-                        : "bg-black/30 border-white/10 hover:border-white/25"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-white">
-                        3 Months
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#D5FF38] text-[#111317] text-[10px] font-black uppercase shadow-xs">
-                        {threeMonthsDiscountLabel}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-baseline gap-2 flex-wrap">
-                      <span className="text-base sm:text-lg font-black text-rose-400 line-through decoration-2 tabular-nums">
-                        ₹{threeMonthsOriginalPrice.toLocaleString("en-IN")}
-                      </span>
-                      <span className="text-lg sm:text-xl font-black text-white tabular-nums">
-                        ₹{threeMonthsPrice}
-                      </span>
-                      <span className="text-[10px] text-neutral-400">/3mo</span>
-                    </div>
-                  </button>
-                </div>
-
-                {/* Coupon Input */}
-                <div className="rounded-2xl bg-black/35 border border-white/10 p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="pro-coupon-input"
-                      className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5"
-                    >
-                      <Tag className="w-3.5 h-3.5 text-[#D5FF38]" />
-                      <span>Promotional Coupon</span>
-                    </label>
-                    {appliedCoupon && (
+                  {/* Subtle Inline Plan Switcher Row */}
+                  <div className="mt-4 pt-3.5 border-t border-white/[0.08] flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold text-neutral-400">
+                      Plan duration
+                    </span>
+                    <div className="inline-flex p-0.5 rounded-full bg-[#0D0F13] border border-white/10">
                       <button
                         type="button"
-                        onClick={handleRemoveCoupon}
-                        className="text-[11px] text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                        disabled={isInitiatingPayment}
+                        onClick={() => handleSelectBilling("1month")}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                          selectedBilling === "1month"
+                            ? "bg-[#D5FF38] text-[#111317]"
+                            : "text-neutral-300 hover:text-white"
+                        }`}
                       >
-                        Remove
+                        1 Month · ₹{monthlyPrice}
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        disabled={isInitiatingPayment}
+                        onClick={() => handleSelectBilling("3months")}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                          selectedBilling === "3months"
+                            ? "bg-[#D5FF38] text-[#111317]"
+                            : "text-neutral-300 hover:text-white"
+                        }`}
+                      >
+                        3 Months · ₹{threeMonthsPrice}
+                      </button>
+                    </div>
                   </div>
 
-                  {!appliedCoupon ? (
-                    <div className="flex gap-2">
-                      <input
-                        id="pro-coupon-input"
-                        type="text"
-                        value={couponCodeInput}
-                        onChange={(e) => {
-                          setCouponCodeInput(e.target.value.toUpperCase());
-                          setCouponError(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleApplyCoupon();
-                          }
-                        }}
-                        placeholder="Enter coupon code"
-                        disabled={isValidatingCoupon || !session}
-                        className="flex-1 px-3 py-2 rounded-xl bg-[#111317] border border-white/15 focus:border-[#D5FF38] focus:outline-none text-white text-xs placeholder:text-neutral-500 uppercase tracking-wider"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleApplyCoupon}
-                        disabled={
-                          isValidatingCoupon || !couponCodeInput.trim() || !session
+                  {/* Expandable PRO Benefits List */}
+                  <AnimatePresence initial={false}>
+                    {showProDetails && (
+                      <motion.div
+                        initial={shouldReduceMotion ? false : { height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { height: 0, opacity: 0 }
                         }
-                        className="px-4 py-2 rounded-xl bg-[#D5FF38] hover:bg-[#c8f432] disabled:opacity-50 text-[#111317] font-bold text-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                        transition={
+                          shouldReduceMotion ? { duration: 0.01 } : { duration: 0.2 }
+                        }
+                        className="overflow-hidden"
                       >
-                        {isValidatingCoupon ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <span>Apply</span>
-                        )}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>
-                        <strong>{appliedCoupon.coupon_code}</strong> applied (
-                        {appliedCoupon.message})
+                        <div className="mt-3.5 pt-3.5 border-t border-dashed border-white/15 space-y-2.5">
+                          {PRO_BENEFITS.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <div key={item.id} className="flex items-start gap-2.5">
+                                <Icon className="w-4 h-4 text-[#D5FF38] shrink-0 mt-0.5" />
+                                <div>
+                                  <p className="text-xs font-bold text-white leading-tight">
+                                    {item.title}
+                                  </p>
+                                  <p className="text-[11px] text-neutral-400">
+                                    {item.subtitle}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* 2. SAVINGS CORNER */}
+                <div className="space-y-2.5">
+                  <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-neutral-400 px-0.5">
+                    SAVINGS CORNER
+                  </p>
+
+                  <div className="rounded-2xl bg-[#15171C] border border-white/[0.1] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowCouponBox((prev) => !prev)}
+                      className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#D5FF38] text-[#111317] flex items-center justify-center shrink-0">
+                          <Tag className="w-5 h-5 stroke-[2.2]" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-white truncate">
+                            {appliedCoupon
+                              ? `${appliedCoupon.coupon_code} Applied`
+                              : "Add / Apply Coupon"}
+                          </p>
+                          <p className="text-xs text-neutral-400 truncate mt-0.5">
+                            {appliedCoupon
+                              ? appliedCoupon.message
+                              : "Enter coupon code for extra discounts"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {appliedCoupon ? (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveCoupon();
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.stopPropagation();
+                              handleRemoveCoupon();
+                            }
+                          }}
+                          className="text-xs font-bold text-rose-400 hover:text-rose-300 shrink-0 px-2 py-1"
+                        >
+                          Remove
+                        </span>
+                      ) : (
+                        <ChevronRight
+                          className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                            showCouponBox ? "rotate-90" : ""
+                          }`}
+                        />
+                      )}
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {(showCouponBox || couponError) && !appliedCoupon && (
+                        <motion.div
+                          initial={shouldReduceMotion ? false : { height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={
+                            shouldReduceMotion
+                              ? { opacity: 0 }
+                              : { height: 0, opacity: 0 }
+                          }
+                          transition={
+                            shouldReduceMotion ? { duration: 0.01 } : { duration: 0.18 }
+                          }
+                          className="overflow-hidden border-t border-white/[0.08]"
+                        >
+                          <div className="p-4 pt-3 space-y-2">
+                            <div className="flex gap-2">
+                              <input
+                                id="pro-coupon-input"
+                                type="text"
+                                value={couponCodeInput}
+                                onChange={(e) => {
+                                  setCouponCodeInput(e.target.value.toUpperCase());
+                                  setCouponError(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleApplyCoupon();
+                                  }
+                                }}
+                                placeholder="Enter coupon code"
+                                disabled={isValidatingCoupon || !session}
+                                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0D0F13] border border-white/15 focus:border-[#D5FF38] focus:outline-none text-white text-xs placeholder:text-neutral-500 uppercase tracking-wider"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleApplyCoupon}
+                                disabled={
+                                  isValidatingCoupon ||
+                                  !couponCodeInput.trim() ||
+                                  !session
+                                }
+                                className="px-4 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c8f432] disabled:opacity-50 text-[#111317] font-extrabold text-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                              >
+                                {isValidatingCoupon ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <span>Apply</span>
+                                )}
+                              </button>
+                            </div>
+
+                            {couponError && (
+                              <p className="text-[11px] text-rose-400 flex items-center gap-1">
+                                <AlertCircle className="w-3 h-3 shrink-0" />
+                                <span>{couponError}</span>
+                              </p>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+
+                {/* 3. BILL DETAILS */}
+                <div className="space-y-2.5">
+                  <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-neutral-400 px-0.5">
+                    BILL DETAILS
+                  </p>
+
+                  <div className="rounded-2xl bg-[#15171C] border border-white/[0.1] p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-neutral-300">
+                        Plan Total ({selectedBilling === "1month" ? "1 Month" : "3 Months"})
+                      </span>
+                      <span className="font-semibold text-neutral-200 tabular-nums">
+                        ₹{activeOriginalPrice.toLocaleString("en-IN")}.00
                       </span>
                     </div>
-                  )}
 
-                  {couponError && (
-                    <p className="text-[11px] text-rose-400 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3 shrink-0" />
-                      <span>{couponError}</span>
-                    </p>
-                  )}
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-neutral-300">
+                        PRO Discount ({activeDiscountLabel})
+                      </span>
+                      <span className="font-bold text-emerald-400 tabular-nums">
+                        -₹{activeOfferSavings.toLocaleString("en-IN")}.00
+                      </span>
+                    </div>
+
+                    {appliedCoupon && couponSavingsRupees > 0 && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-neutral-300 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Coupon ({appliedCoupon.coupon_code})</span>
+                        </span>
+                        <span className="font-bold text-emerald-400 tabular-nums">
+                          -₹{couponSavingsRupees.toFixed(2).replace(/\.00$/, "")}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="pt-3 border-t border-dashed border-white/15 flex items-center justify-between">
+                      <span className="text-base font-extrabold text-white">
+                        To Pay
+                      </span>
+                      <span className="text-base sm:text-lg font-black text-white tabular-nums">
+                        ₹{formattedFinalPayable}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. NOTE & Policy Link (Real SkillsCatalyst No-Refund Policy) */}
+                <div className="px-0.5 space-y-2">
+                  <p className="text-xs sm:text-[13px] text-neutral-400 leading-relaxed">
+                    <strong className="text-neutral-200 font-extrabold">NOTE:</strong>{" "}
+                    SkillsCatalyst PRO activates immediately upon PhonePe payment. All
+                    purchases are final and non-refundable after buying.
+                  </p>
+                  <Link
+                    href="/terms-conditions"
+                    className="inline-block text-xs sm:text-sm font-bold text-[#D5FF38] underline underline-offset-4 hover:text-[#c7f432]"
+                  >
+                    Read refund &amp; cancellation policy
+                  </Link>
                 </div>
 
                 {!session && !authLoading && (
-                  <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center justify-center gap-1.5">
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span>Sign in required to link PRO subscription</span>
+                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center gap-2">
+                    <LogIn className="w-4 h-4 shrink-0" />
+                    <span>Sign in required before completing PhonePe payment.</span>
                   </div>
                 )}
 
                 {checkoutError && (
-                  <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
+                  <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
                     <span>{checkoutError}</span>
                   </div>
                 )}
+              </div>
+            </div>
+
+            {/* 5. Sticky Bottom Payment Bar */}
+            <footer className="shrink-0 border-t border-white/[0.1] bg-[#12141A]">
+              <div className="w-full max-w-[580px] mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-medium text-neutral-400 flex items-center gap-1.5">
+                    <span>Pay</span>
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  </p>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl sm:text-[26px] font-black text-white tabular-nums leading-tight">
+                      ₹{formattedFinalPayable}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-rose-400 line-through tabular-nums">
+                      ₹{activeOriginalPrice.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
 
                 {!session && !authLoading ? (
                   <button
@@ -986,54 +1117,36 @@ export default function GoProPage() {
                       }
                       router.push(`/login?plan=${selectedBilling}&next=/pro`);
                     }}
-                    className="w-full py-3.5 px-6 rounded-full bg-[#D5FF38] hover:bg-[#c8f432] text-[#111317] font-black text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="px-6 sm:px-7 py-3.5 rounded-2xl bg-[#D5FF38] hover:bg-[#c8f432] text-[#111317] font-black text-sm sm:text-base transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>Sign In to Pay ₹{activePrice}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>Sign In to Pay</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleInitiatePhonePePayment}
                     disabled={isInitiatingPayment}
-                    className="w-full py-3.5 px-6 rounded-full bg-[#D5FF38] hover:bg-[#c8f432] disabled:opacity-60 text-[#111317] font-black text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="px-7 sm:px-8 py-3.5 rounded-2xl bg-[#D5FF38] hover:bg-[#c8f432] disabled:opacity-60 text-[#111317] font-black text-sm sm:text-base transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {isInitiatingPayment ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Connecting to PhonePe...</span>
+                        <span>Connecting...</span>
                       </>
                     ) : (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        <span>
-                          {appliedCoupon &&
-                          appliedCoupon.final_amount_in_paise === 0
-                            ? "Claim Free Access with Coupon"
-                            : `Pay ₹${
-                                appliedCoupon
-                                  ? (
-                                      appliedCoupon.final_amount_in_paise / 100
-                                    )
-                                      .toFixed(2)
-                                      .replace(/\.00$/, "")
-                                  : activePrice
-                              } via PhonePe`}
-                        </span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
+                      <span>
+                        {appliedCoupon &&
+                        appliedCoupon.final_amount_in_paise === 0
+                          ? "Claim Free PRO"
+                          : "Subscribe Now"}
+                      </span>
                     )}
                   </button>
                 )}
-
-                <p className="text-center text-[11px] text-neutral-400 flex items-center justify-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>UPI, Cards &amp; NetBanking • 7-day refund guarantee</span>
-                </p>
               </div>
-            </motion.div>
-          </div>
+            </footer>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

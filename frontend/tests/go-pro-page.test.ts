@@ -52,7 +52,14 @@ describe("Dedicated /pro Go PRO Page & Navigation Flow", () => {
     assert.ok(proSrc.includes("useReducedMotion"), "/pro must honor prefers-reduced-motion");
     assert.ok(!proSrc.includes("SkillsCatalystLogo") && !proSrc.includes("logo_black_v2") && !proSrc.includes("logo_white_v2"), "/pro must not render SkillsCatalyst logo images");
     assert.ok(proSrc.includes("-rotate-[7deg]") && proSrc.includes("top-[85%]"), "/pro ticket must lock flush beneath penguin flippers at -7deg");
-    assert.ok(proSrc.includes("pro-checkout-sheet") && proSrc.includes("max-h-[54dvh]"), "/pro checkout must open cleanly inside a bottom half-page drawer");
+    assert.ok(
+      proSrc.includes("pro-checkout-sheet") &&
+        proSrc.includes("SAVINGS CORNER") &&
+        proSrc.includes("BILL DETAILS") &&
+        proSrc.includes("View PRO details") &&
+        proSrc.includes("Subscribe Now"),
+      "/pro checkout must render the order-summary checkout layout (Plan summary, SAVINGS CORNER, BILL DETAILS, Subscribe Now)"
+    );
     assert.ok(!proSrc.includes("213,255,56"), "/pro must not render Acid Lime glow box-shadows");
     assert.ok(
       proSrc.includes('layoutId="pro-billing-pill"') &&
@@ -66,6 +73,25 @@ describe("Dedicated /pro Go PRO Page & Navigation Flow", () => {
         proSrc.includes("threeMonthsOriginalPrice"),
       "/pro must wire canonical compare-at original prices and discount labels into both ticket and checkout sheet"
     );
+    assert.ok(
+      proSrc.includes("non-refundable") && !/7-day|money-back/i.test(proSrc),
+      "/pro must state the no-refund policy without 7-day refund claims"
+    );
+    for (const rel of [
+      "app/pricing/page.tsx",
+      "components/pricing/PricingCards.tsx",
+      "components/pricing/SkillsCatalystPricingSection.tsx",
+      "components/PricingModal.tsx",
+      "app/support/page.tsx",
+      "app/terms-conditions/page.tsx",
+      "app/about/page.tsx",
+    ]) {
+      const content = readSrc(rel);
+      assert.ok(
+        !/7-day\s+(money-back|refund)|money-back guarantee/i.test(content),
+        `${rel} must not contain removed 7-day refund or money-back guarantee claims`
+      );
+    }
   });
 
   it("renders GoProPage SSR markup matching poster structure, real pricing, and uploaded PNG", () => {
@@ -111,5 +137,25 @@ describe("Dedicated /pro Go PRO Page & Navigation Flow", () => {
       html.indexOf("pro-ticket-original-price") < html.indexOf("pro-ticket-selling-price"),
       "/pro ticket must render crossed-out MRP on the left side of the selling price"
     );
+  });
+
+  it("applies black-and-white gradient background and ScrollReveal across all policy pages", () => {
+    for (const rel of [
+      "components/legal/PrivacyPolicyContent.tsx",
+      "app/terms-conditions/page.tsx",
+      "app/cookie-policy/page.tsx",
+      "app/support/page.tsx",
+    ]) {
+      const src = readSrc(rel);
+      assert.ok(src.includes("ScrollReveal"), `${rel} must use ScrollReveal for section reveals`);
+      assert.ok(
+        src.includes("linear-gradient(180deg,#09090B") && src.includes("#FFFFFF_100%"),
+        `${rel} must use monochrome black-and-white gradient background`
+      );
+      assert.ok(
+        src.includes("skills-landing.css"),
+        `${rel} must import skills-landing.css for ScrollReveal animation rules`
+      );
+    }
   });
 });

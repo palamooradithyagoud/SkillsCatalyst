@@ -290,6 +290,10 @@ export default function SkillsCatalystPricingSection() {
                   Purchase
                 </button>
               </SmoothReveal>
+
+              <p className="text-xs font-medium text-slate-500 px-1">
+                All purchases are final — no refund after buying. Instant PRO activation upon payment.
+              </p>
             </motion.div>
           </div>
         </div>

@@ -69,7 +69,7 @@ def get_support_info():
         "applicable_policies": [
             "Privacy Policy (DPDP Act 2023 & GDPR Compliant)",
             "Terms of Service & Platform Code of Conduct",
-            "Refund & Cancellation Policy (7-Day Pro Pass Guarantee)",
+            "Refund & Cancellation Policy (No Refunds After Purchase)",
             "Customer Support & Grievance Redressal Policy (IT Intermediary Rules)",
             "Fair Usage & AI Mentor Debugging Policy"
         ]

@@ -8,22 +8,22 @@ import "@/app/skills-landing.css";
 
 export default function PrivacyPolicyContent() {
   return (
-    <div className="min-h-screen bg-[#faf8fc] text-[#121217] selection:bg-[#ebdcf9] selection:text-black">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#09090B_0%,#17171C_26%,#52525B_54%,#E4E4E7_82%,#FFFFFF_100%)] text-[#111114] selection:bg-black selection:text-white">
       {/* Top Header Bar */}
-      <header className="border-b border-neutral-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30">
+      <header className="border-b border-white/15 bg-[#09090B]/90 backdrop-blur-md sticky top-0 z-30 text-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-neutral-700 hover:text-black transition-colors"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-neutral-300 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to SkillsCatalyst</span>
           </Link>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-neutral-500">Official Legal Policy</span>
+            <span className="hidden sm:inline text-xs font-semibold text-neutral-400">Official Legal Policy</span>
             <Link
               href="/terms-conditions"
-              className="text-xs font-bold text-neutral-900 hover:underline"
+              className="text-xs font-bold text-white hover:underline"
             >
               Terms &amp; Conditions
             </Link>
@@ -38,16 +38,16 @@ export default function PrivacyPolicyContent() {
           id="reveal-header"
           triggerHook={0.95}
           durationPercent={85}
-          className="border-b border-neutral-200 pb-8 mb-10"
+          className="border-b border-white/15 pb-8 mb-10"
         >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-purple-100 text-purple-900 text-xs font-bold uppercase tracking-wider mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white/10 border border-white/20 text-white text-xs font-bold uppercase tracking-wider mb-4">
             <Shield className="w-3.5 h-3.5" />
             <span>DPDP Act 2023 &amp; GDPR Compliant</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-black tracking-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight">
             Privacy Policy
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-neutral-600 font-medium">
+          <p className="mt-3 text-sm sm:text-base text-neutral-300 font-medium">
             Last Updated: October 12, 2026 &bull; Effective Immediately for all SkillsCatalyst Learners
           </p>
         </ScrollReveal>
@@ -57,16 +57,16 @@ export default function PrivacyPolicyContent() {
           {/* Section 1 */}
           <ScrollReveal
             id="reveal-section-1"
-            className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-3"
+            className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-black/15 shadow-[0_18px_45px_rgba(0,0,0,0.16)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-black font-bold text-xs uppercase tracking-wider">
               <FileText className="w-4 h-4" />
               <span>Section 1</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-black m-0">1. Introduction &amp; Commitment</h2>
             <p className="text-neutral-700 m-0">
               SkillsCatalyst (&ldquo;we,&rdquo; &ldquo;our,&rdquo; or &ldquo;platform&rdquo;), accessible from{" "}
-              <Link href="/" className="font-bold text-purple-900 underline">
+              <Link href="/" className="font-bold text-black underline">
                 skillscatalyst.in
               </Link>
               , is dedicated to upholding the highest standards of data privacy and personal data protection.
@@ -83,9 +83,9 @@ export default function PrivacyPolicyContent() {
           {/* Section 2 */}
           <ScrollReveal
             id="reveal-section-2"
-            className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-4"
+            className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-black/15 shadow-[0_18px_45px_rgba(0,0,0,0.16)] space-y-4"
           >
-            <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-black font-bold text-xs uppercase tracking-wider">
               <Database className="w-4 h-4" />
               <span>Section 2</span>
             </div>
@@ -93,7 +93,7 @@ export default function PrivacyPolicyContent() {
             <p className="text-neutral-700 m-0">We collect only the minimum necessary data to provide our educational and career preparation tools:</p>
 
             <div className="grid sm:grid-cols-2 gap-3 pt-2">
-              <div className="border-l-3 border-purple-700 pl-4 py-2 bg-neutral-50/70 rounded-r-xl">
+              <div className="border-l-3 border-black pl-4 py-2 bg-neutral-100/80 rounded-r-xl">
                 <h3 className="font-bold text-black text-sm sm:text-base m-0">A. Account &amp; Profile Information</h3>
                 <p className="text-neutral-600 text-xs sm:text-sm mt-1 m-0">
                   Your full name, email address, password hash (salted and hashed with bcrypt), target tech stack,
@@ -101,7 +101,7 @@ export default function PrivacyPolicyContent() {
                 </p>
               </div>
 
-              <div className="border-l-3 border-purple-700 pl-4 py-2 bg-neutral-50/70 rounded-r-xl">
+              <div className="border-l-3 border-black pl-4 py-2 bg-neutral-100/80 rounded-r-xl">
                 <h3 className="font-bold text-black text-sm sm:text-base m-0">B. Public Coding Profiles</h3>
                 <p className="text-neutral-600 text-xs sm:text-sm mt-1 m-0">
                   When you voluntarily connect usernames (such as LeetCode or GitHub), we only fetch public streak statistics
@@ -109,7 +109,7 @@ export default function PrivacyPolicyContent() {
                 </p>
               </div>
 
-              <div className="border-l-3 border-purple-700 pl-4 py-2 bg-neutral-50/70 rounded-r-xl">
+              <div className="border-l-3 border-black pl-4 py-2 bg-neutral-100/80 rounded-r-xl">
                 <h3 className="font-bold text-black text-sm sm:text-base m-0">C. Resume Text for ATS Scoring</h3>
                 <p className="text-neutral-600 text-xs sm:text-sm mt-1 m-0">
                   When you submit your resume for review, the extracted text is processed solely to calculate keyword compatibility,
@@ -117,27 +117,27 @@ export default function PrivacyPolicyContent() {
                 </p>
               </div>
 
-              <div className="border-l-3 border-purple-700 pl-4 py-2 bg-neutral-50/70 rounded-r-xl">
+              <div className="border-l-3 border-black pl-4 py-2 bg-neutral-100/80 rounded-r-xl">
                 <h3 className="font-bold text-black text-sm sm:text-base m-0">D. Platform Learning Progress</h3>
                 <p className="text-neutral-600 text-xs sm:text-sm mt-1 m-0">
-                  Completed roadmap modules, daily SkillBits streaks, compiler run outcomes, and assessment scores.
+                  Completed roadmap modules, daily SkillBits streaks, assessment progress, and quiz scores.
                 </p>
               </div>
             </div>
           </ScrollReveal>
 
-          {/* Section 3 - Core Guarantee Styled like ScrollMagic demo Box (box2 blue) */}
+          {/* Section 3 - Core Privacy Guarantee Monochrome Dark Contrast Card */}
           <ScrollReveal
             id="reveal1"
-            className="p-6 sm:p-8 rounded-2xl bg-blue-50/90 border-2 border-blue-400 text-neutral-900 shadow-sm space-y-3"
+            className="p-6 sm:p-8 rounded-2xl bg-[#0D0D10] border border-white/15 text-white shadow-[0_18px_45px_rgba(0,0,0,0.28)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-blue-700 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-neutral-300 font-bold text-xs uppercase tracking-wider">
               <Lock className="w-4 h-4" />
               <span>Core Privacy Guarantee</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-black m-0">3. Strict Zero Data-Selling Guarantee</h2>
-            <div className="p-4 sm:p-5 rounded-xl bg-white/95 border border-blue-200 text-neutral-900 font-medium text-sm sm:text-base">
-              <p className="font-bold text-black mb-1">Our Core Privacy Pledge:</p>
+            <h2 className="text-xl sm:text-2xl font-black text-white m-0">3. Strict Zero Data-Selling Guarantee</h2>
+            <div className="p-4 sm:p-5 rounded-xl bg-white/10 border border-white/15 text-neutral-100 font-medium text-sm sm:text-base">
+              <p className="font-bold text-white mb-1">Our Core Privacy Pledge:</p>
               SkillsCatalyst has never sold, rented, leased, or monetized student personal data to third-party advertisers,
               lead brokers, or marketing networks, and will never do so in the future. Your data exists solely to help you build skills and land jobs.
             </div>
@@ -146,9 +146,9 @@ export default function PrivacyPolicyContent() {
           {/* Section 4 */}
           <ScrollReveal
             id="reveal-section-4"
-            className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-3"
+            className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-black/15 shadow-[0_18px_45px_rgba(0,0,0,0.16)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-black font-bold text-xs uppercase tracking-wider">
               <CheckCircle2 className="w-4 h-4" />
               <span>Section 4</span>
             </div>
@@ -156,7 +156,7 @@ export default function PrivacyPolicyContent() {
             <p className="text-neutral-700 m-0">We process your data exclusively for:</p>
             <ul className="list-disc pl-5 space-y-1.5 text-neutral-700 m-0">
               <li>Delivering personalized career roadmaps and tracking module completion.</li>
-              <li>Executing your code submissions securely inside sandboxed runtimes.</li>
+              <li>Saving your coding practice milestones securely in your account.</li>
               <li>Generating real-time AI interview questions and actionable feedback.</li>
               <li>Issuing verifiable digital certificates with unique verification identifiers.</li>
               <li>Providing customer support and responding to founder queries.</li>
@@ -166,9 +166,9 @@ export default function PrivacyPolicyContent() {
           {/* Section 5 */}
           <ScrollReveal
             id="reveal-section-5"
-            className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-3"
+            className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-black/15 shadow-[0_18px_45px_rgba(0,0,0,0.16)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-black font-bold text-xs uppercase tracking-wider">
               <Key className="w-4 h-4" />
               <span>Section 5</span>
             </div>
@@ -184,9 +184,9 @@ export default function PrivacyPolicyContent() {
           {/* Section 6 */}
           <ScrollReveal
             id="reveal-section-6"
-            className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-3"
+            className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-black/15 shadow-[0_18px_45px_rgba(0,0,0,0.16)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-black font-bold text-xs uppercase tracking-wider">
               <Eye className="w-4 h-4" />
               <span>Section 6</span>
             </div>
@@ -203,9 +203,9 @@ export default function PrivacyPolicyContent() {
           {/* Section 7 */}
           <ScrollReveal
             id="reveal-section-7"
-            className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200/90 shadow-xs space-y-3"
+            className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-black/15 shadow-[0_18px_45px_rgba(0,0,0,0.16)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-black font-bold text-xs uppercase tracking-wider">
               <Phone className="w-4 h-4" />
               <span>Section 7</span>
             </div>
@@ -214,13 +214,13 @@ export default function PrivacyPolicyContent() {
               In accordance with Rule 3(2) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules,
               and the Digital Personal Data Protection Act 2023, the designated Grievance Officer is:
             </p>
-            <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2 text-sm font-semibold">
+            <div className="p-5 rounded-2xl bg-neutral-100 border border-neutral-200 space-y-2 text-sm font-semibold">
               <div className="font-bold text-black text-base">Palamoor Adithya Goud</div>
               <div className="text-neutral-600 font-medium">Founder &amp; Designated Grievance Officer, SkillsCatalyst</div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
                 <a
                   href="mailto:support@skillscatalyst.in"
-                  className="inline-flex items-center gap-1.5 text-purple-900 hover:underline font-bold"
+                  className="inline-flex items-center gap-1.5 text-black hover:underline font-bold"
                 >
                   <Mail className="w-4 h-4" />
                   <span>support@skillscatalyst.in</span>
@@ -228,7 +228,7 @@ export default function PrivacyPolicyContent() {
                 <span className="hidden sm:inline text-neutral-300">&bull;</span>
                 <a
                   href="tel:7330602101"
-                  className="inline-flex items-center gap-1.5 text-purple-900 hover:underline font-bold"
+                  className="inline-flex items-center gap-1.5 text-black hover:underline font-bold"
                 >
                   <Phone className="w-4 h-4" />
                   <span>+91 7330602101</span>
@@ -242,15 +242,15 @@ export default function PrivacyPolicyContent() {
         </article>
 
         {/* Bottom Navigation */}
-        <div className="mt-14 pt-8 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-neutral-600">
+        <div className="mt-14 pt-8 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-neutral-700">
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-black transition-colors">
               Home
             </Link>
-            <Link href="/pricing" className="hover:text-black transition-colors text-purple-900 font-extrabold">
+            <Link href="/pricing" className="hover:text-black transition-colors text-black font-extrabold">
               Pricing
             </Link>
-            <Link href="/verify" className="hover:text-black transition-colors text-emerald-800 font-extrabold">
+            <Link href="/verify" className="hover:text-black transition-colors font-extrabold">
               Verify
             </Link>
             <Link href="/terms-conditions" className="hover:text-black transition-colors">

@@ -131,7 +131,7 @@ export const LANDING_NAV_ITEMS: LandingNavItem[] = [
       },
       {
         title: "Pro Pass (₹400 / 3 mo)",
-        description: "90-day placement prep pass with 7-day refund guarantee",
+        description: "90-day placement prep pass • Instant full PRO activation",
         href: "/pricing",
       },
     ],

@@ -259,9 +259,9 @@ const SUPPORT_CHANNELS: SupportChannel[] = [
   },
   {
     icon: RefreshCw,
-    title: "7-Day Refund",
-    subtitle: "100% money-back guarantee",
-    badge: "No Questions",
+    title: "Instant Activation",
+    subtitle: "Final sale • No refund after buying",
+    badge: "Transparent",
     accent: "pink",
   },
 ];
@@ -290,9 +290,9 @@ const SUPPORT_PILLARS: SupportPillar[] = [
   },
   {
     icon: RefreshCw,
-    title: "Fair 7-Day Money Back",
-    description: "100% money-back guarantee for all 1-Month and 3-Month Pro passes with prompt UPI/card processing.",
-    stat: "100% Refund",
+    title: "No-Refund Policy",
+    description: "All 1-Month and 3-Month Pro passes unlock immediately upon payment and are final with no refund after buying.",
+    stat: "Final Sale",
     accent: "pink",
   },
 ];

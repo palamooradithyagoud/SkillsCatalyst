@@ -79,7 +79,7 @@ export default function AboutPage() {
               SkillsCatalyst was created by <strong className="text-white">Palamoor Adithya Goud</strong> during his engineering coursework at <strong className="text-white">Vardhaman College of Engineering, Hyderabad</strong>. What began as a peer study group solving 500+ LeetCode problems turned into a complete platform serving students across Telangana, Andhra Pradesh, and colleges across India.
             </p>
             <p>
-              We operate transparently: no hidden fees, no deceptive job guarantees, and no marketing fluff. Every pass includes a 100% 7-day refund guarantee because we only want students to pay when they experience concrete career acceleration.
+              We operate transparently: no hidden fees, no deceptive job guarantees, and no marketing fluff. You can explore the free tier before upgrading; once a paid PRO pass is purchased, digital access unlocks immediately and all sales are final with no refund after buying.
             </p>
           </div>
           <div className="pt-4 flex flex-wrap gap-4 items-center border-t border-white/[0.06]">

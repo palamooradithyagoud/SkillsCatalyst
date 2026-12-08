@@ -434,7 +434,7 @@ export default function PricingModal({ isOpen, onClose }: PricingModalProps) {
                       </div>
                       <div className="flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
-                        <span>100% 7-Day Money-Back Guarantee included</span>
+                        <span>All sales final • No refund after buying</span>
                       </div>
                     </div>
                   </div>

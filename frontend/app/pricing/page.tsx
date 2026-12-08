@@ -8,11 +8,11 @@ import "@/app/skills-landing.css";
 export const metadata: Metadata = {
   title: "Pricing & Plans — Transparent Student Pricing | SkillsCatalyst",
   description:
-    "Explore SkillsCatalyst passes starting at ₹149/month. 660+ company interview sets, AI career mentor coaching, and ATS resume reviews with a 100% 7-day money-back guarantee.",
+    "Explore SkillsCatalyst passes starting at ₹149/month. 660+ company interview sets, AI career mentor coaching, and ATS resume reviews with instant activation and final no-refund billing.",
   openGraph: {
     title: "SkillsCatalyst Pricing — Start Free or Upgrade from ₹149",
     description:
-      "All-in-one placement preparation platform. Curated roadmaps, company interview questions, and AI mentor with a 7-day refund guarantee.",
+      "All-in-one placement preparation platform. Curated roadmaps, company interview questions, and AI mentor with transparent one-time pricing and no refund after buying.",
   },
 };
 
