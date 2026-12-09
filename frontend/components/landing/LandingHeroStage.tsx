@@ -15,33 +15,47 @@ interface LandingHeroStageProps {
   heroScrollProgress: MotionValue<number>;
 }
 
-const CARDS_SYNC_DELAY = 0.14;
-
-const SPRING_TOP_DOWN_POP = {
+const ONEFIN_CARD_SPRING = {
   type: "spring" as const,
-  stiffness: 155,
-  damping: 18,
-  mass: 0.85,
-  delay: CARDS_SYNC_DELAY,
+  stiffness: 195,
+  damping: 20,
+  mass: 0.88,
+  delay: 0.08,
 };
 
-const PHONE_RISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const ONEFIN_BEHIND_SPRING = {
+  type: "spring" as const,
+  stiffness: 190,
+  damping: 20,
+  mass: 0.9,
+  delay: 0.1,
+};
+
+const ONEFIN_PHONE_SPRING = {
+  type: "spring" as const,
+  stiffness: 210,
+  damping: 22,
+  mass: 0.9,
+  delay: 0.02,
+};
+
+const HOVER_TRANSITION = { duration: 0.22, ease: "easeOut" as const };
 
 export default function LandingHeroStage({
   shouldReduceMotion,
   heroScrollProgress,
 }: LandingHeroStageProps) {
-  // Subtle scroll-linked parallax as visitor scrolls down from the hero
-  const phoneParallaxY = useTransform(heroScrollProgress, [0, 1], [0, 26]);
+  // Gentle scroll-linked depth when scrolling past the hero
+  const phoneParallaxY = useTransform(heroScrollProgress, [0, 1], [0, 24]);
   const glassAuraScale = useTransform(heroScrollProgress, [0, 1], [1, 0.96]);
-  const leftCardsScrollX = useTransform(heroScrollProgress, [0, 1], [0, -44]);
-  const rightCardsScrollX = useTransform(heroScrollProgress, [0, 1], [0, 44]);
-  const cardsScrollY = useTransform(heroScrollProgress, [0, 1], [0, -56]);
+  const leftCardsScrollX = useTransform(heroScrollProgress, [0, 1], [0, -32]);
+  const rightCardsScrollX = useTransform(heroScrollProgress, [0, 1], [0, 32]);
+  const cardsScrollY = useTransform(heroScrollProgress, [0, 1], [0, -36]);
 
   return (
     <div
       data-testid="landing-hero-ShowcaseStage"
-      className="scHeroPhoneStage relative w-full max-w-[1140px] mx-auto flex items-end justify-center pt-5 sm:pt-8 pb-4 sm:pb-6 select-none"
+      className="scHeroPhoneStage relative w-full max-w-[1160px] mx-auto flex items-end justify-center pt-5 sm:pt-8 pb-4 sm:pb-6 select-none"
     >
       {/* ── Frosted Glass Containment Frame Behind Phone ── */}
       <div
@@ -49,22 +63,18 @@ export default function LandingHeroStage({
         className="pointer-events-none absolute inset-x-0 top-[22%] bottom-[10%] flex justify-center z-0"
       >
         <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 64, scale: 0.94 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 56, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={
-            shouldReduceMotion
-              ? { duration: 0.01 }
-              : { duration: 0.85, ease: PHONE_RISE_EASE, delay: 0.1 }
-          }
+          transition={shouldReduceMotion ? { duration: 0.01 } : ONEFIN_PHONE_SPRING}
           style={shouldReduceMotion ? undefined : { scale: glassAuraScale }}
           className="scHeroGlassAura"
         />
       </div>
 
-      {/* ── Phone & Tightly Balanced Left/Right Feature Cards Cluster ── */}
+      {/* ── Phone & Tightly Layered Cards Cluster (Matching onefin.framer.website) ── */}
       <div className="relative z-10 w-[214px] sm:w-[262px] md:w-[292px] lg:w-[318px] mx-auto flex justify-center">
         {/* ════════════════════════════════════════════════════════════════
-            LEFT CARD 1 (Upper-Left, Top-to-Down Pop): HACKATHONS
+            LEFT BEHIND CARD (Onefin "Your Balance" Arc & Tilt): HACKATHONS
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={
@@ -72,29 +82,29 @@ export default function LandingHeroStage({
               ? undefined
               : { x: leftCardsScrollX, y: cardsScrollY }
           }
-          className="absolute -top-[6%] sm:-top-[3%] -left-[58px] sm:-left-[182px] md:-left-[236px] lg:-left-[270px] z-30 sm:z-10 pointer-events-auto"
+          className="absolute top-[1%] sm:top-[5%] -left-[72px] sm:-left-[184px] md:-left-[220px] lg:-left-[244px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={
               shouldReduceMotion
                 ? false
-                : { opacity: 0, y: -115, rotate: -10, scale: 0.92 }
+                : { opacity: 0, x: -210, y: -70, rotate: -36, scale: 0.92 }
             }
-            animate={{ opacity: 1, y: 0, rotate: -6, scale: 1 }}
+            animate={{ opacity: 1, x: 0, y: 0, rotate: -12, scale: 1 }}
             transition={
-              shouldReduceMotion ? { duration: 0.01 } : SPRING_TOP_DOWN_POP
+              shouldReduceMotion ? { duration: 0.01 } : ONEFIN_BEHIND_SPRING
             }
             whileHover={
               shouldReduceMotion
                 ? undefined
-                : { y: -6, rotate: -4, scale: 1.03 }
+                : { y: -5, rotate: -9, scale: 1.03, transition: HOVER_TRANSITION }
             }
             style={{ transformOrigin: "center center" }}
           >
             <Link
               href="/explore?tab=events"
               data-testid="hero-card-hackathons"
-              className="scHeroFloatingCard block w-[156px] sm:w-[234px] lg:w-[266px] rounded-[18px] sm:rounded-[24px] p-2.5 sm:p-3.5 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="scHeroFloatingCard block w-[154px] sm:w-[232px] lg:w-[262px] rounded-[18px] sm:rounded-[24px] p-2.5 sm:p-3.5 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold tracking-tight text-white">
@@ -112,7 +122,7 @@ export default function LandingHeroStage({
                   src="/images/events-showcase/ai-hackathon-banner.jpg"
                   alt="India's voice-first hackathon card"
                   fill
-                  sizes="266px"
+                  sizes="262px"
                   priority
                   className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
                 />
@@ -152,7 +162,7 @@ export default function LandingHeroStage({
         </motion.div>
 
         {/* ════════════════════════════════════════════════════════════════
-            LEFT CARD 2 (Lower-Mid Left, Top-to-Down Pop): SCHOLARSHIPS
+            LEFT FRONT STRIP (Onefin "$27,40K /week" Motion): SCHOLARSHIPS
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={
@@ -160,27 +170,29 @@ export default function LandingHeroStage({
               ? undefined
               : { x: leftCardsScrollX, y: cardsScrollY }
           }
-          className="absolute top-[45%] sm:top-[52%] -left-[58px] sm:-left-[162px] md:-left-[210px] lg:-left-[242px] z-30 pointer-events-auto"
+          className="absolute top-[46%] sm:top-[49%] -left-[68px] sm:-left-[136px] md:-left-[156px] lg:-left-[174px] z-30 pointer-events-auto"
         >
           <motion.div
             initial={
               shouldReduceMotion
                 ? false
-                : { opacity: 0, y: -115, rotate: 3, scale: 0.92 }
+                : { opacity: 0, x: -100, y: -82, rotate: -5, scale: 0.92 }
             }
-            animate={{ opacity: 1, y: 0, rotate: -1.5, scale: 1 }}
+            animate={{ opacity: 1, x: 0, y: 0, rotate: 9, scale: 1 }}
             transition={
-              shouldReduceMotion ? { duration: 0.01 } : SPRING_TOP_DOWN_POP
+              shouldReduceMotion ? { duration: 0.01 } : ONEFIN_CARD_SPRING
             }
             whileHover={
-              shouldReduceMotion ? undefined : { y: -6, rotate: 0, scale: 1.035 }
+              shouldReduceMotion
+                ? undefined
+                : { y: -5, rotate: 6, scale: 1.035, transition: HOVER_TRANSITION }
             }
             style={{ transformOrigin: "center center" }}
           >
             <Link
               href="/explore?tab=scholarships"
               data-testid="hero-card-scholarships"
-              className="scHeroFloatingStrip flex items-center justify-between gap-1.5 sm:gap-3 w-[170px] sm:w-[244px] lg:w-[272px] rounded-[15px] sm:rounded-[20px] px-2 sm:px-3.5 py-2 sm:py-2.5 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="scHeroFloatingStrip flex items-center justify-between gap-1.5 sm:gap-3 w-[166px] sm:w-[238px] lg:w-[264px] rounded-[15px] sm:rounded-[20px] px-2 sm:px-3.5 py-2 sm:py-2.5 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                 <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[#1A1C19] border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
@@ -211,7 +223,7 @@ export default function LandingHeroStage({
         </motion.div>
 
         {/* ════════════════════════════════════════════════════════════════
-            CENTER SMARTPHONE MOCKUP (Pops Up From Down + Image 2 Inside)
+            CENTER SMARTPHONE MOCKUP (Rises Cleanly From Bottom Like Onefin)
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={shouldReduceMotion ? undefined : { y: phoneParallaxY }}
@@ -220,13 +232,11 @@ export default function LandingHeroStage({
           <motion.div
             data-testid="hero-phone-mockup"
             initial={
-              shouldReduceMotion ? false : { opacity: 0, y: 165, scale: 0.93 }
+              shouldReduceMotion ? false : { opacity: 0, y: 118, scale: 0.96 }
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={
-              shouldReduceMotion
-                ? { duration: 0.01 }
-                : { duration: 0.88, ease: PHONE_RISE_EASE, delay: 0.04 }
+              shouldReduceMotion ? { duration: 0.01 } : ONEFIN_PHONE_SPRING
             }
             className="scHeroPhoneFrame relative w-full rounded-t-[36px] sm:rounded-t-[44px] lg:rounded-t-[48px] p-[6px] sm:p-[8px] pb-0 overflow-hidden"
           >
@@ -263,7 +273,7 @@ export default function LandingHeroStage({
         </motion.div>
 
         {/* ════════════════════════════════════════════════════════════════
-            RIGHT UPPER COMPANION CHIP (Top-to-Down Pop, Synchronized)
+            RIGHT BEHIND CHIP (Onefin "+$240,5" Motion): ROADMAPS
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={
@@ -271,20 +281,22 @@ export default function LandingHeroStage({
               ? undefined
               : { x: rightCardsScrollX, y: cardsScrollY }
           }
-          className="hidden sm:block absolute top-[4%] md:top-[5%] -right-[134px] md:-right-[180px] lg:-right-[208px] z-10 pointer-events-auto"
+          className="hidden sm:block absolute top-[14%] md:top-[16%] -right-[118px] md:-right-[138px] lg:-right-[154px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={
               shouldReduceMotion
                 ? false
-                : { opacity: 0, y: -115, rotate: 11, scale: 0.92 }
+                : { opacity: 0, x: 185, y: -115, rotate: -17, scale: 0.92 }
             }
-            animate={{ opacity: 1, y: 0, rotate: 7, scale: 1 }}
+            animate={{ opacity: 1, x: 0, y: 0, rotate: -11.5, scale: 1 }}
             transition={
-              shouldReduceMotion ? { duration: 0.01 } : SPRING_TOP_DOWN_POP
+              shouldReduceMotion ? { duration: 0.01 } : ONEFIN_BEHIND_SPRING
             }
             whileHover={
-              shouldReduceMotion ? undefined : { y: -6, rotate: 5, scale: 1.04 }
+              shouldReduceMotion
+                ? undefined
+                : { y: -5, rotate: -8, scale: 1.04, transition: HOVER_TRANSITION }
             }
             style={{ transformOrigin: "center center" }}
           >
@@ -315,7 +327,7 @@ export default function LandingHeroStage({
         </motion.div>
 
         {/* ════════════════════════════════════════════════════════════════
-            RIGHT CARD (Upper-Mid Right, Top-to-Down Pop): INTERVIEW PREPARATION
+            RIGHT FRONT CARD (Onefin "Total expense $6,850" Motion): INTERVIEW PREP
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={
@@ -323,27 +335,29 @@ export default function LandingHeroStage({
               ? undefined
               : { x: rightCardsScrollX, y: cardsScrollY }
           }
-          className="absolute top-[22%] sm:top-[22%] -right-[66px] sm:-right-[182px] md:-right-[236px] lg:-right-[270px] z-30 pointer-events-auto"
+          className="absolute top-[30%] sm:top-[23%] md:top-[24%] -right-[62px] sm:-right-[164px] md:-right-[194px] lg:-right-[218px] z-30 pointer-events-auto"
         >
           <motion.div
             initial={
               shouldReduceMotion
                 ? false
-                : { opacity: 0, y: -115, rotate: 10, scale: 0.92 }
+                : { opacity: 0, x: 205, y: -250, rotate: 24, scale: 0.92 }
             }
-            animate={{ opacity: 1, y: 0, rotate: 6, scale: 1 }}
+            animate={{ opacity: 1, x: 0, y: 0, rotate: 17, scale: 1 }}
             transition={
-              shouldReduceMotion ? { duration: 0.01 } : SPRING_TOP_DOWN_POP
+              shouldReduceMotion ? { duration: 0.01 } : ONEFIN_CARD_SPRING
             }
             whileHover={
-              shouldReduceMotion ? undefined : { y: -6, rotate: 4, scale: 1.03 }
+              shouldReduceMotion
+                ? undefined
+                : { y: -5, rotate: 14, scale: 1.03, transition: HOVER_TRANSITION }
             }
             style={{ transformOrigin: "center center" }}
           >
             <Link
               href="/career/aptitude"
               data-testid="hero-card-interview-prep"
-              className="scHeroFloatingCard block w-[166px] sm:w-[240px] lg:w-[272px] rounded-[18px] sm:rounded-[24px] p-2.5 sm:p-4 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="scHeroFloatingCard block w-[166px] sm:w-[238px] lg:w-[268px] rounded-[18px] sm:rounded-[24px] p-2.5 sm:p-4 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <div className="flex items-start justify-between gap-2 mb-2.5">
                 <div className="min-w-0">

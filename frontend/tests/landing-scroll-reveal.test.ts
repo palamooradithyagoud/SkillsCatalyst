@@ -350,11 +350,12 @@ describe("Landing page smooth scroll reveal system", () => {
       "LandingHeroStage must showcase the mobile dashboard inside the phone alongside Hackathons, Scholarships, and Interview Preparation cards"
     );
     assert.ok(
-      stageSrc.includes("y: 165") &&
-        stageSrc.includes("y: -115") &&
-        stageSrc.includes("CARDS_SYNC_DELAY") &&
-        stageSrc.includes("SPRING_TOP_DOWN_POP"),
-      "LandingHeroStage must animate the phone rising from bottom and all feature cards popping simultaneously top-to-down"
+      stageSrc.includes("y: 118") &&
+        stageSrc.includes("x: -210, y: -70") &&
+        stageSrc.includes("x: 205, y: -250") &&
+        stageSrc.includes("ONEFIN_CARD_SPRING") &&
+        stageSrc.includes("ONEFIN_PHONE_SPRING"),
+      "LandingHeroStage must match the reference snappy spring entrance: phone rising from bottom and cards rushing down-inward from top-left and top-right"
     );
     const cardBlock =
       cssSrc.split("/* Obsidian-Glass Pop-In Cards")[1]?.split("/* Smooth Black Gradient")[0] ?? "";
