@@ -9,10 +9,8 @@ import {
   MessageSquare,
   FileCheck2,
   ChevronRight,
-  ChevronLeft,
   Award,
   CheckCircle2,
-  XCircle,
   Clock,
   RefreshCw,
   Layers,
@@ -45,6 +43,8 @@ import {
   toLegacyQuestions,
   getUserTopicProgress,
   fetchTopicQuestionCounts,
+  playAnswerFeedbackSound,
+  unlockQuizAudioContext,
 } from "@/lib/aptitude";
 import { LegacyPlacementQuestion, UserTopicProgress } from "@/types/aptitude";
 
@@ -353,6 +353,8 @@ export default function PlacementPrepModal({
   // Practice State
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({});
+  const [pendingSelections, setPendingSelections] = useState<Record<number, number>>({});
+  const [checkingQuestionId, setCheckingQuestionId] = useState<number | null>(null);
   const [questionTimes, setQuestionTimes] = useState<Record<number, number>>({});
   const [showCorrectOptionMap, setShowCorrectOptionMap] = useState<Record<number, boolean>>({});
   const [showSolutionMap, setShowSolutionMap] = useState<Record<number, boolean>>({});
@@ -385,6 +387,8 @@ export default function PlacementPrepModal({
     setSelectedTopic(topicName);
     setCurrentIndex(startIdx);
     setUserAnswers({});
+    setPendingSelections({});
+    setCheckingQuestionId(null);
     setQuestionTimes({});
     setShowCorrectOptionMap({});
     setShowSolutionMap({});
@@ -759,6 +763,8 @@ export default function PlacementPrepModal({
           if (foundIdx !== -1) resolvedCorrectIdx = foundIdx;
         }
 
+        playAnswerFeedbackSound(Boolean(rpcResult.is_correct));
+
         setRevealedSolutions((prev) => ({
           ...prev,
           [questionId]: {
@@ -797,7 +803,20 @@ export default function PlacementPrepModal({
   };
 
   const handleSelectOption = (questionId: number, optionIdx: number) => {
-    if (quizFinished || userAnswers[questionId] !== undefined) return;
+    if (quizFinished || userAnswers[questionId] !== undefined || checkingQuestionId === questionId) return;
+    setPendingSelections((prev) => ({
+      ...prev,
+      [questionId]: optionIdx,
+    }));
+  };
+
+  const handleCheckAnswer = async (questionId: number) => {
+    const optionIdx = pendingSelections[questionId];
+    if (quizFinished || optionIdx === undefined || userAnswers[questionId] !== undefined) return;
+
+    unlockQuizAudioContext();
+    setCheckingQuestionId(questionId);
+
     const timeSpent = questionTimes[questionId] !== undefined ? questionTimes[questionId] : questionTimerSeconds;
     const targetQ = questionsList.find((item) => item.id === questionId);
 
@@ -806,9 +825,18 @@ export default function PlacementPrepModal({
 
     setUserAnswers(newAnswers);
     setQuestionTimes(newTimes);
+    setPendingSelections((prev) => {
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
 
-    if (selectedTopic) {
-      persistAttempt(selectedTopic, questionId, optionIdx, timeSpent, newAnswers, newTimes, targetQ);
+    try {
+      if (selectedTopic) {
+        await persistAttempt(selectedTopic, questionId, optionIdx, timeSpent, newAnswers, newTimes, targetQ);
+      }
+    } finally {
+      setCheckingQuestionId((prev) => (prev === questionId ? null : prev));
     }
   };
 
@@ -828,6 +856,12 @@ export default function PlacementPrepModal({
     const newSolMap = { ...showSolutionMap };
     delete newSolMap[questionId];
 
+    setPendingSelections((prev) => {
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+    setCheckingQuestionId((prev) => (prev === questionId ? null : prev));
     setUserAnswers(newAnswers);
     setQuestionTimes(newTimes);
     setRevealedSolutions(newRevealed);
@@ -873,6 +907,8 @@ export default function PlacementPrepModal({
 
   const handleRestartQuiz = () => {
     setUserAnswers({});
+    setPendingSelections({});
+    setCheckingQuestionId(null);
     setQuestionTimes({});
     setShowCorrectOptionMap({});
     setShowSolutionMap({});
@@ -1383,7 +1419,7 @@ export default function PlacementPrepModal({
                                   <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                                   <span>{formatTimer(questionTimerSeconds)}</span>
                                 </span>
-                                <span className="text-[#121418] dark:text-[#D5FF38] font-black text-xs bg-[#D5FF38] dark:bg-[#181B21] px-3 py-1 rounded-full border border-[#121418]/20 dark:border-[#D5FF38]">
+                                <span className="text-slate-900 dark:text-white font-black text-xs bg-slate-100 dark:bg-[#181B21] px-3 py-1 rounded-full border border-slate-200 dark:border-[#2C313C]">
                                   {answeredCount}/{totalQuestions} Practiced
                                 </span>
                               </div>
@@ -1413,7 +1449,7 @@ export default function PlacementPrepModal({
                                 const isCur = idx === currentIndex;
 
                                 let chipStyle = isLocked
-                                  ? "bg-amber-50 dark:bg-[#1C1812] text-amber-700 dark:text-amber-400 border-amber-300 dark:border-[#4D3B18] font-bold"
+                                  ? "bg-slate-100 dark:bg-[#181B21] text-slate-400 dark:text-neutral-500 border-slate-200 dark:border-[#2C313C] font-bold"
                                   : "bg-slate-100 dark:bg-[#181B21] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-[#2C313C] font-extrabold";
                                 if (!isLocked && hasAns) {
                                   chipStyle = isCorr ? "bg-emerald-500 text-white border-emerald-600 font-black" : "bg-rose-500 text-white border-rose-600 font-black";
@@ -1424,11 +1460,11 @@ export default function PlacementPrepModal({
                                     key={q.id}
                                     onClick={() => setCurrentIndex(idx)}
                                     className={`w-8 h-8 rounded-xl text-xs border shrink-0 transition-all flex items-center justify-center cursor-pointer ${chipStyle} ${
-                                      isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#121418] scale-105") : ""
+                                      isCur ? "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#121418] scale-105" : ""
                                     }`}
                                     title={isLocked ? `Question ${q.id} (PRO Locked)` : `Question ${q.id}`}
                                   >
-                                    {isLocked ? <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" /> : q.id}
+                                    {isLocked ? <Lock className="w-3 h-3 text-slate-400 dark:text-neutral-500" /> : q.id}
                                   </button>
                                 );
                               })}
@@ -1504,184 +1540,239 @@ export default function PlacementPrepModal({
                                 </h3>
                               </div>
 
-                              {/* Options Grid */}
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5">
-                                {currentQ.options.map((opt, optIdx) => {
-                                  const hasAnswered = userAnswers[currentQ.id] !== undefined;
-                                  const solutionData = revealedSolutions[currentQ.id];
-                                  const isSelected = userAnswers[currentQ.id] === optIdx;
+                              {(() => {
+                                const hasAnswered = userAnswers[currentQ.id] !== undefined;
+                                const pendingSelection = pendingSelections[currentQ.id];
+                                const solutionData = revealedSolutions[currentQ.id];
+                                const isChecked = hasAnswered && Boolean(solutionData);
+                                const isWrongAnswer = isChecked && !solutionData?.isCorrect;
+                                const showCorrectAnswerCard = Boolean(showCorrectOptionMap[currentQ.id]);
 
-                                  let optionStyles = "bg-white dark:bg-[#181B21] border-slate-200 dark:border-[#2C313C] hover:border-[#D5FF38] hover:bg-lime-50 dark:hover:bg-[#20242D] text-slate-900 dark:text-white font-extrabold cursor-pointer";
-                                  if (hasAnswered) {
-                                    if (solutionData) {
-                                      if (isSelected && solutionData.isCorrect) {
-                                        optionStyles = "bg-emerald-500 border-emerald-600 text-white font-black cursor-not-allowed";
-                                      } else if (isSelected && !solutionData.isCorrect) {
-                                        optionStyles = "bg-rose-500 border-rose-600 text-white font-black cursor-not-allowed";
-                                      } else if (!isSelected && optIdx === solutionData.correctIndex) {
-                                        optionStyles = "bg-emerald-50 dark:bg-[#12261E] border-emerald-500 text-emerald-800 dark:text-emerald-300 font-bold cursor-not-allowed";
-                                      } else {
-                                        optionStyles = "bg-slate-100 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-60";
-                                      }
-                                    } else {
-                                      if (isSelected) {
-                                        optionStyles = "bg-lime-100 dark:bg-[#1D2412] border-[#D5FF38] text-slate-900 dark:text-[#D5FF38] font-bold animate-pulse cursor-not-allowed";
-                                      } else {
-                                        optionStyles = "bg-slate-100 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-60";
-                                      }
-                                    }
-                                  }
-
-                                  return (
-                                    <button
-                                      key={optIdx}
-                                      disabled={hasAnswered}
-                                      onClick={() => handleSelectOption(currentQ.id, optIdx)}
-                                      className={`p-4 sm:p-5 rounded-2xl border transition-all text-left flex items-center justify-between text-xs sm:text-sm ${optionStyles}`}
-                                    >
-                                      <span>{opt}</span>
-                                      {hasAnswered && isSelected && solutionData?.isCorrect && (
-                                        <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
-                                      )}
-                                      {hasAnswered && isSelected && solutionData && !solutionData.isCorrect && (
-                                        <XCircle className="w-5 h-5 text-white shrink-0" />
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-
-                              {/* Action Bar when Answered: Feedback & Retry Button */}
-                              {userAnswers[currentQ.id] !== undefined && (
-                                <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] mb-6">
-                                  <div className="flex items-center gap-2 text-xs sm:text-sm font-black">
-                                    {revealedSolutions[currentQ.id] ? (
-                                      revealedSolutions[currentQ.id].isCorrect ? (
-                                        <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Correct Answer! Great Job 🎉
-                                        </span>
-                                      ) : (
-                                        <span className="text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
-                                          <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" /> Incorrect Answer!
-                                        </span>
-                                      )
-                                    ) : (
-                                      <span className="text-slate-600 dark:text-neutral-400 flex items-center gap-1.5">
-                                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#D5FF38]" /> Verifying answer with server...
-                                      </span>
+                                return (
+                                  <>
+                                    {/* Top-right Show Correct Answer action matching Img 6 */}
+                                    {isChecked && isWrongAnswer && (
+                                      <div className="flex justify-end mb-2.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleCorrectOption(currentQ.id)}
+                                          className={`px-3.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                                            showCorrectAnswerCard
+                                              ? "bg-sky-500 text-white border-sky-500"
+                                              : "bg-transparent border-sky-500/70 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-[#15222E]"
+                                          }`}
+                                        >
+                                          {showCorrectAnswerCard ? "Hide Correct Answer" : "Show Correct Answer"}
+                                        </button>
+                                      </div>
                                     )}
-                                  </div>
 
-                                  <button
-                                    onClick={() => handleRetryQuestion(currentQ.id)}
-                                    className="px-4 py-2 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418] text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer"
-                                  >
-                                    <RefreshCw className="w-3.5 h-3.5" />
-                                    <span>Retry Question 🔄</span>
-                                  </button>
-                                </div>
-                              )}
+                                    {/* Options Grid */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5">
+                                      {currentQ.options.map((opt, optIdx) => {
+                                        const isSubmittedSel = userAnswers[currentQ.id] === optIdx;
+                                        const isPendingSel = !hasAnswered && pendingSelection === optIdx;
+                                        const isRevealCorrect =
+                                          isChecked &&
+                                          showCorrectAnswerCard &&
+                                          !isSubmittedSel &&
+                                          optIdx === solutionData?.correctIndex;
+                                        const cleanOptionLabel = opt.replace(/^[a-dA-D]\)\s*/, "");
+                                        const optionLetter = String.fromCharCode(65 + optIdx);
 
-                              {/* Two Solution Steps: Step 1 (Show Correct Option) & Step 2 (Show Step-by-Step Solution) */}
-                              {userAnswers[currentQ.id] !== undefined && revealedSolutions[currentQ.id] && (
-                                <div className="space-y-3">
-                                  <div className="flex flex-wrap items-center gap-3">
-                                    {/* Step 1 Toggle */}
-                                    <button
-                                      onClick={() => toggleCorrectOption(currentQ.id)}
-                                      className="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-[#131C18] hover:bg-emerald-100 dark:hover:bg-[#192620] text-xs font-extrabold text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-[#274636] flex items-center gap-2 transition-all cursor-pointer"
-                                    >
-                                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                      <span>
-                                        {showCorrectOptionMap[currentQ.id] ? "Hide Correct Option" : "Step 1: Show Correct Option 🎯"}
-                                      </span>
-                                    </button>
+                                        let optionStyles =
+                                          "bg-white dark:bg-[#181B21] border-slate-200 dark:border-[#2C313C] hover:border-slate-300 dark:hover:border-neutral-600 text-slate-900 dark:text-white font-bold cursor-pointer";
+                                        let badgeStyles =
+                                          "bg-slate-100 dark:bg-[#23262F] text-slate-700 dark:text-neutral-300";
 
-                                    {/* Step 2 Toggle */}
-                                    <button
-                                      onClick={() => toggleSolution(currentQ.id)}
-                                      className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-[#181B21] hover:bg-amber-100 dark:hover:bg-[#22262E] text-xs font-extrabold text-amber-900 dark:text-[#D5FF38] border border-amber-300 dark:border-[#2C313C] flex items-center gap-2 transition-all cursor-pointer"
-                                    >
-                                      <Lightbulb className="w-4 h-4 text-amber-600 dark:text-[#D5FF38]" />
-                                      <span>
-                                        {showSolutionMap[currentQ.id] ? "Hide Solution" : "Step 2: Show Step-by-Step Solution 💡"}
-                                      </span>
-                                    </button>
-                                  </div>
+                                        if (hasAnswered) {
+                                          if (solutionData) {
+                                            if (isSubmittedSel && solutionData.isCorrect) {
+                                              optionStyles =
+                                                "bg-white dark:bg-[#181B21] border-emerald-500 dark:border-emerald-400 text-slate-900 dark:text-white font-extrabold cursor-not-allowed";
+                                              badgeStyles =
+                                                "bg-emerald-100 dark:bg-[#13261D] text-emerald-700 dark:text-emerald-400";
+                                            } else if (isSubmittedSel && !solutionData.isCorrect) {
+                                              optionStyles =
+                                                "bg-white dark:bg-[#181B21] border-rose-400 dark:border-[#E06C75] text-slate-900 dark:text-white font-extrabold cursor-not-allowed";
+                                              badgeStyles =
+                                                "bg-rose-100 dark:bg-[#3A2328] text-rose-700 dark:text-[#F09A9E]";
+                                            } else if (isRevealCorrect) {
+                                              optionStyles =
+                                                "bg-white dark:bg-[#181B21] border-emerald-500 dark:border-emerald-400 text-slate-900 dark:text-white font-extrabold cursor-not-allowed";
+                                              badgeStyles =
+                                                "bg-emerald-100 dark:bg-[#13261D] text-emerald-700 dark:text-emerald-400";
+                                            } else {
+                                              optionStyles =
+                                                "bg-white dark:bg-[#181B21] border-slate-200 dark:border-[#262A33] text-slate-400 dark:text-neutral-300 font-semibold cursor-not-allowed opacity-75";
+                                            }
+                                          } else if (isSubmittedSel) {
+                                            optionStyles =
+                                              "bg-lime-50 dark:bg-[#1D2412] border-[#D5FF38] text-slate-900 dark:text-white font-bold animate-pulse cursor-not-allowed";
+                                            badgeStyles = "bg-[#D5FF38] text-[#121418]";
+                                          } else {
+                                            optionStyles =
+                                              "bg-white dark:bg-[#181B21] border-slate-200 dark:border-[#262A33] text-slate-400 dark:text-neutral-500 font-semibold cursor-not-allowed opacity-60";
+                                          }
+                                        } else if (isPendingSel) {
+                                          optionStyles =
+                                            "bg-lime-50 dark:bg-[#1E2219] border-[#D5FF38] text-slate-900 dark:text-white font-extrabold cursor-pointer";
+                                          badgeStyles = "bg-[#D5FF38] text-[#121418]";
+                                        }
 
-                                  {/* Display Step 1: Correct Option Card */}
-                                  <AnimatePresence>
-                                    {showCorrectOptionMap[currentQ.id] && (
-                                      <motion.div
-                                        initial={{ opacity: 0, height: 0 }}
-                                        animate={{ opacity: 1, height: "auto" }}
-                                        exit={{ opacity: 0, height: 0 }}
-                                        className="p-4 rounded-2xl bg-emerald-50 dark:bg-[#131C18] border border-emerald-200 dark:border-[#274636] text-xs text-emerald-900 dark:text-emerald-200 font-extrabold flex items-center gap-2"
-                                      >
-                                        <span>🎯 Correct Option:</span>
-                                        <span className="bg-emerald-600 text-white px-3 py-1 rounded-lg border border-emerald-700 font-black">
-                                          {revealedSolutions[currentQ.id]?.correctIndex !== undefined ? currentQ.options[revealedSolutions[currentQ.id].correctIndex!] : ""}
-                                        </span>
-                                      </motion.div>
+                                        return (
+                                          <button
+                                            key={optIdx}
+                                            type="button"
+                                            disabled={hasAnswered}
+                                            onClick={() => handleSelectOption(currentQ.id, optIdx)}
+                                            className={`relative p-4 sm:p-5 rounded-2xl border transition-all text-left flex items-center gap-3.5 text-xs sm:text-sm ${optionStyles}`}
+                                          >
+                                            <span
+                                              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${badgeStyles}`}
+                                            >
+                                              {optionLetter}
+                                            </span>
+                                            <span className="flex-1 leading-relaxed">{cleanOptionLabel}</span>
+
+                                            {isChecked && isSubmittedSel && !solutionData.isCorrect && (
+                                              <span className="absolute -top-2.5 right-3 bg-[#f4f6f3] dark:bg-[#121418] px-1.5 flex items-center gap-1.5 text-[11px] font-bold text-rose-500 dark:text-[#E57373]">
+                                                <span>You Marked</span>
+                                                <span className="w-4 h-4 rounded-full bg-rose-500 dark:bg-[#E57373] text-white dark:text-[#121418] inline-flex items-center justify-center">
+                                                  <X className="w-2.5 h-2.5 stroke-[3]" />
+                                                </span>
+                                              </span>
+                                            )}
+
+                                            {isChecked &&
+                                              ((isSubmittedSel && solutionData.isCorrect) || isRevealCorrect) && (
+                                                <span className="absolute -top-2.5 right-3 bg-[#f4f6f3] dark:bg-[#121418] px-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                                                  <span>{isRevealCorrect ? "Correct Answer" : "Correct"}</span>
+                                                  <span className="w-4 h-4 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center">
+                                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                                  </span>
+                                                </span>
+                                              )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+
+                                    {/* Centered View Hint / Show Solution pill & Step-by-Step Solution Box matching Img 7 */}
+                                    {userAnswers[currentQ.id] !== undefined && revealedSolutions[currentQ.id] && (
+                                      <div className="mt-6 flex flex-col items-center space-y-4">
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleSolution(currentQ.id)}
+                                          className="px-5 py-2 rounded-full bg-amber-100 hover:bg-amber-200 dark:bg-[#FEF3C7] dark:hover:bg-[#FDE68A] text-[#121418] text-xs font-black flex items-center gap-2 transition-all cursor-pointer shadow-sm"
+                                        >
+                                          <Lightbulb className="w-3.5 h-3.5 text-[#121418]" />
+                                          <span>{showSolutionMap[currentQ.id] ? "Hide Solution" : "Show Solution"}</span>
+                                        </button>
+
+                                        <AnimatePresence>
+                                          {showSolutionMap[currentQ.id] && (
+                                            <motion.div
+                                              initial={{ opacity: 0, height: 0 }}
+                                              animate={{ opacity: 1, height: "auto" }}
+                                              exit={{ opacity: 0, height: 0 }}
+                                              className="w-full p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] text-xs leading-relaxed text-slate-800 dark:text-white space-y-2 overflow-hidden"
+                                            >
+                                              <div className="font-black text-amber-800 dark:text-[#D5FF38] flex items-center gap-1.5">
+                                                <Lightbulb className="w-4 h-4 text-amber-600 dark:text-[#D5FF38]" />
+                                                <span>Step-by-Step Solution</span>
+                                              </div>
+                                              <div className="whitespace-pre-line text-slate-700 dark:text-neutral-300 font-semibold pt-1">
+                                                {solutionData?.solution || "No detailed solution recorded."}
+                                              </div>
+                                            </motion.div>
+                                          )}
+                                        </AnimatePresence>
+                                      </div>
                                     )}
-                                  </AnimatePresence>
-
-                                  {/* Display Step 2: Step-by-Step Solution Card */}
-                                  <AnimatePresence>
-                                    {showSolutionMap[currentQ.id] && (
-                                      <motion.div
-                                        initial={{ opacity: 0, height: 0 }}
-                                        animate={{ opacity: 1, height: "auto" }}
-                                        exit={{ opacity: 0, height: 0 }}
-                                        className="p-5 rounded-3xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] text-xs leading-relaxed text-slate-800 dark:text-white space-y-2 overflow-hidden"
-                                      >
-                                        <div className="font-black text-amber-800 dark:text-[#D5FF38] flex items-center gap-1.5">
-                                          <Lightbulb className="w-4 h-4 text-amber-600 dark:text-[#D5FF38]" />
-                                          <span>💡 Step-by-Step Solution:</span>
-                                        </div>
-                                        <div className="whitespace-pre-line text-slate-700 dark:text-neutral-300 font-semibold pt-1">
-                                          {revealedSolutions[currentQ.id]?.solution || "No detailed solution recorded."}
-                                        </div>
-                                      </motion.div>
-                                    )}
-                                  </AnimatePresence>
-                                </div>
-                              )}
+                                  </>
+                                );
+                              })()}
                             </>
                           )}
                         </div>
 
-                        {/* Bottom Navigation Control Row */}
-                        <div className="pt-6 border-t border-slate-200 dark:border-[#262A33] flex items-center justify-between gap-4">
-                          <button
-                            onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                            disabled={currentIndex === 0}
-                            className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#181B21] hover:bg-slate-100 dark:hover:bg-[#22262E] disabled:opacity-40 disabled:cursor-not-allowed text-xs font-extrabold text-slate-800 dark:text-white border border-slate-200 dark:border-[#2C313C] flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <ChevronLeft className="w-4 h-4" />
-                            <span>Previous Question</span>
-                          </button>
+                        {/* Bottom Navigation Control Dock matching Img 7 */}
+                        {(() => {
+                          const hasAnswered = currentQ ? userAnswers[currentQ.id] !== undefined : false;
+                          const pendingSelection = currentQ ? pendingSelections[currentQ.id] : undefined;
+                          const solutionData = currentQ ? revealedSolutions[currentQ.id] : undefined;
+                          const isChecked = hasAnswered && Boolean(solutionData);
+                          const isCheckingThis = currentQ
+                            ? checkingQuestionId === currentQ.id || (hasAnswered && !solutionData)
+                            : false;
+                          const isWrongAnswer = isChecked && !solutionData?.isCorrect;
 
-                          <div className="flex items-center gap-3">
-                            {currentIndex < totalQuestions - 1 ? (
-                              <button
-                                onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
-                                className="px-5 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] flex items-center gap-1.5 cursor-pointer"
-                              >
-                                <span>Next Question</span>
-                                <ChevronRight className="w-4 h-4" />
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => setQuizFinished(true)}
-                                className="px-6 py-2.5 rounded-xl bg-[#D5FF38] hover:bg-[#c5f026] text-xs font-black text-[#121418] flex items-center gap-2 cursor-pointer"
-                              >
-                                <Check className="w-4 h-4" />
-                                <span>Done Practicing</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                          return (
+                            <div className="pt-4 mt-auto">
+                              <div className="p-2 rounded-2xl sm:rounded-full bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] flex items-center justify-between gap-2.5 sm:gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+                                  disabled={currentIndex === 0}
+                                  className="px-5 py-2.5 sm:py-3 rounded-full bg-slate-100 dark:bg-[#22252D] hover:bg-slate-200 dark:hover:bg-[#2B2F39] disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm font-bold text-slate-800 dark:text-white transition-all cursor-pointer shrink-0"
+                                >
+                                  Previous
+                                </button>
+
+                                {!isCurrentLocked && currentQ && isChecked ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRetryQuestion(currentQ.id)}
+                                    className="flex-1 py-2.5 sm:py-3 px-6 rounded-full bg-white hover:bg-slate-100 text-[#121418] border border-slate-200 dark:border-transparent font-black text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
+                                  >
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                    <span>{isWrongAnswer ? "Try Again" : "Solve again"}</span>
+                                  </button>
+                                ) : !isCurrentLocked && currentQ && (pendingSelection !== undefined || isCheckingThis) ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCheckAnswer(currentQ.id)}
+                                    disabled={isCheckingThis}
+                                    className="flex-1 py-2.5 sm:py-3 px-6 rounded-full bg-[#D5FF38] hover:bg-[#c5f026] disabled:opacity-70 text-[#121418] font-black text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
+                                  >
+                                    {isCheckingThis ? (
+                                      <>
+                                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Checking...</span>
+                                      </>
+                                    ) : (
+                                      <span>Check Answer</span>
+                                    )}
+                                  </button>
+                                ) : (
+                                  <div className="flex-1 text-center text-[11px] sm:text-xs font-semibold text-slate-400 dark:text-neutral-500 px-2 truncate">
+                                    {isCurrentLocked ? "Upgrade to PRO to unlock" : "Select an option to check"}
+                                  </div>
+                                )}
+
+                                {currentIndex < totalQuestions - 1 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
+                                    className="px-6 py-2.5 sm:py-3 rounded-full bg-slate-100 dark:bg-[#22252D] hover:bg-slate-200 dark:hover:bg-[#2B2F39] text-xs sm:text-sm font-bold text-slate-800 dark:text-white transition-all cursor-pointer shrink-0"
+                                  >
+                                    Next
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setQuizFinished(true)}
+                                    className="px-6 py-2.5 sm:py-3 rounded-full bg-[#D5FF38] hover:bg-[#c5f026] text-xs sm:text-sm font-black text-[#121418] flex items-center gap-1.5 cursor-pointer shrink-0"
+                                  >
+                                    <Check className="w-4 h-4" />
+                                    <span>Done</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Right Question Index Palette (Sidebar on Desktop lg:, Bottom Sheet Modal on Mobile) */}
@@ -1689,7 +1780,7 @@ export default function PlacementPrepModal({
                         <div>
                           <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest mb-4 flex items-center justify-between">
                             <span>Questions Index</span>
-                            <span className="text-[10px] text-[#121418] dark:text-[#D5FF38] font-extrabold bg-[#D5FF38] dark:bg-[#181B21] border border-[#121418]/20 dark:border-[#D5FF38] px-2 py-0.5 rounded-full">{answeredCount}/{totalQuestions}</span>
+                            <span className="text-xs text-slate-700 dark:text-white font-extrabold">{answeredCount}/{totalQuestions}</span>
                           </h4>
 
                           {/* Question Grid Numbers */}
@@ -1701,7 +1792,7 @@ export default function PlacementPrepModal({
                               const isCur = idx === currentIndex;
 
                               let gridStyle = isLocked
-                                ? "bg-amber-50 dark:bg-[#1C1812] text-amber-700 dark:text-amber-400 border-amber-300 dark:border-[#4D3B18] font-bold hover:bg-amber-100 dark:hover:bg-[#262016]"
+                                ? "bg-slate-100 dark:bg-[#121418] text-slate-400 dark:text-neutral-500 border-slate-200 dark:border-[#262A33] font-bold hover:bg-slate-200 dark:hover:bg-[#1E222B]"
                                 : "bg-slate-100 dark:bg-[#121418] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-[#262A33] font-extrabold hover:bg-slate-200 dark:hover:bg-[#20242D]";
                               if (!isLocked && hasAns) {
                                 gridStyle = isCorr
@@ -1714,14 +1805,14 @@ export default function PlacementPrepModal({
                                   key={q.id}
                                   onClick={() => setCurrentIndex(idx)}
                                   className={`h-9 rounded-xl text-xs font-black border transition-all flex items-center justify-center cursor-pointer ${gridStyle} ${
-                                    isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#16191F] scale-105") : ""
+                                    isCur ? "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#16191F] scale-105" : ""
                                   }`}
                                   title={isLocked ? `Question ${q.id} (PRO Locked)` : `Question ${q.id}`}
                                 >
                                   {isLocked ? (
                                     <span className="flex items-center gap-1">
                                       <span>{q.id}</span>
-                                      <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                      <Lock className="w-2.5 h-2.5 text-slate-400 dark:text-neutral-500 shrink-0" />
                                     </span>
                                   ) : (
                                     q.id
@@ -1781,7 +1872,7 @@ export default function PlacementPrepModal({
                                   const isCur = idx === currentIndex;
 
                                   let gridStyle = isLocked
-                                    ? "bg-amber-50 dark:bg-[#1C1812] text-amber-700 dark:text-amber-400 border-amber-300 dark:border-[#4D3B18] font-bold hover:bg-amber-100 dark:hover:bg-[#262016]"
+                                    ? "bg-slate-100 dark:bg-[#121418] text-slate-400 dark:text-neutral-500 border-slate-200 dark:border-[#262A33] font-bold hover:bg-slate-200 dark:hover:bg-[#1E222B]"
                                     : "bg-slate-100 dark:bg-[#121418] text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-[#262A33] font-extrabold hover:bg-slate-200 dark:hover:bg-[#20242D]";
                                   if (!isLocked && hasAns) {
                                     gridStyle = isCorr
@@ -1797,14 +1888,14 @@ export default function PlacementPrepModal({
                                         setMobileGridOpen(false);
                                       }}
                                       className={`h-10 rounded-xl text-xs font-black border transition-all flex items-center justify-center cursor-pointer ${gridStyle} ${
-                                        isCur ? (isLocked ? "ring-2 ring-amber-500 ring-offset-1 scale-105" : "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#16191F] scale-105") : ""
+                                        isCur ? "ring-2 ring-[#D5FF38] ring-offset-1 dark:ring-offset-[#16191F] scale-105" : ""
                                       }`}
                                       title={isLocked ? `Question ${q.id} (PRO Locked)` : `Question ${q.id}`}
                                     >
                                       {isLocked ? (
                                         <span className="flex items-center gap-1">
                                           <span>{q.id}</span>
-                                          <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                          <Lock className="w-2.5 h-2.5 text-slate-400 dark:text-neutral-500 shrink-0" />
                                         </span>
                                       ) : (
                                         q.id
@@ -1898,7 +1989,7 @@ export default function PlacementPrepModal({
 
                           return (
                             <div key={q.id} className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#181B21] border border-slate-200 dark:border-[#2C313C] transition-all space-y-4">
-                              <div className="flex items-start justify-between gap-4">
+                              <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2.5">
                                   <span className="px-3 py-1 rounded-xl bg-[#D5FF38] dark:bg-[#121418] text-[#121418] dark:text-[#D5FF38] text-xs font-black border border-[#121418]/20 dark:border-[#D5FF38]">
                                     Problem #{idx + 1}
@@ -1913,6 +2004,15 @@ export default function PlacementPrepModal({
                                     </span>
                                   )}
                                 </div>
+                                {hasAnswered && !isCorrect && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleCorrectOption(q.id)}
+                                    className="px-3 py-1 rounded-full text-[11px] font-bold border border-sky-500/70 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-[#15222E] transition-all cursor-pointer"
+                                  >
+                                    {showCorrectOptionMap[q.id] ? "Hide Correct Answer" : "Show Correct Answer"}
+                                  </button>
+                                )}
                               </div>
 
                               <h4 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-relaxed">
@@ -1922,45 +2022,87 @@ export default function PlacementPrepModal({
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 {q.options.map((opt, optIdx) => {
                                   const isSel = userAnsIdx === optIdx;
-                                  const isRight = revealedSolutions[q.id] ? optIdx === revealedSolutions[q.id].correctIndex : false;
-                                  let style = "bg-white dark:bg-[#121418] border-slate-200 dark:border-[#262A33] text-slate-800 dark:text-white hover:border-[#D5FF38] hover:bg-lime-50 dark:hover:bg-[#1E222B] cursor-pointer";
+                                  const isPending = !hasAnswered && pendingSelections[q.id] === optIdx;
+                                  const isRevealRight =
+                                    hasAnswered &&
+                                    Boolean(showCorrectOptionMap[q.id]) &&
+                                    revealedSolutions[q.id]?.correctIndex === optIdx;
+                                  const isRightSelected = hasAnswered && isSel && isCorrect;
+                                  const cleanLabel = opt.replace(/^[a-dA-D]\)\s*/, "");
+                                  const optLetter = String.fromCharCode(65 + optIdx);
+
+                                  let style = "bg-white dark:bg-[#121418] border-slate-200 dark:border-[#262A33] text-slate-800 dark:text-white hover:border-slate-300 dark:hover:border-neutral-600 cursor-pointer";
                                   if (hasAnswered) {
-                                    if (isRight) {
-                                      style = "bg-emerald-50 dark:bg-[#131C18] border-2 border-emerald-500 text-emerald-950 dark:text-emerald-200 font-black cursor-not-allowed";
-                                    } else if (isSel && !isRight) {
-                                      style = "bg-rose-50 dark:bg-[#231418] border-2 border-rose-500 text-rose-950 dark:text-rose-200 font-black cursor-not-allowed";
+                                    if (isRightSelected || isRevealRight) {
+                                      style = "bg-white dark:bg-[#121418] border-emerald-500 dark:border-emerald-400 text-slate-900 dark:text-white font-black cursor-not-allowed";
+                                    } else if (isSel && !isCorrect) {
+                                      style = "bg-white dark:bg-[#121418] border-rose-400 dark:border-[#E06C75] text-slate-900 dark:text-white font-black cursor-not-allowed";
                                     } else {
-                                      style = "bg-slate-50 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-500 font-medium opacity-60 cursor-not-allowed";
+                                      style = "bg-slate-50 dark:bg-[#14171D] border-slate-200 dark:border-[#222630] text-slate-400 dark:text-neutral-400 font-medium opacity-70 cursor-not-allowed";
                                     }
+                                  } else if (isPending) {
+                                    style = "bg-lime-50 dark:bg-[#1E2219] border-[#D5FF38] text-slate-900 dark:text-white font-extrabold cursor-pointer";
                                   }
 
                                   return (
                                     <button
                                       key={optIdx}
+                                      type="button"
                                       onClick={() => handleSelectOption(q.id, optIdx)}
                                       disabled={hasAnswered}
-                                      className={`p-3.5 sm:p-4 rounded-2xl border transition-all text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 ${style}`}
+                                      className={`relative p-3.5 sm:p-4 rounded-2xl border transition-all text-left text-xs sm:text-sm font-semibold flex items-center gap-3 ${style}`}
                                     >
-                                      <span className="flex-1 leading-relaxed">{opt}</span>
-                                      {hasAnswered && isRight && (
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                      <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-[#23262F] text-slate-700 dark:text-neutral-300 flex items-center justify-center text-[11px] font-black shrink-0">
+                                        {optLetter}
+                                      </span>
+                                      <span className="flex-1 leading-relaxed">{cleanLabel}</span>
+                                      {hasAnswered && isSel && !isCorrect && (
+                                        <span className="absolute -top-2.5 right-3 bg-white dark:bg-[#181B21] px-1.5 flex items-center gap-1 text-[10px] font-bold text-rose-500 dark:text-[#E57373]">
+                                          <span>You Marked</span>
+                                          <span className="w-3.5 h-3.5 rounded-full bg-rose-500 dark:bg-[#E57373] text-white dark:text-[#121418] inline-flex items-center justify-center">
+                                            <X className="w-2.5 h-2.5 stroke-[3]" />
+                                          </span>
+                                        </span>
                                       )}
-                                      {hasAnswered && isSel && !isRight && (
-                                        <X className="w-4 h-4 text-rose-600 shrink-0" />
+                                      {hasAnswered && (isRightSelected || isRevealRight) && (
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                                       )}
                                     </button>
                                   );
                                 })}
                               </div>
 
-                              <div className="pt-2 border-t border-slate-100 dark:border-[#262A33] flex items-center justify-between">
-                                <button
-                                  onClick={() => toggleSolution(q.id)}
-                                  className="text-xs font-extrabold text-amber-900 dark:text-[#D5FF38] bg-amber-50 dark:bg-[#121418] hover:bg-amber-100 dark:hover:bg-[#22262E] px-3.5 py-1.5 rounded-xl border border-amber-300 dark:border-[#2C313C] flex items-center gap-1.5 transition-all cursor-pointer"
-                                >
-                                  <Lightbulb className="w-3.5 h-3.5 text-amber-600 dark:text-[#D5FF38]" />
-                                  <span>{showSolutionMap[q.id] ? "Hide Solution" : "Show Solution 💡"}</span>
-                                </button>
+                              <div className="pt-2 border-t border-slate-100 dark:border-[#262A33] flex items-center justify-between gap-3 flex-wrap">
+                                {!hasAnswered && pendingSelections[q.id] !== undefined ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCheckAnswer(q.id)}
+                                    className="px-4 py-1.5 rounded-full bg-[#D5FF38] hover:bg-[#c5f026] text-[#121418] text-xs font-black transition-all cursor-pointer"
+                                  >
+                                    Check Answer
+                                  </button>
+                                ) : hasAnswered ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRetryQuestion(q.id)}
+                                    className="px-4 py-1.5 rounded-full bg-white hover:bg-slate-100 text-[#121418] border border-slate-200 dark:border-transparent text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer"
+                                  >
+                                    <RefreshCw className="w-3 h-3" />
+                                    <span>{isCorrect ? "Solve again" : "Try Again"}</span>
+                                  </button>
+                                ) : (
+                                  <span />
+                                )}
+                                {hasAnswered && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSolution(q.id)}
+                                    className="text-xs font-black text-[#121418] bg-amber-100 hover:bg-amber-200 dark:bg-[#FEF3C7] dark:hover:bg-[#FDE68A] px-4 py-1.5 rounded-full flex items-center gap-1.5 transition-all cursor-pointer"
+                                  >
+                                    <Lightbulb className="w-3.5 h-3.5 text-[#121418]" />
+                                    <span>{showSolutionMap[q.id] ? "Hide Solution" : "Show Solution"}</span>
+                                  </button>
+                                )}
                               </div>
 
                               {showSolutionMap[q.id] && (
