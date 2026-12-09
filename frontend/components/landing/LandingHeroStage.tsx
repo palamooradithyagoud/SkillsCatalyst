@@ -273,7 +273,7 @@ export default function LandingHeroStage({
         </motion.div>
 
         {/* ════════════════════════════════════════════════════════════════
-            RIGHT BEHIND CHIP (Onefin "+$240,5" Motion): ROADMAPS
+            RIGHT BEHIND CHIP (Clear Above Interview Prep): ROADMAPS
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={
@@ -281,7 +281,7 @@ export default function LandingHeroStage({
               ? undefined
               : { x: rightCardsScrollX, y: cardsScrollY }
           }
-          className="hidden sm:block absolute top-[11%] md:top-[13%] -right-[118px] md:-right-[138px] lg:-right-[154px] z-10 pointer-events-auto"
+          className="hidden sm:block absolute -top-[2%] md:-top-[2%] -right-[136px] md:-right-[168px] lg:-right-[190px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={
