@@ -1213,18 +1213,17 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.22);
 }
 
-/* Obsidian-Glass Pop-In Cards Matching Image 2 Aesthetics */
+/* Obsidian-Glass Pop-In Cards Matching Image 2 Aesthetics (Neutral Glass Borders) */
 .scHeroFloatingCard {
   background: linear-gradient(
     150deg,
-    rgba(26, 30, 21, 0.94) 0%,
-    rgba(13, 15, 11, 0.95) 68%,
-    rgba(9, 10, 8, 0.98) 100%
+    rgba(25, 27, 23, 0.94) 0%,
+    rgba(14, 15, 13, 0.96) 68%,
+    rgba(10, 11, 9, 0.98) 100%
   );
-  border: 1px solid rgba(213, 255, 56, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 22px 46px -10px rgba(0, 0, 0, 0.85),
-    0 0 28px rgba(213, 255, 56, 0.12),
+    0 24px 48px -12px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -1232,23 +1231,21 @@
 }
 
 .scHeroFloatingCard:hover {
-  border-color: rgba(213, 255, 56, 0.65);
+  border-color: rgba(255, 255, 255, 0.3);
   box-shadow:
-    0 26px 54px -10px rgba(0, 0, 0, 0.92),
-    0 0 36px rgba(213, 255, 56, 0.26),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    0 28px 56px -12px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .scHeroFloatingStrip {
   background: linear-gradient(
     135deg,
-    rgba(28, 33, 22, 0.96) 0%,
-    rgba(14, 17, 11, 0.96) 100%
+    rgba(26, 28, 24, 0.96) 0%,
+    rgba(14, 15, 13, 0.97) 100%
   );
-  border: 1px solid rgba(213, 255, 56, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    0 20px 44px -8px rgba(0, 0, 0, 0.88),
-    0 0 26px rgba(213, 255, 56, 0.16),
+    0 22px 44px -10px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -1256,10 +1253,10 @@
 }
 
 .scHeroFloatingStrip:hover {
-  border-color: rgba(213, 255, 56, 0.72);
+  border-color: rgba(255, 255, 255, 0.32);
   box-shadow:
-    0 24px 50px -8px rgba(0, 0, 0, 0.94),
-    0 0 34px rgba(213, 255, 56, 0.28);
+    0 26px 52px -10px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
 /* Smooth Black Gradient Mist Covering Base of Phone Silhouette */
@@ -1309,33 +1306,33 @@
   align-items: center;
   justify-content: flex-end;
   text-align: center;
-  max-width: 960px;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
 }
 
 .scHeroBottomLockup {
-  margin-top: clamp(-6.75rem, -11vh, -5.25rem);
+  margin-top: clamp(-6.75rem, -10.5vh, -5rem);
 }
 
 @media (min-width: 640px) {
   .scHeroBottomLockup {
-    margin-top: clamp(-8.5rem, -12.5vh, -6.5rem);
+    margin-top: clamp(-8.25rem, -12vh, -6rem);
   }
 }
 
 @media (min-width: 1024px) {
   .scHeroBottomLockup {
-    margin-top: clamp(-9.25rem, -14vh, -7.25rem);
+    margin-top: clamp(-9.5rem, -13.5vh, -7rem);
   }
 }
 
 .scHeadline {
-  font-size: clamp(2.05rem, min(4.6vw, 6.2vh), 4.25rem);
+  font-size: clamp(2.1rem, min(6.6vw, 9.6vh), 6.1rem);
   font-weight: 900;
-  line-height: 1.01;
-  letter-spacing: -0.04em;
-  margin: 0 0 0.55rem 0;
+  line-height: 0.94;
+  letter-spacing: -0.048em;
+  margin: 0 0 0.65rem 0;
 }
 
 .scHeroStageHeadline {
@@ -2335,9 +2332,9 @@
   }
 
   .scHeadline {
-    font-size: clamp(1.9rem, 7.6vw, 2.45rem) !important;
-    line-height: 1.06 !important;
-    letter-spacing: -0.035em !important;
+    font-size: clamp(2.1rem, 8.6vw, 2.75rem) !important;
+    line-height: 0.96 !important;
+    letter-spacing: -0.045em !important;
     font-weight: 900 !important;
     margin-bottom: 0.6rem !important;
     word-break: normal !important;

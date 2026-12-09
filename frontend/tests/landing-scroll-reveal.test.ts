@@ -351,9 +351,16 @@ describe("Landing page smooth scroll reveal system", () => {
     );
     assert.ok(
       stageSrc.includes("y: 165") &&
-        stageSrc.includes("x: -165") &&
-        stageSrc.includes("x: 165"),
-      "LandingHeroStage must animate the phone rising from bottom and feature cards popping from left and right"
+        stageSrc.includes("y: -115") &&
+        stageSrc.includes("CARDS_SYNC_DELAY") &&
+        stageSrc.includes("SPRING_TOP_DOWN_POP"),
+      "LandingHeroStage must animate the phone rising from bottom and all feature cards popping simultaneously top-to-down"
+    );
+    const cardBlock =
+      cssSrc.split("/* Obsidian-Glass Pop-In Cards")[1]?.split("/* Smooth Black Gradient")[0] ?? "";
+    assert.ok(
+      cardBlock.length > 0 && !cardBlock.includes("213, 255, 56"),
+      "Floating hero cards must use neutral borders rather than acid lime borders"
     );
     assert.ok(
       cssSrc.includes(".scHeroAcidLimeAtmosphere") &&

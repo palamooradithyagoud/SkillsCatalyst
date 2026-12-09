@@ -393,18 +393,18 @@ export default function SkillsCatalystDesktopHero() {
                   }
             }
           >
-            {/* Giant Bold Editorial Display Headline */}
+            {/* Giant Bold Editorial Poster Headline */}
             <h1 className="scHeadline scHeroStageHeadline animate-fade-rise">
-              <span className="block text-white">
-                India&apos;s Next-Gen AI
+              <span className="block text-white sm:whitespace-nowrap">
+                INDIA&apos;S NEXT-GEN AI
               </span>
-              <span className="block bg-gradient-to-r from-[#ebff7a] via-[#d5ff38] to-[#b5f214] bg-clip-text text-transparent">
-                Career Platform
+              <span className="block bg-gradient-to-r from-[#ebff7a] via-[#d5ff38] to-[#b5f214] bg-clip-text text-transparent sm:whitespace-nowrap">
+                CAREER PLATFORM
               </span>
             </h1>
 
             {/* Concise Hero Subtitle */}
-            <p className="scHeroSubtitle animate-fade-rise-delay text-xs sm:text-base md:text-[17px] max-w-xl mx-auto font-normal leading-relaxed mb-4 sm:mb-6 px-4 text-[#C6D0BE]">
+            <p className="scHeroSubtitle animate-fade-rise-delay text-xs sm:text-base md:text-[17px] max-w-xl mx-auto font-normal leading-relaxed mb-3 sm:mb-5 px-4 text-[#C6D0BE]">
               One platform. Every opportunity. Your entire career journey.
             </p>
 
