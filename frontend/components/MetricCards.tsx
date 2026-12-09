@@ -483,14 +483,14 @@ export default function MetricCards({
         <div className="space-y-2.5 sm:space-y-3">
           <div className="w-full max-w-[760px] flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-[#7c3aed] dark:text-purple-400" />
+              <TrendingUp className="w-4 h-4 text-slate-700 dark:text-neutral-200" />
               <h3 className="text-sm sm:text-base font-bold text-slate-800 dark:text-white tracking-tight">
                 Trending Skills
               </h3>
             </div>
             <Link
               href="/learning"
-              className="text-[11px] sm:text-xs font-bold text-[#7c3aed] dark:text-purple-400 hover:text-[#6d28d9] dark:hover:text-purple-300 flex items-center gap-0.5 transition-colors"
+              className="text-[11px] sm:text-xs font-bold text-slate-600 dark:text-neutral-300 flex items-center gap-0.5"
             >
               <span>View All</span>
               <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -523,7 +523,7 @@ export default function MetricCards({
               <circle cx="70.6" cy="96.1" r="4.2" fill="#FFFFFF"/>
             </svg>
             <div className="min-w-0 flex-1">
-              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight group-hover:text-[#7c3aed] dark:group-hover:text-purple-400 transition-colors truncate leading-tight">
+              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight">
                 Python
               </h4>
               <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400 leading-none mt-0.5">
@@ -550,7 +550,7 @@ export default function MetricCards({
               <circle cx="12" cy="12" r="2.2" fill="#00D8FF" />
             </svg>
             <div className="min-w-0 flex-1">
-              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight group-hover:text-[#7c3aed] dark:group-hover:text-purple-400 transition-colors truncate leading-tight">
+              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight">
                 React.js
               </h4>
               <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400 leading-none mt-0.5">
@@ -581,7 +581,7 @@ export default function MetricCards({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight group-hover:text-[#7c3aed] dark:group-hover:text-purple-400 transition-colors truncate leading-tight">
+              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight">
                 Generative AI
               </h4>
               <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400 leading-none mt-0.5">
@@ -609,7 +609,7 @@ export default function MetricCards({
               <path d="M0 28.5C0 33.7467 4.25329 38 9.5 38H19V19H9.5C4.25329 19 0 23.2533 0 28.5Z" fill="#A259FF"/>
             </svg>
             <div className="min-w-0 flex-1">
-              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight group-hover:text-[#7c3aed] dark:group-hover:text-purple-400 transition-colors truncate leading-tight">
+              <h4 className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight">
                 UI/UX Design
               </h4>
               <span className="inline-block text-[9.5px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400 leading-none mt-0.5">

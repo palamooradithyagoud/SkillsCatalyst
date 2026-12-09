@@ -1,6 +1,6 @@
 """
 Regression tests for P1 Wave 1 security & product integrity fixes:
-- P1-08: Pricing copy alignment (₹99 / ₹250), Resume Builder & Job Optimizer BOLA ownership checks,
+- P1-08: Pricing copy alignment (₹149 / ₹400), Resume Builder & Job Optimizer BOLA ownership checks,
          and Scholarships free-tier offset/detail bypass prevention.
 - P1-01: Strict CORS allowlist (no wildcard preview subdomain regex, localhost gated to non-prod),
          Next.js CSP & clickjacking security headers, and strict Supabase JWT 'authenticated' audience / non-'anon' role check.
@@ -85,20 +85,25 @@ def _route_has_rate_limit(router, path: str, method: str) -> bool:
 # ── P1-08 Tests: Pricing Copy, Scholarships Bypass & Resume Builder BOLA ──────
 
 
-def test_p1_08_pricing_pages_reflect_canonical_99_and_250():
+def test_p1_08_pricing_pages_reflect_canonical_149_and_400():
     pricing_page = (REPO_ROOT / "frontend" / "app" / "pricing" / "page.tsx").read_text(encoding="utf-8")
     pricing_section = (
         REPO_ROOT / "frontend" / "components" / "pricing" / "SkillsCatalystPricingSection.tsx"
     ).read_text(encoding="utf-8")
 
-    assert "₹99" in pricing_page
+    assert "₹149" in pricing_page
+    assert "₹99" not in pricing_page
     assert "₹299" not in pricing_page
 
-    assert "price: 99" in pricing_section
-    assert "price: 250" in pricing_section
+    assert "price: 149" in pricing_section
+    assert "price: 400" in pricing_section
+    assert "originalPrice: 499" in pricing_section
+    assert "originalPrice: 1497" in pricing_section
     assert "fetchSubscriptionPlans" in pricing_section
-    assert "price: 299" not in pricing_section
-    assert "price: 897" not in pricing_section
+    assert "price: 99," not in pricing_section
+    assert "price: 250," not in pricing_section
+    assert "price: 299," not in pricing_section
+    assert "price: 897," not in pricing_section
 
 
 def test_p1_08_scholarships_list_blocks_offset_pagination_bypass():

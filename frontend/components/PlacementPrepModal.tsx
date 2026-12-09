@@ -44,6 +44,7 @@ import {
   getQuestionsByTopicName,
   toLegacyQuestions,
   getUserTopicProgress,
+  fetchTopicQuestionCounts,
 } from "@/lib/aptitude";
 import { LegacyPlacementQuestion, UserTopicProgress } from "@/types/aptitude";
 
@@ -395,6 +396,7 @@ export default function PlacementPrepModal({
 
   // Aggregated live progress statistics per category (dynamic, zero hardcoding)
   const [userProgressMap, setUserProgressMap] = useState<Record<string, UserTopicProgress>>({});
+  const [topicCountsMap, setTopicCountsMap] = useState<Record<string, number>>({});
   const [categoryStats, setCategoryStats] = useState<Record<string, {
     totalQuestions: number;
     solvedCount: number;
@@ -403,6 +405,17 @@ export default function PlacementPrepModal({
     accuracy: number;
     progressPercent: number;
   }>>({});
+
+  const getTopicQuestionCount = React.useCallback(
+    (topicName: string) => {
+      const remoteCount = topicCountsMap[topicName];
+      if (typeof remoteCount === "number" && remoteCount > 0) return remoteCount;
+      const progCount = userProgressMap[topicName]?.total_questions;
+      if (typeof progCount === "number" && progCount > 0) return progCount;
+      return dbQuestionsMap[topicName]?.length || 0;
+    },
+    [topicCountsMap, userProgressMap, dbQuestionsMap]
+  );
 
   const refreshCategoryStats = React.useCallback(async () => {
     const statsRecord: Record<string, {
@@ -423,17 +436,16 @@ export default function PlacementPrepModal({
 
       for (const t of section.topics) {
         const prog = userProgressMap[t.name];
-        const qList = dbQuestionsMap[t.name] || [];
-        const tCount = prog?.total_questions || qList.length || 0;
+        const tCount = getTopicQuestionCount(t.name);
         totalQuestions += tCount;
 
         const attempted = prog?.attempted_count || 0;
         const solved = prog?.solved_count || 0;
 
-        if (attempted > 0) {
+        if (attempted > 0 || solved > 0) {
           startedCount += 1;
           totalAttempts += attempted;
-          solvedCount += attempted;
+          solvedCount += solved;
           correctCount += solved;
         } else {
           try {
@@ -446,7 +458,10 @@ export default function PlacementPrepModal({
               if (count > 0) {
                 startedCount += 1;
                 totalAttempts += count;
-                solvedCount += count;
+                if (typeof parsed.solvedCount === "number" && parsed.solvedCount > 0) {
+                  solvedCount += parsed.solvedCount;
+                  correctCount += parsed.solvedCount;
+                }
               }
             }
           } catch (_) {}
@@ -475,17 +490,29 @@ export default function PlacementPrepModal({
     }
 
     setCategoryStats(statsRecord);
-  }, [selectedTopic, userAnswers, userProgressMap, dbQuestionsMap]);
+  }, [selectedTopic, userAnswers, userProgressMap, getTopicQuestionCount]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchTopicQuestionCounts()
+      .then((counts) => {
+        if (counts && Object.keys(counts).length > 0) {
+          setTopicCountsMap(counts);
+        }
+      })
+      .catch(() => {});
+
+    getUserTopicProgress()
+      .then((map) => {
+        if (map) {
+          setUserProgressMap(map);
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, selectedTopic]);
 
   useEffect(() => {
     if (isOpen) {
-      getUserTopicProgress()
-        .then((map) => {
-          if (map && Object.keys(map).length > 0) {
-            setUserProgressMap(map);
-          }
-        })
-        .catch(() => {});
       refreshCategoryStats();
     }
   }, [isOpen, refreshCategoryStats]);
@@ -527,20 +554,24 @@ export default function PlacementPrepModal({
       const topicItems = sectionTopics.map((t) => {
         const topicName = t.name;
         const prog = userProgressMap[topicName];
-        const qArray = dbQuestionsMap[topicName] || [];
-        const questionCount = prog?.total_questions || qArray.length || 0;
+        const questionCount = getTopicQuestionCount(topicName);
         let localAnsCount = 0;
+        let localSolvedCount = 0;
         try {
           const saved = typeof window !== "undefined" ? localStorage.getItem(`skillscatalyst_aptitude_progress_${topicName}`) : null;
           if (saved) {
-            localAnsCount = Object.keys(JSON.parse(saved).userAnswers || {}).length;
+            const parsed = JSON.parse(saved);
+            localAnsCount = Object.keys(parsed.userAnswers || {}).length;
+            if (typeof parsed.solvedCount === "number") {
+              localSolvedCount = parsed.solvedCount;
+            }
           }
         } catch (_) {}
 
         const attemptedCount = prog?.attempted_count || localAnsCount;
-        const solvedCount = prog?.solved_count || 0;
-        const isSolved = attemptedCount > 0 && solvedCount === questionCount && questionCount > 0;
-        const isAttempted = attemptedCount > 0;
+        const solvedCount = prog ? (prog.solved_count || 0) : localSolvedCount;
+        const isSolved = questionCount > 0 && solvedCount >= questionCount;
+        const isAttempted = attemptedCount > 0 || solvedCount > 0;
 
         return {
           name: topicName,
@@ -581,7 +612,7 @@ export default function PlacementPrepModal({
           return 0; // default order
         });
     },
-    [dbQuestionsMap, bookmarkedTopicKeys, quickFilterTab, searchQuery, selectedStatusFilter, selectedSort]
+    [userProgressMap, getTopicQuestionCount, bookmarkedTopicKeys, quickFilterTab, searchQuery, selectedStatusFilter, selectedSort]
   );
 
   // Escape key handler
@@ -961,7 +992,7 @@ export default function PlacementPrepModal({
                       // Derive dynamic stats (zero hardcoded numbers)
                       const stats = categoryStats[section.category] || {
                         totalQuestions: section.topics.reduce(
-                          (acc, t) => acc + (userProgressMap[t.name]?.total_questions || dbQuestionsMap[t.name]?.length || 0),
+                          (acc, t) => acc + getTopicQuestionCount(t.name),
                           0
                         ),
                         solvedCount: 0,
@@ -1092,12 +1123,6 @@ export default function PlacementPrepModal({
                                         {stats.startedCount}
                                       </span>
                                     </div>
-                                    <div className="flex items-center justify-between gap-2.5">
-                                      <span className="text-neutral-400 font-medium">Total Attempts</span>
-                                      <span className="font-bold text-[#D5FF38]">
-                                        {stats.totalAttempts}
-                                      </span>
-                                    </div>
                                   </div>
                                 </div>
                               </div>
@@ -1143,8 +1168,8 @@ export default function PlacementPrepModal({
                                       >
                                         <option value="all" className="dark:bg-[#121318] dark:text-white">Status</option>
                                         <option value="solved" className="dark:bg-[#121318] dark:text-white">Solved</option>
-                                        <option value="attempted" className="dark:bg-[#121318] dark:text-white">Attempted</option>
-                                        <option value="unattempted" className="dark:bg-[#121318] dark:text-white">Unattempted</option>
+                                        <option value="attempted" className="dark:bg-[#121318] dark:text-white">Started</option>
+                                        <option value="unattempted" className="dark:bg-[#121318] dark:text-white">Not Started</option>
                                       </select>
 
                                       {/* Sort By Dropdown */}
@@ -1195,30 +1220,25 @@ export default function PlacementPrepModal({
                                           >
                                             {item.name}
                                           </h4>
-                                          <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                                            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                                              <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
-                                              {item.questionCount} Questions
-                                            </span>
-                                            <span className="text-[11px] font-medium text-slate-400 dark:text-neutral-400 flex items-center gap-1">
-                                              <Clock className="w-3 h-3 text-slate-400 dark:text-neutral-400" />
-                                              — {item.attemptedCount} attempted
-                                            </span>
-                                            {item.isSolved ? (
-                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-[#131C18] text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-[#274636] flex items-center gap-1">
-                                                <Check className="w-2.5 h-2.5 stroke-[3]" /> Solved
-                                              </span>
-                                            ) : item.isAttempted ? (
-                                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-lime-100 dark:bg-[#181B21] text-[#121418] dark:text-[#D5FF38] border border-lime-300 dark:border-[#D5FF38] flex items-center gap-1">
-                                                {item.solvedCount}/{item.questionCount} Solved
-                                              </span>
-                                            ) : null}
-                                            {!hasPlacementAccess ? (
-                                              <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-[#1F1A12] text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-[#4D3B18] flex items-center">
-                                                3 Free Questions
-                                              </span>
-                                            ) : null}
-                                          </div>
+                                          {(item.questionCount > 0 || item.isSolved || item.isAttempted) && (
+                                            <div className="flex items-center gap-3 mt-1.5 flex-wrap">
+                                              {item.questionCount > 0 && (
+                                                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                                  <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                                  {item.questionCount} Questions
+                                                </span>
+                                              )}
+                                              {item.isSolved ? (
+                                                <span className="text-[10px] font-black uppercase tracking-wide text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                                  <Check className="w-2.5 h-2.5 stroke-[3]" /> Solved
+                                                </span>
+                                              ) : item.isAttempted ? (
+                                                <span className="text-[10px] font-black uppercase tracking-wide text-emerald-600 dark:text-emerald-400 flex items-center">
+                                                  {item.solvedCount}/{item.questionCount} Solved
+                                                </span>
+                                              ) : null}
+                                            </div>
+                                          )}
                                         </div>
 
                                         <div className="flex items-center gap-2.5 shrink-0">
@@ -1353,7 +1373,7 @@ export default function PlacementPrepModal({
                               <div className="flex items-center gap-2">
                                 <span>Question {currentIndex + 1} of {totalQuestions}</span>
                                 {!hasPlacementAccess && (
-                                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 dark:bg-[#1F1A12] text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-[#4D3B18] flex items-center">
+                                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center">
                                     3 Free Questions
                                   </span>
                                 )}

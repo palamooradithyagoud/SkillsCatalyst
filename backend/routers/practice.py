@@ -194,6 +194,52 @@ def get_company_questions(
     }
 
 
+@router.get("/aptitude-topic-counts")
+def get_aptitude_topic_counts():
+    """Return active question counts per aptitude topic via service-role Supabase."""
+    try:
+        sb = get_supabase()
+        if sb is None:
+            return {"counts": {}, "by_topic_id": {}}
+
+        res = (
+            sb.table("topics")
+            .select("id,name,questions(count)")
+            .eq("is_active", True)
+            .eq("questions.is_active", True)
+            .range(0, 999)
+            .execute()
+        )
+        rows = getattr(res, "data", None) or []
+        counts: dict[str, int] = {}
+        by_topic_id: dict[str, int] = {}
+
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = row.get("name")
+            topic_id = row.get("id")
+            q_rel = row.get("questions")
+            q_count = 0
+            if isinstance(q_rel, list) and q_rel:
+                first = q_rel[0]
+                if isinstance(first, dict):
+                    q_count = int(first.get("count") or 0)
+            elif isinstance(q_rel, dict):
+                q_count = int(q_rel.get("count") or 0)
+            elif isinstance(q_rel, (int, float)):
+                q_count = int(q_rel)
+
+            if name:
+                counts[str(name)] = q_count
+            if topic_id:
+                by_topic_id[str(topic_id)] = q_count
+
+        return {"counts": counts, "by_topic_id": by_topic_id}
+    except Exception:
+        return {"counts": {}, "by_topic_id": {}}
+
+
 @router.get(
     "/aptitude/{topic_slug}",
 )

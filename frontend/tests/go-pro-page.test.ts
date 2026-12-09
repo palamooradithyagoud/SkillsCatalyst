@@ -48,6 +48,13 @@ describe("Dedicated /pro Go PRO Page & Navigation Flow", () => {
       !metricSrc.includes("<PricingModal") && metricSrc.includes('router.push("/pro")'),
       "MetricCards Buy PRO trigger must route to /pro instead of mounting PricingModal"
     );
+    const trendingSection = metricSrc.slice(metricSrc.indexOf("Trending Skills"));
+    assert.ok(
+      !trendingSection.includes("#7c3aed") &&
+        !trendingSection.includes("purple-") &&
+        !trendingSection.includes("group-hover:text-"),
+      "Trending Skills section must not apply purple accents or change text color on hover"
+    );
     assert.ok(proSrc.includes("createPaymentOrder") && proSrc.includes("validateCoupon"), "/pro must preserve real PhonePe checkout and coupon validation");
     assert.ok(proSrc.includes("useReducedMotion"), "/pro must honor prefers-reduced-motion");
     assert.ok(!proSrc.includes("SkillsCatalystLogo") && !proSrc.includes("logo_black_v2") && !proSrc.includes("logo_white_v2"), "/pro must not render SkillsCatalyst logo images");
