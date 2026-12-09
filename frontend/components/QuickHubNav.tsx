@@ -228,7 +228,7 @@ export default function QuickHubNav() {
 
               {/* Option B: Aptitude */}
               <Link
-                href="/career?prep=aptitude#placement-prep"
+                href="/career/aptitude"
                 className="group/item flex flex-col items-center justify-center p-1 rounded-[14px] active:scale-95 transition-transform"
               >
                 <div className="w-[54px] h-[54px] xs:w-[60px] xs:h-[60px] rounded-full bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center p-1 transition-transform duration-300 group-hover/item:scale-108">
@@ -297,7 +297,7 @@ export default function QuickHubNav() {
             <div className="grid grid-cols-2 gap-1 items-center h-full min-h-[104px] xs:min-h-[114px]">
               {/* Option A: Reasoning */}
               <Link
-                href="/career?prep=reasoning#placement-prep"
+                href="/career/reasoning"
                 className="group/item flex flex-col items-center justify-center p-1 rounded-[14px] active:scale-95 transition-transform"
               >
                 <div className="w-[54px] h-[54px] xs:w-[60px] xs:h-[60px] rounded-full bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center p-1 transition-transform duration-300 group-hover/item:scale-108">
@@ -317,7 +317,7 @@ export default function QuickHubNav() {
 
               {/* Option B: Verbal Ability */}
               <Link
-                href="/career?prep=verbal#placement-prep"
+                href="/career/verbal-ability"
                 className="group/item flex flex-col items-center justify-center p-1 rounded-[14px] active:scale-95 transition-transform"
               >
                 <div className="w-[54px] h-[54px] xs:w-[60px] xs:h-[60px] rounded-full bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center p-1 transition-transform duration-300 group-hover/item:scale-108">

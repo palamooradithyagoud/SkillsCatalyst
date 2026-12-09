@@ -194,19 +194,19 @@ export default function Sidebar() {
     {
       id: "aptitude",
       title: "Aptitude",
-      href: "/career?prep=aptitude",
+      href: "/career/aptitude",
       icon: Calculator,
     },
     {
       id: "reasoning",
       title: "Reasoning",
-      href: "/career?prep=reasoning",
+      href: "/career/reasoning",
       icon: BrainCircuit,
     },
     {
       id: "verbal-ability",
       title: "Verbal Ability",
-      href: "/career?prep=verbal",
+      href: "/career/verbal-ability",
       icon: Languages,
     },
     {
@@ -284,13 +284,13 @@ export default function Sidebar() {
       return pathname.startsWith("/career/resume");
     }
     if (item.id === "aptitude") {
-      return pathname === "/career" && currentCareerPrep.toLowerCase().includes("aptitude");
+      return pathname.startsWith("/career/aptitude") || (pathname === "/career" && currentCareerPrep.toLowerCase().includes("aptitude"));
     }
     if (item.id === "reasoning") {
-      return pathname === "/career" && currentCareerPrep.toLowerCase().includes("reason");
+      return pathname.startsWith("/career/reasoning") || (pathname === "/career" && currentCareerPrep.toLowerCase().includes("reason"));
     }
     if (item.id === "verbal-ability") {
-      return pathname === "/career" && currentCareerPrep.toLowerCase().includes("verbal");
+      return pathname.startsWith("/career/verbal-ability") || (pathname === "/career" && currentCareerPrep.toLowerCase().includes("verbal"));
     }
     if (item.id === "ai-interviews") {
       return pathname === "/career" && currentCareerPrep.toLowerCase().includes("interview");

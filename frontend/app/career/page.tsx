@@ -30,7 +30,7 @@ export default function CareerPage() {
     setSelectedPrepCategory(null);
   };
 
-  // Support direct modal launch via ?prep= query param (e.g. from Sidebar or QuickHubNav)
+  // Support direct redirect from legacy ?prep= query params to dedicated section routes
   useEffect(() => {
     const handlePrepParam = (prepVal?: string | null) => {
       if (typeof window === "undefined") return;
@@ -39,11 +39,11 @@ export default function CareerPage() {
       if (prep) {
         const lower = prep.toLowerCase();
         if (lower.includes("reason")) {
-          handleOpenPlacementPrep("Logical Reasoning");
+          router.replace("/career/reasoning");
         } else if (lower.includes("verbal")) {
-          handleOpenPlacementPrep("Verbal Ability");
+          router.replace("/career/verbal-ability");
         } else if (lower.includes("quant") || lower.includes("aptitude")) {
-          handleOpenPlacementPrep("Quantitative Aptitude");
+          router.replace("/career/aptitude");
         } else if (lower.includes("interview")) {
           const el = document.getElementById("ai-interviews");
           if (el) {
@@ -67,7 +67,7 @@ export default function CareerPage() {
       window.removeEventListener("career-prep-change", onCustomChange);
       window.removeEventListener("popstate", onPopState);
     };
-  }, []);
+  }, [router]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 pb-24 md:pb-12 pt-0 sm:pt-2">

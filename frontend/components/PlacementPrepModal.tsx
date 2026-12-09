@@ -144,6 +144,7 @@ interface PlacementPrepModalProps {
   onClose: () => void;
   initialCategory?: PrepCategory | null;
   hasPlacementAccessOverride?: boolean;
+  embedded?: boolean;
 }
 
 const PLACEMENT_PREP_DATA = {
@@ -323,6 +324,7 @@ export default function PlacementPrepModal({
   onClose,
   initialCategory = null,
   hasPlacementAccessOverride,
+  embedded = false,
 }: PlacementPrepModalProps) {
   const { canAccess } = useSubscription();
   const { openPricingModal } = usePricingModal();
@@ -364,6 +366,11 @@ export default function PlacementPrepModal({
   const [practiceViewMode, setPracticeViewMode] = useState<"card" | "sheet">("card");
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
   const [mobileGridOpen, setMobileGridOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    setSelectedTopic(null);
+    setQuizFinished(false);
+  }, [initialCategory]);
 
   // Per-Question Stopwatch (Unlimited timer - counts up time spent on current question)
   const [questionTimerSeconds, setQuestionTimerSeconds] = useState<number>(0);
@@ -917,21 +924,12 @@ export default function PlacementPrepModal({
     setQuizFinished(false);
   };
 
-  const modalContent = (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] bg-white dark:bg-black select-none overflow-hidden flex flex-col shadow-2xl">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{ duration: 0.2 }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={selectedTopic ? `${selectedTopic} Practice Quiz` : "Placement Prep Quiz Catalog"}
-          className="bg-white dark:bg-black w-full h-full flex flex-col overflow-hidden"
-        >
-          {/* Sleek Floating Close Button for Main View */}
-          {!selectedTopic && (
+  const renderAsEmbeddedPage = Boolean(embedded && !selectedTopic);
+
+  const innerContent = (
+    <>
+          {/* Sleek Floating Close Button for Modal Main View */}
+          {!selectedTopic && !renderAsEmbeddedPage && (
             <button
               onClick={onClose}
               className="fixed top-4 right-4 sm:top-5 sm:right-6 z-50 px-3.5 py-1.5 rounded-xl bg-[#181B21] hover:bg-[#22262E] text-white text-xs font-black transition-all border border-[#2C313C] cursor-pointer flex items-center gap-1.5 active:scale-95"
@@ -993,7 +991,7 @@ export default function PlacementPrepModal({
                 )}
 
                 <button
-                  onClick={onClose}
+                  onClick={embedded ? () => setSelectedTopic(null) : onClose}
                   className="p-1.5 sm:px-3.5 sm:py-1.5 rounded-lg bg-slate-900 dark:bg-[#181B21] hover:bg-slate-800 dark:hover:bg-[#22262E] text-white text-xs font-extrabold transition-all border border-slate-800 dark:border-[#2C313C] cursor-pointer flex items-center gap-1 active:scale-95"
                   aria-label="Close modal"
                 >
@@ -1010,7 +1008,13 @@ export default function PlacementPrepModal({
               {!selectedTopic && (
                 <>
                   {/* Content Body */}
-                  <div className="p-4 sm:p-6 md:p-8 pt-5 sm:pt-6 overflow-y-auto flex-1 space-y-6 bg-[#f4f6f3] dark:bg-black">
+                  <div
+                    className={
+                      renderAsEmbeddedPage
+                        ? "w-full space-y-6 pb-20 md:pb-10"
+                        : "p-4 sm:p-6 md:p-8 pt-5 sm:pt-6 overflow-y-auto flex-1 space-y-6 bg-[#f4f6f3] dark:bg-black"
+                    }
+                  >
                     {activeTab === "aptitude" && (
                       <div className="max-w-5xl mx-auto w-full space-y-6">
                         {filteredAptitudeSections.map((section, idx) => {
@@ -2246,12 +2250,37 @@ export default function PlacementPrepModal({
             </div>
           )}
             </>
+    </>
+  );
+
+  if (!isOpen || !mounted) return null;
+
+  if (renderAsEmbeddedPage) {
+    return (
+      <div className="w-full select-none flex flex-col">
+        {innerContent}
+      </div>
+    );
+  }
+
+  const modalContent = (
+    <AnimatePresence>
+      <div className="fixed inset-0 z-[9999] bg-white dark:bg-black select-none overflow-hidden flex flex-col shadow-2xl">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.98 }}
+          transition={{ duration: 0.2 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedTopic ? `${selectedTopic} Practice Quiz` : "Placement Prep Quiz Catalog"}
+          className="bg-white dark:bg-black w-full h-full flex flex-col overflow-hidden"
+        >
+          {innerContent}
         </motion.div>
       </div>
     </AnimatePresence>
   );
-
-  if (!isOpen || !mounted) return null;
 
   return createPortal(modalContent, document.body);
 }
