@@ -1143,45 +1143,150 @@
   border-bottom-left-radius: 34px;
 }
 
-/* ── Grand Fullscreen Hero Section (Video flows behind top navbar) ── */
+/* ── Grand Fullscreen Hero Section (Acid Lime Gradient + Black Showcase) ── */
 .scDesktopHeroCard {
   position: relative;
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  margin: 0 0 2.5rem 0;
-  border-radius: 0 0 32px 32px;
+  margin: 0;
+  border-radius: 0;
   border: none;
   background-color: #000000;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: calc(7rem + env(safe-area-inset-top, 0px)) 2rem calc(3.5rem + env(safe-area-inset-bottom, 0px)) 2rem;
-  box-shadow: 0 35px 90px -20px rgba(0, 0, 0, 0.95);
+  justify-content: flex-end;
+  padding: calc(4.5rem + env(safe-area-inset-top, 0px)) 1.5rem calc(clamp(1.25rem, 3.2vh, 2.5rem) + env(safe-area-inset-bottom, 0px)) 1.5rem;
+  box-shadow: none;
   box-sizing: border-box;
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 1024px) {
   .scDesktopHeroCard {
-    padding-top: calc(8rem + env(safe-area-inset-top, 0px));
+    padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(clamp(1.35rem, 3.4vh, 2.75rem) + env(safe-area-inset-bottom, 0px));
   }
 }
 
-@media (min-width: 1440px) {
-  .scDesktopHeroCard {
-    padding-top: calc(8.5rem + env(safe-area-inset-top, 0px));
-  }
+/* Layered Radial Acid Lime & Black Atmospheric Aurora */
+.scHeroAcidLimeAtmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(36% 36% at 50% 42%, rgba(213, 255, 56, 0.72) 0%, rgba(196, 250, 42, 0.38) 38%, rgba(114, 168, 12, 0.14) 68%, rgba(0, 0, 0, 0) 100%),
+    radial-gradient(46% 38% at 22% 28%, rgba(213, 255, 56, 0.24) 0%, rgba(114, 166, 12, 0.09) 48%, rgba(0, 0, 0, 0) 80%),
+    radial-gradient(46% 38% at 78% 26%, rgba(213, 255, 56, 0.26) 0%, rgba(112, 162, 12, 0.09) 46%, rgba(0, 0, 0, 0) 78%),
+    linear-gradient(122deg, rgba(0, 0, 0, 0) 16%, rgba(213, 255, 56, 0.22) 45%, rgba(232, 255, 118, 0.24) 52%, rgba(0, 0, 0, 0) 76%),
+    linear-gradient(180deg, #000000 0%, #091003 34%, #020301 76%, #000000 100%);
 }
 
-/* Radial Gradient Background Pattern (Replacing Penguin Wallpaper) */
+/* Frosted Translucent Glass Panel Behind Center Phone */
+.scHeroGlassAura {
+  width: min(760px, 92vw);
+  height: 100%;
+  border-radius: 36px 36px 0 0;
+  background: linear-gradient(
+    180deg,
+    rgba(213, 255, 56, 0.09) 0%,
+    rgba(255, 255, 255, 0.03) 42%,
+    rgba(0, 0, 0, 0) 92%
+  );
+  border: 1px solid rgba(213, 255, 56, 0.22);
+  border-bottom: none;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(213, 255, 56, 0.28);
+}
+
+/* Sleek Dark Metallic Phone Bezel */
+.scHeroPhoneFrame {
+  background: linear-gradient(180deg, #272B22 0%, #141711 28%, #0C0D0A 100%);
+  border: 1px solid rgba(213, 255, 56, 0.26);
+  border-bottom: none;
+  box-shadow:
+    0 32px 84px rgba(0, 0, 0, 0.92),
+    0 0 68px rgba(213, 255, 56, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+/* Obsidian-Glass Pop-In Cards Matching Image 2 Aesthetics */
+.scHeroFloatingCard {
+  background: linear-gradient(
+    150deg,
+    rgba(26, 30, 21, 0.94) 0%,
+    rgba(13, 15, 11, 0.95) 68%,
+    rgba(9, 10, 8, 0.98) 100%
+  );
+  border: 1px solid rgba(213, 255, 56, 0.28);
+  box-shadow:
+    0 22px 46px -10px rgba(0, 0, 0, 0.85),
+    0 0 28px rgba(213, 255, 56, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.scHeroFloatingCard:hover {
+  border-color: rgba(213, 255, 56, 0.65);
+  box-shadow:
+    0 26px 54px -10px rgba(0, 0, 0, 0.92),
+    0 0 36px rgba(213, 255, 56, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.scHeroFloatingStrip {
+  background: linear-gradient(
+    135deg,
+    rgba(28, 33, 22, 0.96) 0%,
+    rgba(14, 17, 11, 0.96) 100%
+  );
+  border: 1px solid rgba(213, 255, 56, 0.34);
+  box-shadow:
+    0 20px 44px -8px rgba(0, 0, 0, 0.88),
+    0 0 26px rgba(213, 255, 56, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.scHeroFloatingStrip:hover {
+  border-color: rgba(213, 255, 56, 0.72);
+  box-shadow:
+    0 24px 50px -8px rgba(0, 0, 0, 0.94),
+    0 0 34px rgba(213, 255, 56, 0.28);
+}
+
+/* Smooth Black Gradient Mist Covering Base of Phone Silhouette */
+.scHeroBottomWash {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40%;
+  z-index: 25;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(6, 8, 4, 0.72) 34%,
+    rgba(0, 0, 0, 0.96) 68%,
+    #000000 100%
+  );
+}
+
+/* Radial Gradient Background Pattern (Acid Lime & Black fallback utility) */
 .scDesktopHeroWallpaper {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(125% 125% at 50% 10%, #000 40%, #63e 100%);
+  background: radial-gradient(125% 125% at 50% 10%, #000000 40%, #3d5209 100%);
   overflow: hidden;
 }
 
@@ -1195,44 +1300,46 @@
   -webkit-mask-image: linear-gradient(to bottom, black 50%, rgba(0, 0, 0, 0.8) 75%, transparent 100%);
 }
 
-/* Hero Central Typography & Actions */
+/* Hero Foreground Bottom Typography & Actions */
 .scDesktopHeroContent {
   position: relative;
-  z-index: 10;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   text-align: center;
   max-width: 960px;
   width: 100%;
-  flex: 1;
-  margin: auto 0;
+  margin: 0 auto;
 }
 
-.scPillBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 1.15rem;
-  border-radius: 9999px;
-  background: rgba(139, 92, 246, 0.15);
-  border: 1px solid rgba(168, 85, 247, 0.35);
-  color: #d8b4fe;
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 0 25px rgba(168, 85, 247, 0.25);
+.scHeroBottomLockup {
+  margin-top: clamp(-6.75rem, -11vh, -5.25rem);
+}
+
+@media (min-width: 640px) {
+  .scHeroBottomLockup {
+    margin-top: clamp(-8.5rem, -12.5vh, -6.5rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .scHeroBottomLockup {
+    margin-top: clamp(-9.25rem, -14vh, -7.25rem);
+  }
 }
 
 .scHeadline {
-  font-size: clamp(2.8rem, 5.2vw, 4.85rem);
+  font-size: clamp(2.05rem, min(4.6vw, 6.2vh), 4.25rem);
   font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  margin: 0 0 1.25rem 0;
+  line-height: 1.01;
+  letter-spacing: -0.04em;
+  margin: 0 0 0.55rem 0;
+}
+
+.scHeroStageHeadline {
+  text-shadow: 0 10px 36px rgba(0, 0, 0, 0.88);
 }
 
 .scHeadlineWhite {
@@ -1264,8 +1371,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.25rem;
-  margin-top: 2rem;
+  gap: 1rem;
+  margin-top: 0.25rem;
   margin-bottom: 0;
 }
 
@@ -1273,8 +1380,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.95rem 2.25rem;
-  font-size: 1.05rem;
+  padding: 0.85rem 2rem;
+  font-size: 0.98rem;
   font-weight: 800;
   color: #000000;
   background-color: #d5ff38;
@@ -1302,8 +1409,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.95rem 2.25rem;
-  font-size: 1.05rem;
+  padding: 0.85rem 2rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: #ffffff;
   border-radius: 9999px;
@@ -2200,11 +2307,11 @@
     margin: 0 !important;
     border-radius: 0 !important;
     border: none !important;
-    padding: calc(4.85rem + env(safe-area-inset-top, 0px)) 1.25rem calc(2.5rem + env(safe-area-inset-bottom, 0px)) 1.25rem !important;
+    padding: calc(4.6rem + env(safe-area-inset-top, 0px)) 0.75rem calc(2rem + env(safe-area-inset-bottom, 0px)) 0.75rem !important;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: center !important;
+    justify-content: flex-end !important;
     align-items: center !important;
     background: #000000 !important;
     overflow: hidden !important;
@@ -2216,34 +2323,34 @@
 
   .scDesktopHeroContent {
     width: 100% !important;
-    max-width: 380px !important;
-    margin: auto 0 !important;
+    max-width: 390px !important;
+    margin: -4.75rem auto 0 auto !important;
     padding: 0 !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    justify-content: center !important;
+    justify-content: flex-end !important;
     text-align: center !important;
-    flex: 1 !important;
+    flex: 0 0 auto !important;
   }
 
   .scHeadline {
-    font-size: clamp(1.85rem, 7.2vw, 2.35rem) !important;
-    line-height: 1.18 !important;
-    letter-spacing: -0.03em !important;
+    font-size: clamp(1.9rem, 7.6vw, 2.45rem) !important;
+    line-height: 1.06 !important;
+    letter-spacing: -0.035em !important;
     font-weight: 900 !important;
-    margin-bottom: 1.25rem !important;
+    margin-bottom: 0.6rem !important;
     word-break: normal !important;
     hyphens: none !important;
     text-align: center !important;
   }
 
   .scHeroSubtitle {
-    color: #D1CDD8 !important;
-    font-size: clamp(0.92rem, 3.8vw, 1.02rem) !important;
-    line-height: 1.5 !important;
-    max-width: 310px !important;
-    margin: 0 auto 2.25rem auto !important;
+    color: #C6D0BE !important;
+    font-size: clamp(0.84rem, 3.3vw, 0.96rem) !important;
+    line-height: 1.45 !important;
+    max-width: 315px !important;
+    margin: 0 auto 1.15rem auto !important;
     text-align: center !important;
     font-weight: 400 !important;
     padding: 0 0.5rem !important;

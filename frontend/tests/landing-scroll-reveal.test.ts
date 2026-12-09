@@ -330,4 +330,39 @@ describe("Landing page smooth scroll reveal system", () => {
       assert.ok(fs.existsSync(publicPath), `Missing roadmap showcase asset: ${publicPath}`);
     }
   });
+
+  it("mounts LandingHeroStage with rising mobile dashboard phone, left/right pop-in feature cards, and acid lime on black atmosphere", () => {
+    const heroSrc = readLandingFile("components/landing/SkillsCatalystDesktopHero.tsx");
+    const stageSrc = readLandingFile("components/landing/LandingHeroStage.tsx");
+    const cssSrc = readLandingFile("app/skills-landing.css");
+
+    assert.ok(
+      heroSrc.includes("<LandingHeroStage") &&
+        heroSrc.includes("scHeroAcidLimeAtmosphere") &&
+        heroSrc.includes("scHeroBottomWash"),
+      "SkillsCatalystDesktopHero must render LandingHeroStage over acid-lime atmosphere with bottom wash"
+    );
+    assert.ok(
+      stageSrc.includes("/images/landing/mobile-dashboard-hero.jpg") &&
+        stageSrc.includes("Hackathons") &&
+        stageSrc.includes("Scholarships") &&
+        stageSrc.includes("Interview Preparation"),
+      "LandingHeroStage must showcase the mobile dashboard inside the phone alongside Hackathons, Scholarships, and Interview Preparation cards"
+    );
+    assert.ok(
+      stageSrc.includes("y: 165") &&
+        stageSrc.includes("x: -165") &&
+        stageSrc.includes("x: 165"),
+      "LandingHeroStage must animate the phone rising from bottom and feature cards popping from left and right"
+    );
+    assert.ok(
+      cssSrc.includes(".scHeroAcidLimeAtmosphere") &&
+        cssSrc.includes("rgba(213, 255, 56") &&
+        !cssSrc.includes("rgba(168, 85, 247, 0.25);"),
+      "Hero backdrop must use Acid Lime gradients on pure black instead of purple/violet glow"
+    );
+
+    const mobileDashAsset = path.join(FRONTEND_DIR, "public", "images", "landing", "mobile-dashboard-hero.jpg");
+    assert.ok(fs.existsSync(mobileDashAsset), `Missing mobile dashboard hero image on disk: ${mobileDashAsset}`);
+  });
 });

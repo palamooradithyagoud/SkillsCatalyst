@@ -13,6 +13,7 @@ import {
   useReducedMotion,
 } from "framer-motion";
 import LandingPricingModal, { LandingPricingTier } from "./LandingPricingModal";
+import LandingHeroStage from "./LandingHeroStage";
 import VerticalArcFlowSection from "./VerticalArcFlowSection";
 import LiveEventsShowcaseSection from "./LiveEventsShowcaseSection";
 import TechStoriesShowcaseSection from "./TechStoriesShowcaseSection";
@@ -51,7 +52,6 @@ import LandingKineticMobileNav from "./LandingKineticMobileNav";
 export default function SkillsCatalystDesktopHero() {
   const router = useRouter();
   const heroRef = React.useRef<HTMLElement>(null);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
   const shouldReduceMotion = useReducedMotion();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -67,17 +67,11 @@ export default function SkillsCatalystDesktopHero() {
     damping: 26,
     mass: 0.25,
   });
-  const heroVideoScale = useTransform(smoothHeroProgress, [0, 1], [1, 1.07]);
-  const heroVideoOpacity = useTransform(smoothHeroProgress, [0, 0.95], [1, 0.35]);
-  const heroContentY = useTransform(smoothHeroProgress, [0, 1], [0, -44]);
-  const heroContentScale = useTransform(smoothHeroProgress, [0, 0.95], [1, 0.965]);
-  const heroContentOpacity = useTransform(smoothHeroProgress, [0, 0.72], [1, 0.15]);
-
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.play().catch(() => {});
-    }
-  }, []);
+  const heroAuraScale = useTransform(smoothHeroProgress, [0, 1], [1, 1.1]);
+  const heroAuraOpacity = useTransform(smoothHeroProgress, [0, 0.92], [1, 0.28]);
+  const heroContentY = useTransform(smoothHeroProgress, [0, 1], [0, -34]);
+  const heroContentScale = useTransform(smoothHeroProgress, [0, 0.95], [1, 0.97]);
+  const heroContentOpacity = useTransform(smoothHeroProgress, [0, 0.78], [1, 0.16]);
 
   useEffect(() => {
     let rafPending = false;
@@ -364,59 +358,57 @@ export default function SkillsCatalystDesktopHero() {
         onNavigateToPricing={() => router.push("/pricing")}
       />
 
-      {/* ── Grand Framed Hero Section with Looping Video Background Extending Behind Navbar ── */}
+      {/* ── Grand Acid-Lime & Black Hero Section with Rising Phone & Pop-In Feature Cards ── */}
       <section ref={heroRef} className="scDesktopHeroCard">
-          {/* Looping Fullscreen Cinematic Video Background */}
+          {/* Atmospheric Acid Lime Radial Aurora & Obsidian Black Backdrop */}
           <motion.div
-            className="absolute inset-0 w-full h-full z-0 pointer-events-none will-change-transform"
-            style={shouldReduceMotion ? undefined : { scale: heroVideoScale, opacity: heroVideoOpacity }}
-          >
-            <video
-              ref={videoRef}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="auto"
-              className="w-full h-full object-cover"
-            >
-              <source
-                src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4"
-                type="video/mp4"
-              />
-            </video>
-          </motion.div>
+            aria-hidden="true"
+            className="scHeroAcidLimeAtmosphere pointer-events-none will-change-transform"
+            style={
+              shouldReduceMotion
+                ? undefined
+                : { scale: heroAuraScale, opacity: heroAuraOpacity }
+            }
+          />
 
-          {/* Hero Central Typography & Actions */}
+          {/* Interactive Phone Rise + Left/Right Floating Feature Cards */}
+          <LandingHeroStage
+            shouldReduceMotion={Boolean(shouldReduceMotion)}
+            heroScrollProgress={smoothHeroProgress}
+          />
+
+          {/* Smooth Gradient Mist Overlapping Bottom Edge of Phone */}
+          <div aria-hidden="true" className="scHeroBottomWash" />
+
+          {/* Hero Bottom Foreground Typography & Actions */}
           <motion.div
-            className="scDesktopHeroContent will-change-transform"
-            style={shouldReduceMotion ? undefined : { y: heroContentY, scale: heroContentScale, opacity: heroContentOpacity }}
+            className="scDesktopHeroContent scHeroBottomLockup will-change-transform"
+            style={
+              shouldReduceMotion
+                ? undefined
+                : {
+                    y: heroContentY,
+                    scale: heroContentScale,
+                    opacity: heroContentOpacity,
+                  }
+            }
           >
-            {/* Giant Bold Headline with Fade-Rise Animation */}
-            <h1 className="scHeadline animate-fade-rise">
-              <span className="block text-white" style={{ color: "#FFFFFF" }}>
-                India&apos;s <span className="whitespace-nowrap">Next-Generation</span>
+            {/* Giant Bold Editorial Display Headline */}
+            <h1 className="scHeadline scHeroStageHeadline animate-fade-rise">
+              <span className="block text-white">
+                India&apos;s Next-Gen AI
               </span>
-              <span className="block mt-1 sm:mt-2 text-white" style={{ color: "#FFFFFF" }}>
-                <span className="whitespace-nowrap">AI-Powered</span> Career
-              </span>
-              <span
-                className="block mt-1 sm:mt-2 font-black text-[#d5ff38]"
-                style={{ color: "#d5ff38" }}
-              >
-                Platform
+              <span className="block bg-gradient-to-r from-[#ebff7a] via-[#d5ff38] to-[#b5f214] bg-clip-text text-transparent">
+                Career Platform
               </span>
             </h1>
 
-            {/* Hero Subtitle with Fade-Rise Delay */}
-            <p
-              className="scHeroSubtitle animate-fade-rise-delay text-sm sm:text-base md:text-lg max-w-2xl mx-auto font-normal leading-relaxed mb-8 px-4"
-              style={{ color: "#D1CDD8" }}
-            >
+            {/* Concise Hero Subtitle */}
+            <p className="scHeroSubtitle animate-fade-rise-delay text-xs sm:text-base md:text-[17px] max-w-xl mx-auto font-normal leading-relaxed mb-4 sm:mb-6 px-4 text-[#C6D0BE]">
               One platform. Every opportunity. Your entire career journey.
             </p>
 
-            {/* CTA Row with Fade-Rise Delay 2 & Liquid Glass Styling */}
+            {/* Primary & Secondary Action Pills */}
             <div className="scCTARow animate-fade-rise-delay-2 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <button
                 id="desktop-hero-start-learning"
