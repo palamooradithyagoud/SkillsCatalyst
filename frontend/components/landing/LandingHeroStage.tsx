@@ -60,7 +60,7 @@ export default function LandingHeroStage({
       {/* ── Frosted Glass Containment Frame Behind Phone ── */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-[22%] bottom-[10%] flex justify-center z-0"
+        className="pointer-events-none absolute inset-x-0 top-[15%] sm:top-[17%] bottom-[10%] flex justify-center z-0"
       >
         <motion.div
           initial={shouldReduceMotion ? false : { opacity: 0, y: 56, scale: 0.95 }}
@@ -82,7 +82,7 @@ export default function LandingHeroStage({
               ? undefined
               : { x: leftCardsScrollX, y: cardsScrollY }
           }
-          className="absolute top-[1%] sm:top-[5%] -left-[72px] sm:-left-[184px] md:-left-[220px] lg:-left-[244px] z-10 pointer-events-auto"
+          className="absolute -top-[4%] sm:top-[2%] -left-[60px] sm:-left-[184px] md:-left-[220px] lg:-left-[244px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={
@@ -170,7 +170,7 @@ export default function LandingHeroStage({
               ? undefined
               : { x: leftCardsScrollX, y: cardsScrollY }
           }
-          className="absolute top-[46%] sm:top-[49%] -left-[68px] sm:-left-[136px] md:-left-[156px] lg:-left-[174px] z-30 pointer-events-auto"
+          className="absolute top-[42%] sm:top-[44%] -left-[60px] sm:-left-[136px] md:-left-[156px] lg:-left-[174px] z-30 pointer-events-auto"
         >
           <motion.div
             initial={
@@ -223,11 +223,11 @@ export default function LandingHeroStage({
         </motion.div>
 
         {/* ════════════════════════════════════════════════════════════════
-            CENTER SMARTPHONE MOCKUP (Rises Cleanly From Bottom Like Onefin)
+            CENTER SMARTPHONE MOCKUP (Raised Higher Up Toward Navbar + Image 2)
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
           style={shouldReduceMotion ? undefined : { y: phoneParallaxY }}
-          className="relative z-20 w-full"
+          className="relative z-20 w-full -mt-7 sm:-mt-11 lg:-mt-14"
         >
           <motion.div
             data-testid="hero-phone-mockup"
@@ -241,7 +241,7 @@ export default function LandingHeroStage({
             className="scHeroPhoneFrame relative w-full rounded-t-[36px] sm:rounded-t-[44px] lg:rounded-t-[48px] p-[6px] sm:p-[8px] pb-0 overflow-hidden"
           >
             {/* Inner OLED Bezel */}
-            <div className="relative w-full h-[clamp(295px,41vh,340px)] sm:h-[clamp(335px,49vh,470px)] rounded-t-[30px] sm:rounded-t-[37px] lg:rounded-t-[40px] bg-[#000000] overflow-hidden">
+            <div className="relative w-full h-[clamp(325px,46vh,375px)] sm:h-[clamp(375px,55vh,520px)] rounded-t-[30px] sm:rounded-t-[37px] lg:rounded-t-[40px] bg-[#000000] overflow-hidden">
               {/* Top Dynamic Island Pill */}
               <div className="pointer-events-none absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-full bg-[#090B07] border border-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.85)]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#D5FF38]" />
@@ -281,7 +281,7 @@ export default function LandingHeroStage({
               ? undefined
               : { x: rightCardsScrollX, y: cardsScrollY }
           }
-          className="hidden sm:block absolute top-[14%] md:top-[16%] -right-[118px] md:-right-[138px] lg:-right-[154px] z-10 pointer-events-auto"
+          className="hidden sm:block absolute top-[11%] md:top-[13%] -right-[118px] md:-right-[138px] lg:-right-[154px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={
@@ -335,7 +335,7 @@ export default function LandingHeroStage({
               ? undefined
               : { x: rightCardsScrollX, y: cardsScrollY }
           }
-          className="absolute top-[30%] sm:top-[23%] md:top-[24%] -right-[62px] sm:-right-[164px] md:-right-[194px] lg:-right-[218px] z-30 pointer-events-auto"
+          className="absolute top-[26%] sm:top-[20%] md:top-[21%] -right-[60px] sm:-right-[164px] md:-right-[194px] lg:-right-[218px] z-30 pointer-events-auto"
         >
           <motion.div
             initial={
