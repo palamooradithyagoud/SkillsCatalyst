@@ -17,26 +17,26 @@ interface LandingHeroStageProps {
 
 const ONEFIN_CARD_SPRING = {
   type: "spring" as const,
-  stiffness: 195,
-  damping: 20,
-  mass: 0.88,
-  delay: 0.08,
+  stiffness: 22,
+  damping: 12,
+  mass: 1.85,
+  delay: 0.16,
 };
 
 const ONEFIN_BEHIND_SPRING = {
   type: "spring" as const,
-  stiffness: 190,
-  damping: 20,
-  mass: 0.9,
-  delay: 0.1,
+  stiffness: 20,
+  damping: 12,
+  mass: 1.9,
+  delay: 0.22,
 };
 
 const ONEFIN_PHONE_SPRING = {
   type: "spring" as const,
-  stiffness: 210,
-  damping: 22,
-  mass: 0.9,
-  delay: 0.02,
+  stiffness: 26,
+  damping: 13,
+  mass: 1.8,
+  delay: 0.08,
 };
 
 const HOVER_TRANSITION = { duration: 0.22, ease: "easeOut" as const };
