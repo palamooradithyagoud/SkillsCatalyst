@@ -15,31 +15,47 @@ interface LandingHeroStageProps {
   heroScrollProgress: MotionValue<number>;
 }
 
+const BUTTER_EXPO_EASE = [0.24, 0.92, 0.28, 1] as const;
+const BUTTER_OPACITY_EASE = [0.22, 1, 0.36, 1] as const;
+
 const ONEFIN_CARD_SPRING = {
-  type: "spring" as const,
-  stiffness: 22,
-  damping: 12,
-  mass: 1.85,
-  delay: 0.16,
+  duration: 1.45,
+  ease: BUTTER_EXPO_EASE,
+  delay: 0.08,
+  opacity: { duration: 0.46, ease: BUTTER_OPACITY_EASE, delay: 0.08 },
 };
 
 const ONEFIN_BEHIND_SPRING = {
-  type: "spring" as const,
-  stiffness: 20,
-  damping: 12,
-  mass: 1.9,
-  delay: 0.22,
+  duration: 1.54,
+  ease: BUTTER_EXPO_EASE,
+  delay: 0.14,
+  opacity: { duration: 0.48, ease: BUTTER_OPACITY_EASE, delay: 0.14 },
 };
 
 const ONEFIN_PHONE_SPRING = {
-  type: "spring" as const,
-  stiffness: 26,
-  damping: 13,
-  mass: 1.8,
-  delay: 0.08,
+  duration: 1.36,
+  ease: BUTTER_EXPO_EASE,
+  delay: 0.03,
+  opacity: { duration: 0.42, ease: BUTTER_OPACITY_EASE, delay: 0.03 },
 };
 
-const HOVER_TRANSITION = { duration: 0.22, ease: "easeOut" as const };
+const HOVER_TRANSITION = {
+  type: "spring" as const,
+  stiffness: 280,
+  damping: 24,
+  mass: 0.65,
+};
+
+const GPU_LAYER_STYLE = {
+  willChange: "transform, opacity",
+  backfaceVisibility: "hidden" as const,
+  WebkitBackfaceVisibility: "hidden" as const,
+};
+
+const GPU_CARD_STYLE = {
+  ...GPU_LAYER_STYLE,
+  transformOrigin: "center center",
+};
 
 export default function LandingHeroStage({
   shouldReduceMotion,
@@ -66,7 +82,11 @@ export default function LandingHeroStage({
           initial={shouldReduceMotion ? false : { opacity: 0, y: 56, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={shouldReduceMotion ? { duration: 0.01 } : ONEFIN_PHONE_SPRING}
-          style={shouldReduceMotion ? undefined : { scale: glassAuraScale }}
+          style={
+            shouldReduceMotion
+              ? undefined
+              : { ...GPU_LAYER_STYLE, z: 0, scale: glassAuraScale }
+          }
           className="scHeroGlassAura"
         />
       </div>
@@ -80,7 +100,7 @@ export default function LandingHeroStage({
           style={
             shouldReduceMotion
               ? undefined
-              : { x: leftCardsScrollX, y: cardsScrollY }
+              : { ...GPU_LAYER_STYLE, z: 0, x: leftCardsScrollX, y: cardsScrollY }
           }
           className="absolute -top-[4%] sm:top-[2%] -left-[60px] sm:-left-[184px] md:-left-[220px] lg:-left-[244px] z-10 pointer-events-auto"
         >
@@ -99,7 +119,7 @@ export default function LandingHeroStage({
                 ? undefined
                 : { y: -5, rotate: -9, scale: 1.03, transition: HOVER_TRANSITION }
             }
-            style={{ transformOrigin: "center center" }}
+            style={GPU_CARD_STYLE}
           >
             <Link
               href="/explore?tab=events"
@@ -107,8 +127,7 @@ export default function LandingHeroStage({
               className="scHeroFloatingCard block w-[154px] sm:w-[232px] lg:w-[262px] rounded-[18px] sm:rounded-[24px] p-2.5 sm:p-3.5 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold tracking-tight text-white">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D5FF38] shrink-0" />
+                <span className="text-[11px] sm:text-xs font-bold tracking-tight text-white">
                   Hackathons
                 </span>
                 <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-[#D5FF38] text-[#080A06] text-[9px] sm:text-[10px] font-extrabold leading-none">
@@ -168,7 +187,7 @@ export default function LandingHeroStage({
           style={
             shouldReduceMotion
               ? undefined
-              : { x: leftCardsScrollX, y: cardsScrollY }
+              : { ...GPU_LAYER_STYLE, z: 0, x: leftCardsScrollX, y: cardsScrollY }
           }
           className="absolute top-[42%] sm:top-[44%] -left-[60px] sm:-left-[136px] md:-left-[156px] lg:-left-[174px] z-30 pointer-events-auto"
         >
@@ -187,7 +206,7 @@ export default function LandingHeroStage({
                 ? undefined
                 : { y: -5, rotate: 6, scale: 1.035, transition: HOVER_TRANSITION }
             }
-            style={{ transformOrigin: "center center" }}
+            style={GPU_CARD_STYLE}
           >
             <Link
               href="/explore?tab=scholarships"
@@ -226,7 +245,11 @@ export default function LandingHeroStage({
             CENTER SMARTPHONE MOCKUP (Raised Higher Up Toward Navbar + Image 2)
            ════════════════════════════════════════════════════════════════ */}
         <motion.div
-          style={shouldReduceMotion ? undefined : { y: phoneParallaxY }}
+          style={
+            shouldReduceMotion
+              ? undefined
+              : { ...GPU_LAYER_STYLE, z: 0, y: phoneParallaxY }
+          }
           className="relative z-20 w-full -mt-7 sm:-mt-11 lg:-mt-14"
         >
           <motion.div
@@ -238,13 +261,13 @@ export default function LandingHeroStage({
             transition={
               shouldReduceMotion ? { duration: 0.01 } : ONEFIN_PHONE_SPRING
             }
+            style={{ ...GPU_LAYER_STYLE, transformOrigin: "center bottom" }}
             className="scHeroPhoneFrame relative w-full rounded-t-[36px] sm:rounded-t-[44px] lg:rounded-t-[48px] p-[6px] sm:p-[8px] pb-0 overflow-hidden"
           >
             {/* Inner OLED Bezel */}
             <div className="relative w-full h-[clamp(325px,46vh,375px)] sm:h-[clamp(375px,55vh,520px)] rounded-t-[30px] sm:rounded-t-[37px] lg:rounded-t-[40px] bg-[#000000] overflow-hidden">
               {/* Top Dynamic Island Pill */}
-              <div className="pointer-events-none absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-full bg-[#090B07] border border-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.85)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#D5FF38]" />
+              <div className="pointer-events-none absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center px-3.5 sm:px-4 py-1 rounded-full bg-[#090B07] border border-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.85)]">
                 <span className="text-[8.5px] sm:text-[9.5px] font-bold tracking-[0.06em] text-white/95 whitespace-nowrap">
                   SkillsCatalyst
                 </span>
@@ -279,7 +302,7 @@ export default function LandingHeroStage({
           style={
             shouldReduceMotion
               ? undefined
-              : { x: rightCardsScrollX, y: cardsScrollY }
+              : { ...GPU_LAYER_STYLE, z: 0, x: rightCardsScrollX, y: cardsScrollY }
           }
           className="hidden sm:block absolute -top-[2%] md:-top-[2%] -right-[136px] md:-right-[168px] lg:-right-[190px] z-10 pointer-events-auto"
         >
@@ -298,7 +321,7 @@ export default function LandingHeroStage({
                 ? undefined
                 : { y: -5, rotate: -8, scale: 1.04, transition: HOVER_TRANSITION }
             }
-            style={{ transformOrigin: "center center" }}
+            style={GPU_CARD_STYLE}
           >
             <Link
               href="/career-path"
@@ -333,7 +356,7 @@ export default function LandingHeroStage({
           style={
             shouldReduceMotion
               ? undefined
-              : { x: rightCardsScrollX, y: cardsScrollY }
+              : { ...GPU_LAYER_STYLE, z: 0, x: rightCardsScrollX, y: cardsScrollY }
           }
           className="absolute top-[26%] sm:top-[20%] md:top-[21%] -right-[60px] sm:-right-[164px] md:-right-[194px] lg:-right-[218px] z-30 pointer-events-auto"
         >
@@ -352,7 +375,7 @@ export default function LandingHeroStage({
                 ? undefined
                 : { y: -5, rotate: 14, scale: 1.03, transition: HOVER_TRANSITION }
             }
-            style={{ transformOrigin: "center center" }}
+            style={GPU_CARD_STYLE}
           >
             <Link
               href="/career/aptitude"

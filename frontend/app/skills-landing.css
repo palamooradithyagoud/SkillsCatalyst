@@ -61,25 +61,34 @@
 @keyframes fade-rise {
   from {
     opacity: 0;
-    transform: translateY(28px);
+    transform: translate3d(0, 26px, 0);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-fade-rise {
-  animation: fade-rise 1.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: fade-rise 1.4s cubic-bezier(0.24, 0.92, 0.28, 1) 0.06s both;
 }
 
 .animate-fade-rise-delay {
-  animation: fade-rise 1.65s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: fade-rise 1.4s cubic-bezier(0.24, 0.92, 0.28, 1) 0.2s both;
 }
 
 .animate-fade-rise-delay-2 {
-  animation: fade-rise 1.65s cubic-bezier(0.22, 1, 0.36, 1) 0.56s both;
+  will-change: opacity, transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: fade-rise 1.4s cubic-bezier(0.24, 0.92, 0.28, 1) 0.32s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -133,6 +142,9 @@
   pointer-events: none;
   display: flex;
   justify-content: center;
+  contain: layout style;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
               transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
               visibility 0.35s linear;
@@ -169,31 +181,31 @@
   -webkit-backdrop-filter: none !important;
   box-sizing: border-box !important;
   overflow: visible !important;
-  transform: translateY(0);
-  will-change: transform, max-width, height, background-color, border-radius, box-shadow;
-  transition: max-width 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-              width 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-              height 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-              padding 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.5s ease,
-              border-radius 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.4s ease,
-              box-shadow 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-              backdrop-filter 0.5s ease,
-              -webkit-backdrop-filter 0.5s ease;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity, background-color;
+  transition: max-width 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+              width 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+              height 0.48s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+              padding 0.48s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.42s ease,
+              border-radius 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.35s ease,
+              box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Scrolled state: Odette 980x62 Pill (Width: 980px, Height: 62px, Radius: 9999px, Offset: translateY(16px), Padding: 0 7px 0 26px, Fill: #121212, Blur: 20px, Border: 1px rgba(255,255,255,0.12), Shadow: 0 10px 30px rgba(0,0,0,0.5)) */
+/* Scrolled state: Odette 980x62 Pill (Width: 980px, Height: 62px, Radius: 9999px, Offset: translateY(16px), Padding: 0 7px 0 26px, Fill: #121212, Blur: 10px, Border: 1px rgba(255,255,255,0.12), Shadow: 0 10px 30px rgba(0,0,0,0.5)) */
 .scDesktopNav.scDesktopNavScrolled {
   width: calc(100% - 32px) !important;
   max-width: 980px !important;
   height: 62px !important;
-  transform: translateY(16px) !important;
+  transform: translate3d(0, 16px, 0) !important;
   padding: 0 7px 0 26px !important;
   background-color: rgba(18, 18, 18, 0.94) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
   border-radius: 9999px !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
@@ -1154,6 +1166,7 @@
   border: none;
   background-color: #000000;
   overflow: hidden;
+  contain: layout paint style;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1176,6 +1189,10 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   background:
     radial-gradient(36% 36% at 50% 42%, rgba(213, 255, 56, 0.72) 0%, rgba(196, 250, 42, 0.38) 38%, rgba(114, 168, 12, 0.14) 68%, rgba(0, 0, 0, 0) 100%),
     radial-gradient(46% 38% at 22% 28%, rgba(213, 255, 56, 0.24) 0%, rgba(114, 166, 12, 0.09) 48%, rgba(0, 0, 0, 0) 80%),
@@ -1184,22 +1201,24 @@
     linear-gradient(180deg, #000000 0%, #091003 34%, #020301 76%, #000000 100%);
 }
 
-/* Frosted Translucent Glass Panel Behind Center Phone */
+/* Translucent Glass Panel Behind Center Phone (GPU-only, zero blur thrash) */
 .scHeroGlassAura {
   width: min(760px, 92vw);
   height: 100%;
   border-radius: 36px 36px 0 0;
   background: linear-gradient(
     180deg,
-    rgba(213, 255, 56, 0.09) 0%,
-    rgba(255, 255, 255, 0.03) 42%,
+    rgba(213, 255, 56, 0.11) 0%,
+    rgba(255, 255, 255, 0.035) 42%,
     rgba(0, 0, 0, 0) 92%
   );
   border: 1px solid rgba(213, 255, 56, 0.22);
   border-bottom: none;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 0 rgba(213, 255, 56, 0.28);
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 /* Sleek Dark Metallic Phone Bezel */
@@ -1211,52 +1230,57 @@
     0 32px 84px rgba(0, 0, 0, 0.92),
     0 0 68px rgba(213, 255, 56, 0.22),
     inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Obsidian-Glass Pop-In Cards Matching Image 2 Aesthetics (Neutral Glass Borders) */
 .scHeroFloatingCard {
   background: linear-gradient(
     150deg,
-    rgba(25, 27, 23, 0.94) 0%,
-    rgba(14, 15, 13, 0.96) 68%,
-    rgba(10, 11, 9, 0.98) 100%
+    rgba(25, 27, 23, 0.97) 0%,
+    rgba(14, 15, 13, 0.98) 68%,
+    rgba(10, 11, 9, 0.99) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow:
     0 24px 48px -12px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+  transition: border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .scHeroFloatingCard:hover {
   border-color: rgba(255, 255, 255, 0.3);
-  box-shadow:
-    0 28px 56px -12px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .scHeroFloatingStrip {
   background: linear-gradient(
     135deg,
-    rgba(26, 28, 24, 0.96) 0%,
-    rgba(14, 15, 13, 0.97) 100%
+    rgba(26, 28, 24, 0.97) 0%,
+    rgba(13, 14, 12, 0.99) 100%
   );
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     0 22px 44px -10px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+  transition: border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .scHeroFloatingStrip:hover {
   border-color: rgba(255, 255, 255, 0.32);
-  box-shadow:
-    0 26px 52px -10px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
 /* Smooth Black Gradient Mist Covering Base of Phone Silhouette */
@@ -1268,6 +1292,8 @@
   height: 40%;
   z-index: 25;
   pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
   background: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0) 0%,
@@ -1410,18 +1436,23 @@
   font-size: 0.98rem;
   font-weight: 700;
   color: #ffffff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(18, 20, 16, 0.92) 100%);
   border-radius: 9999px;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   cursor: pointer;
-  box-shadow: none;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  transition: transform 0.22s cubic-bezier(0.24, 0.92, 0.28, 1), background-color 0.2s ease, border-color 0.2s ease;
   text-decoration: none;
 }
 
 .scSecondaryCTA:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  transform: scale(1.03);
-  box-shadow: none;
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.38);
+  transform: translate3d(0, 0, 0) scale(1.03);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
 .scSecondaryCTA:active {

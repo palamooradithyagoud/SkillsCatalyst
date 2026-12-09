@@ -63,9 +63,10 @@ export default function SkillsCatalystDesktopHero() {
     offset: ["start start", "end start"],
   });
   const smoothHeroProgress = useSpring(heroScrollProgress, {
-    stiffness: 110,
-    damping: 26,
-    mass: 0.25,
+    stiffness: 165,
+    damping: 28,
+    mass: 0.45,
+    restDelta: 0.0005,
   });
   const heroAuraScale = useTransform(smoothHeroProgress, [0, 1], [1, 1.1]);
   const heroAuraOpacity = useTransform(smoothHeroProgress, [0, 0.92], [1, 0.28]);
@@ -132,12 +133,15 @@ export default function SkillsCatalystDesktopHero() {
     }
   };
 
-  // Prefetch destinations so transitions from the hero navbar are instant
+  // Prefetch destinations after hero entrance completes so transitions remain snappy without stuttering initial frames
   useEffect(() => {
-    router.prefetch("/login");
-    router.prefetch("/login?mode=signup");
-    router.prefetch("/career-path");
-    router.prefetch("/pricing");
+    const timer = window.setTimeout(() => {
+      router.prefetch("/login");
+      router.prefetch("/login?mode=signup");
+      router.prefetch("/career-path");
+      router.prefetch("/pricing");
+    }, 1800);
+    return () => window.clearTimeout(timer);
   }, [router]);
 
   // Ensure onboarding overlay is reset if user returns via browser back-forward cache (bfcache)
@@ -367,7 +371,13 @@ export default function SkillsCatalystDesktopHero() {
             style={
               shouldReduceMotion
                 ? undefined
-                : { scale: heroAuraScale, opacity: heroAuraOpacity }
+                : {
+                    scale: heroAuraScale,
+                    opacity: heroAuraOpacity,
+                    z: 0,
+                    backfaceVisibility: "hidden",
+                    WebkitBackfaceVisibility: "hidden",
+                  }
             }
           />
 
@@ -390,6 +400,9 @@ export default function SkillsCatalystDesktopHero() {
                     y: heroContentY,
                     scale: heroContentScale,
                     opacity: heroContentOpacity,
+                    z: 0,
+                    backfaceVisibility: "hidden",
+                    WebkitBackfaceVisibility: "hidden",
                   }
             }
           >
@@ -421,7 +434,7 @@ export default function SkillsCatalystDesktopHero() {
               <Link
                 id="desktop-hero-explore-pro"
                 href="/pricing"
-                className="scSecondaryCTA liquid-glass cursor-pointer hover:scale-[1.03] transition-transform"
+                className="scSecondaryCTA cursor-pointer hover:scale-[1.03] transition-transform"
               >
                 <span>Explore pro benefits</span>
               </Link>

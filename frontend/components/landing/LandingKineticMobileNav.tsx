@@ -90,77 +90,87 @@ export default function LandingKineticMobileNav({
 }: LandingKineticMobileNavProps) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const hasOpenedRef = useRef(false);
 
-  // Setup CustomEase and Ambient Shape Hover/Touch Effects
+  // Setup CustomEase and Ambient Shape Hover/Touch Effects once menu opens or hero settles
   useEffect(() => {
     if (!containerRef.current) return;
+    let ctx: gsap.Context | null = null;
+    let cancelled = false;
 
-    try {
-      if (!gsap.parseEase("main")) {
-        CustomEase.create("main", "0.65, 0.01, 0.05, 0.99");
-        gsap.defaults({ ease: "main", duration: 0.65 });
+    const initHoverShapes = () => {
+      if (cancelled || !containerRef.current) return;
+      try {
+        if (!gsap.parseEase("main")) {
+          CustomEase.create("main", "0.65, 0.01, 0.05, 0.99");
+          gsap.defaults({ ease: "main", duration: 0.65 });
+        }
+      } catch {
+        gsap.defaults({ ease: "power3.out", duration: 0.65 });
       }
-    } catch {
-      gsap.defaults({ ease: "power3.out", duration: 0.65 });
-    }
 
-    const ctx = gsap.context(() => {
-      const menuItems = containerRef.current!.querySelectorAll(".menu-list-item[data-shape]");
-      const shapesContainer = containerRef.current!.querySelector(".ambient-background-shapes");
+      ctx = gsap.context(() => {
+        const menuItems = containerRef.current!.querySelectorAll(".menu-list-item[data-shape]");
+        const shapesContainer = containerRef.current!.querySelector(".ambient-background-shapes");
 
-      menuItems.forEach((item) => {
-        const shapeIndex = item.getAttribute("data-shape");
-        const shape = shapesContainer ? shapesContainer.querySelector(`.bg-shape-${shapeIndex}`) : null;
-        if (!shape) return;
+        menuItems.forEach((item) => {
+          const shapeIndex = item.getAttribute("data-shape");
+          const shape = shapesContainer ? shapesContainer.querySelector(`.bg-shape-${shapeIndex}`) : null;
+          if (!shape) return;
 
-        const shapeEls = shape.querySelectorAll(".shape-element");
+          const shapeEls = shape.querySelectorAll(".shape-element");
 
-        const onEnter = () => {
-          if (shapesContainer) {
-            shapesContainer.querySelectorAll(".bg-shape").forEach((s) => s.classList.remove("active"));
-          }
-          shape.classList.add("active");
-
-          gsap.fromTo(
-            shapeEls,
-            { scale: 0.5, opacity: 0, rotation: -10 },
-            {
-              scale: 1,
-              opacity: 1,
-              rotation: 0,
-              duration: 0.55,
-              stagger: 0.07,
-              ease: "back.out(1.7)",
-              overwrite: "auto",
+          const onEnter = () => {
+            if (shapesContainer) {
+              shapesContainer.querySelectorAll(".bg-shape").forEach((s) => s.classList.remove("active"));
             }
-          );
-        };
+            shape.classList.add("active");
 
-        const onLeave = () => {
-          gsap.to(shapeEls, {
-            scale: 0.8,
-            opacity: 0,
-            duration: 0.28,
-            ease: "power2.in",
-            onComplete: () => shape.classList.remove("active"),
-            overwrite: "auto",
-          });
-        };
+            gsap.fromTo(
+              shapeEls,
+              { scale: 0.5, opacity: 0, rotation: -10 },
+              {
+                scale: 1,
+                opacity: 1,
+                rotation: 0,
+                duration: 0.55,
+                stagger: 0.07,
+                ease: "back.out(1.7)",
+                overwrite: "auto",
+              }
+            );
+          };
 
-        item.addEventListener("mouseenter", onEnter);
-        item.addEventListener("mouseleave", onLeave);
-        item.addEventListener("touchstart", onEnter, { passive: true });
+          const onLeave = () => {
+            gsap.to(shapeEls, {
+              scale: 0.8,
+              opacity: 0,
+              duration: 0.28,
+              ease: "power2.in",
+              onComplete: () => shape.classList.remove("active"),
+              overwrite: "auto",
+            });
+          };
 
-        (item as any)._cleanup = () => {
-          item.removeEventListener("mouseenter", onEnter);
-          item.removeEventListener("mouseleave", onLeave);
-          item.removeEventListener("touchstart", onEnter);
-        };
-      });
-    }, containerRef);
+          item.addEventListener("mouseenter", onEnter);
+          item.addEventListener("mouseleave", onLeave);
+          item.addEventListener("touchstart", onEnter, { passive: true });
+
+          (item as any)._cleanup = () => {
+            item.removeEventListener("mouseenter", onEnter);
+            item.removeEventListener("mouseleave", onLeave);
+            item.removeEventListener("touchstart", onEnter);
+          };
+        });
+      }, containerRef);
+    };
+
+    const timer = window.setTimeout(initHoverShapes, 1600);
 
     return () => {
-      ctx.revert();
+      cancelled = true;
+      window.clearTimeout(timer);
+      ctx?.revert();
       if (containerRef.current) {
         const items = containerRef.current.querySelectorAll(".menu-list-item[data-shape]");
         items.forEach((item: any) => item._cleanup && item._cleanup());
@@ -171,6 +181,18 @@ export default function LandingKineticMobileNav({
   // Menu Open/Close Kinetic GSAP Animation: Coming From TOP to DOWN
   useEffect(() => {
     if (!containerRef.current) return;
+    if (!isOpen && !hasOpenedRef.current) return;
+    if (isOpen) {
+      hasOpenedRef.current = true;
+    }
+
+    try {
+      if (!gsap.parseEase("main")) {
+        CustomEase.create("main", "0.65, 0.01, 0.05, 0.99");
+      }
+    } catch {
+      // Safe fallback to built-in easing when CustomEase is unavailable
+    }
 
     const ctx = gsap.context(() => {
       const navWrap = containerRef.current!.querySelector(".landing-top-down-menu");

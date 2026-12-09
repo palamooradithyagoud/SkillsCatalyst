@@ -786,16 +786,20 @@ export default function TechStoriesShowcaseSection() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchStudentTechNews()
-      .then((res) => {
-        if (cancelled || !res?.sources?.length) return;
-        setChannels((prev) => mergeLiveCompanyChannels(prev, res.sources));
-      })
-      .catch(() => {
-        // Retain curated company launch channels seamlessly when endpoint has 0 active stories or guest limit
-      });
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      fetchStudentTechNews()
+        .then((res) => {
+          if (cancelled || !res?.sources?.length) return;
+          setChannels((prev) => mergeLiveCompanyChannels(prev, res.sources));
+        })
+        .catch(() => {
+          // Retain curated company launch channels seamlessly when endpoint has 0 active stories or guest limit
+        });
+    }, 1550);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 

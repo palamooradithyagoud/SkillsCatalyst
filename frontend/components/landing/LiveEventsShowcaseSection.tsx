@@ -355,34 +355,38 @@ export default function LiveEventsShowcaseSection() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchStudentEvents()
-      .then((res) => {
-        if (cancelled || !res?.events?.length) return;
-        const merged = [...res.events];
-        const normalizedTitles = new Set(
-          merged.map((e) => e.event_name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim())
-        );
-        for (const fallback of SHOWCASE_FALLBACK_EVENTS) {
-          if (merged.length >= 7) break;
-          const normFallback = fallback.event_name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, " ")
-            .trim();
-          const hasVoiceDuplicate =
-            normFallback.includes("voice first") &&
-            Array.from(normalizedTitles).some((t) => t.includes("voice first"));
-          if (!merged.some((e) => e.id === fallback.id) && !hasVoiceDuplicate) {
-            merged.push(fallback);
-            normalizedTitles.add(normFallback);
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      fetchStudentEvents()
+        .then((res) => {
+          if (cancelled || !res?.events?.length) return;
+          const merged = [...res.events];
+          const normalizedTitles = new Set(
+            merged.map((e) => e.event_name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim())
+          );
+          for (const fallback of SHOWCASE_FALLBACK_EVENTS) {
+            if (merged.length >= 7) break;
+            const normFallback = fallback.event_name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, " ")
+              .trim();
+            const hasVoiceDuplicate =
+              normFallback.includes("voice first") &&
+              Array.from(normalizedTitles).some((t) => t.includes("voice first"));
+            if (!merged.some((e) => e.id === fallback.id) && !hasVoiceDuplicate) {
+              merged.push(fallback);
+              normalizedTitles.add(normFallback);
+            }
           }
-        }
-        setEvents(merged.slice(0, 7));
-      })
-      .catch(() => {
-        // Retain fallback event deck cleanly when backend is unavailable or empty
-      });
+          setEvents(merged.slice(0, 7));
+        })
+        .catch(() => {
+          // Retain fallback event deck cleanly when backend is unavailable or empty
+        });
+    }, 1500);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 

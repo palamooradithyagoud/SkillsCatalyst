@@ -238,7 +238,12 @@ function RightStackedImageCard({
         whileInView={reduceMotion ? undefined : { opacity: 1, x: 0, scale: 1 }}
         viewport={{ once: true, amount: 0.25 }}
         transition={reduceMotion ? { duration: 0 } : LEFT_POP_SPRING}
-        style={{ transformOrigin: "left center" }}
+        style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
         className="lg:hidden mb-4 space-y-2.5 px-1"
       >
         <div className="flex items-center gap-2.5 text-xs">
@@ -361,7 +366,7 @@ export default function VerticalArcFlowSection({
   });
 
   useMotionValueEvent(scrollYProgress, "change", () => {
-    if (typeof window === "undefined" || total <= 1) return;
+    if (typeof window === "undefined" || total <= 1 || window.innerWidth < 1024) return;
     const tops = items.map(
       (_, i) => anchorRefs.current[i]?.getBoundingClientRect().top ?? Infinity
     );
@@ -412,7 +417,12 @@ export default function VerticalArcFlowSection({
                   : { opacity: 0, x: -60, scale: 0.9 }
               }
               transition={reduceMotion ? { duration: 0 } : LEFT_POP_SPRING}
-              style={{ transformOrigin: "left center" }}
+              style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
               className="space-y-6"
             >
               {/* Module Switcher Pills + Counter */}
@@ -470,7 +480,12 @@ export default function VerticalArcFlowSection({
                         }
                   }
                   transition={reduceMotion ? { duration: 0 } : LEFT_POP_SPRING}
-                  style={{ transformOrigin: "left center" }}
+                  style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
                   className="space-y-5"
                 >
                   <motion.h2
@@ -485,7 +500,12 @@ export default function VerticalArcFlowSection({
                         ? { duration: 0 }
                         : { ...LEFT_POP_SPRING, delay: 0 }
                     }
-                    style={{ transformOrigin: "left center" }}
+                    style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
                     className="text-3xl xl:text-[44px] font-bold tracking-tight text-white leading-[1.08]"
                   >
                     {activeItem.headline}
@@ -503,7 +523,12 @@ export default function VerticalArcFlowSection({
                         ? { duration: 0 }
                         : { ...LEFT_POP_SPRING, delay: 0.04 }
                     }
-                    style={{ transformOrigin: "left center" }}
+                    style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
                     className="text-sm xl:text-base text-neutral-300 leading-relaxed max-w-[48ch]"
                   >
                     {activeItem.description}
@@ -521,7 +546,12 @@ export default function VerticalArcFlowSection({
                         ? { duration: 0 }
                         : { ...LEFT_POP_SPRING, delay: 0.09 }
                     }
-                    style={{ transformOrigin: "left center" }}
+                    style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
                     className="space-y-2 pl-4 border-l-2 border-[#D5FF38]/65"
                   >
                     {activeItem.highlights.map((point) => (
@@ -546,7 +576,12 @@ export default function VerticalArcFlowSection({
                         ? { duration: 0 }
                         : { ...LEFT_POP_SPRING, delay: 0.14 }
                     }
-                    style={{ transformOrigin: "left center" }}
+                    style={{
+          transformOrigin: "left center",
+          willChange: "transform, opacity",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
                     className="pt-1"
                   >
                     <Link
