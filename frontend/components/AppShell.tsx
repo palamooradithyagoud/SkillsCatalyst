@@ -24,6 +24,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/terms") ||
     pathname.startsWith("/cookie");
 
+  const isDashboard = pathname === "/dashboard";
   const isEditProfile = pathname.startsWith("/settings/edit") || pathname.startsWith("/profile/edit");
   const isSkillBits = pathname.startsWith("/skillbits");
   const isCareer =
@@ -104,8 +105,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             className={`relative z-10 flex-1 bg-white dark:bg-black ${
               isSkillBits
                 ? "p-0 overflow-hidden h-[100dvh] md:h-[calc(100dvh-3.5rem)]"
-                : `${isEditProfile ? "pb-28 sm:pb-32 md:pb-28" : isCareer ? "pb-8" : "pb-28 md:pb-8"} pt-[62px] md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-y-auto`
-            } max-w-full overflow-x-hidden min-w-0`}
+                : isDashboard
+                ? "pb-28 md:pb-8 pt-0 md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-x-clip md:overflow-y-auto md:overflow-x-hidden"
+                : `${isEditProfile ? "pb-28 sm:pb-32 md:pb-28" : isCareer ? "pb-8" : "pb-28 md:pb-8"} pt-[62px] md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-y-auto overflow-x-hidden`
+            } max-w-full min-w-0`}
           >
             <ErrorBoundary>
               {children}

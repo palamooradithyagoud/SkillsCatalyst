@@ -216,7 +216,7 @@ export default function DashboardPage() {
         <motion.div
           initial={{ opacity: 0, y: -10, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          className={`p-3.5 sm:p-4 rounded-2xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-sm transition-colors ${
+          className={`mt-[62px] md:mt-0 p-3.5 sm:p-4 rounded-2xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-sm transition-colors ${
             paymentBanner.type === "success"
               ? "bg-emerald-50 border-emerald-300 text-emerald-950 dark:bg-emerald-950/40 dark:border-emerald-500/40 dark:text-emerald-100 dark:shadow-emerald-950/30"
               : paymentBanner.type === "pending" || paymentBanner.type === "verifying"
@@ -257,16 +257,18 @@ export default function DashboardPage() {
 
       {/* ── Main Content Grid: Balanced Side-by-Side Dashboard ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start">
-        {/* Left Main Area: Event Hero Banner + Quick Hub + TechNews (Directly below Reasoning & Career cards) */}
+        {/* Left Main Area: Event Hero Banner + Mobile Curved Sheet (Quick Hub + TechNews) */}
         <motion.div
           variants={itemVariants}
-          className="w-full space-y-3.5 sm:space-y-4"
+          className="w-full md:space-y-4"
         >
           <EventHeroCard onOpenPricing={openPricingModal} />
-          {/* Quick Hub Navigation with Auto-Swiping Learning Path Deck */}
-          <QuickHubNav />
-          {/* TechNews Strip (Directly on canvas, zero outer card) */}
-          <TechNewsStories />
+          <div className="relative z-10 -mt-6 md:mt-0 -mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 md:px-0 pt-4 md:pt-0 rounded-t-[24px] md:rounded-none bg-white dark:bg-black md:bg-transparent space-y-3.5 sm:space-y-4">
+            {/* Quick Hub Navigation with Auto-Swiping Learning Path Deck */}
+            <QuickHubNav />
+            {/* TechNews Strip (Directly on canvas, zero outer card) */}
+            <TechNewsStories />
+          </div>
         </motion.div>
 
         {/* Right / Secondary Area: Trending Skills */}

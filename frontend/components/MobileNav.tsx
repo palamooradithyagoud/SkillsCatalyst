@@ -24,10 +24,12 @@ import {
   BookOpen,
   Bot,
   ListTodo,
+  Trophy,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { useAuth } from "@/lib/auth";
+import { useStudentEvents } from "@/hooks/useStudentEvents";
 import BookIcon from "@/components/icons/BookIcon";
 import LearnIcon from "@/components/icons/LearnIcon";
 import SkillBitsIcon from "@/components/icons/SkillBitsIcon";
@@ -38,7 +40,6 @@ import UserIcon from "@/components/icons/UserIcon";
 import ExploreIcon from "@/components/icons/ExploreIcon";
 import Home3DIcon from "@/components/icons/Home3DIcon";
 import AnalyticsIcon from "@/components/icons/AnalyticsIcon";
-import SkillsCatalystLogo from "@/components/SkillsCatalystLogo";
 import ThreeDSquircleTile from "@/components/ThreeDSquircleTile";
 import CareerDownbar from "@/components/career/CareerDownbar";
 import ProfileDownbar from "@/components/profile/ProfileDownbar";
@@ -113,9 +114,41 @@ function MobileNavContent() {
   const [exploreTab, setExploreTab] = useState<string>("trending");
   const [isExplicitlyHidden, setIsExplicitlyHidden] = useState(false);
   const [isHideAppBars, setIsHideAppBars] = useState(false);
+  const [heroScrollY, setHeroScrollY] = useState(0);
+  const { data: studentEventsData } = useStudentEvents();
+  const [syncedHeroEvent, setSyncedHeroEvent] = useState<{
+    title: string;
+    subtitle: string;
+    href: string;
+    external: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setIsNotificationOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleScroll = () => {
+      const mainScroll = document.querySelector("main")?.scrollTop || 0;
+      setHeroScrollY(Math.max(window.scrollY, mainScroll));
+    };
+    const handleHeroEventChange = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && typeof detail.title === "string") {
+        setSyncedHeroEvent(detail);
+      }
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    document.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+    window.addEventListener("dashboard-active-event-change", handleHeroEventChange);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      document.removeEventListener("scroll", handleScroll, { capture: true });
+      window.removeEventListener("dashboard-active-event-change", handleHeroEventChange);
+    };
   }, [pathname]);
 
   useEffect(() => {
@@ -198,6 +231,24 @@ function MobileNavContent() {
 
   const isProfile = pathname === "/profile";
   const isNotifications = pathname === "/notifications";
+  const isHeroHeader = isDashboard && !isNotifications;
+  const isDockedHeroHeader = isHeroHeader && heroScrollY >= 266;
+  const isOverlayHeader = isHeroHeader && !isDockedHeroHeader;
+
+  const fallbackEvent = studentEventsData?.events?.[0];
+  const dockedEvent = syncedHeroEvent || (fallbackEvent
+    ? {
+        title: fallbackEvent.event_name,
+        subtitle: fallbackEvent.conducted_by_college || fallbackEvent.prize_pool || "Register now",
+        href: fallbackEvent.event_link || "/explore?tab=events",
+        external: Boolean(fallbackEvent.event_link),
+      }
+    : {
+        title: "Campus Hackathons",
+        subtitle: "Explore live events",
+        href: "/explore?tab=events",
+        external: false,
+      });
   const isRoadmapSubpage =
     pathname.startsWith("/roadmaps/") && pathname !== "/roadmaps";
   const isActiveRoadmapView = isRoadmapDetail || isRoadmapSubpage;
@@ -232,55 +283,129 @@ function MobileNavContent() {
     pathname.startsWith("/settings/edit") ||
     pathname.startsWith("/profile/edit");
 
+  const dockedPillClass =
+    "inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/14 hover:bg-white/20 border border-white/25 shadow-xs max-w-[216px] min-w-0 transition-colors cursor-pointer";
+
+  const dockedPillInner = (
+    <>
+      <span className="w-6 h-6 rounded-full bg-[#D5FF38] text-black flex items-center justify-center shrink-0">
+        <Trophy className="w-3.5 h-3.5 stroke-[2.2]" />
+      </span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-[10.5px] font-bold text-white leading-tight truncate">
+          {dockedEvent.title}
+        </span>
+        <span className="block text-[9px] font-medium text-white/80 leading-tight truncate">
+          {dockedEvent.subtitle}
+        </span>
+      </span>
+      <ChevronRight className="w-3.5 h-3.5 text-white/85 shrink-0" />
+    </>
+  );
+
   return (
     <>
       {/* ── Mobile Native Top App Bar (Hidden on full-screen SkillBits reels or when explicitly hidden) ── */}
       {!pathname.startsWith("/skillbits") && !isHideAppBars && (
         <header
-          className={`md:hidden fixed top-0 inset-x-0 z-30 h-14 flex items-center justify-between px-4 text-slate-900 dark:text-white transition-all duration-200 ${
+          style={
+            isDockedHeroHeader
+              ? {
+                  background:
+                    "linear-gradient(135deg, #062528 0%, #0A3E42 55%, #052629 100%)",
+                }
+              : undefined
+          }
+          className={`md:hidden fixed top-0 inset-x-0 z-30 flex flex-col transition-colors duration-200 ${
             isNotifications
-              ? "bg-black border-b border-white/10"
-              : "bg-white/15 dark:bg-black/25 border-b border-white/30 dark:border-white/10 backdrop-blur-xl backdrop-saturate-160 shadow-[inset_0_-1px_1px_rgba(255,255,255,0.4),0_4px_30px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_-1px_1px_rgba(255,255,255,0.1),0_4px_30px_rgba(0,0,0,0.3)]"
+              ? "bg-black border-b border-white/10 text-white"
+              : isDockedHeroHeader
+              ? "text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+              : isOverlayHeader
+              ? "bg-transparent border-b border-transparent text-white"
+              : "text-slate-900 dark:text-white bg-white dark:bg-black border-b border-slate-200/80 dark:border-white/10"
           }`}
         >
-          <div className="flex items-center gap-2">
-            {isActiveRoadmapView ? (
-              <button
-                type="button"
-                onClick={() => router.push("/roadmaps")}
-                aria-label="Back to Roadmaps"
-                className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-[10px] bg-slate-100/80 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.12] text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
-                <span>Back</span>
-              </button>
-            ) : isTasksRoute ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof window !== "undefined" && window.history.length > 1) {
-                    router.back();
-                  } else {
-                    router.push("/dashboard");
-                  }
-                }}
-                aria-label="Go back"
-                data-testid="tasks-mobile-back-btn"
-                className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-full bg-slate-100/90 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.14] text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] text-xs font-bold transition-all active:scale-95 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
-                <span>Back</span>
-              </button>
-            ) : (
-              <Link href="/dashboard" className="flex items-center">
-                <SkillsCatalystLogo size="sm" showText={false} animated />
-              </Link>
-            )}
-          </div>
+          <div className="w-full h-14 flex items-center justify-between gap-2 px-4">
+            <div className="flex items-center gap-2 shrink-0">
+              {isActiveRoadmapView ? (
+                <button
+                  type="button"
+                  onClick={() => router.push("/roadmaps")}
+                  aria-label="Back to Roadmaps"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-[10px] bg-slate-100/80 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.12] text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+                  <span>Back</span>
+                </button>
+              ) : isTasksRoute ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined" && window.history.length > 1) {
+                      router.back();
+                    } else {
+                      router.push("/dashboard");
+                    }
+                  }}
+                  aria-label="Go back"
+                  data-testid="tasks-mobile-back-btn"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-full bg-slate-100/90 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.14] text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] text-xs font-bold transition-all active:scale-95 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+                  <span>Back</span>
+                </button>
+              ) : (
+            <button
+              type="button"
+              onClick={() => router.push("/profile")}
+              aria-label="User Profile"
+              className={`w-9 h-9 sm:w-10 sm:h-10 self-center rounded-[10px] ${avatarTheme.bg} ${avatarTheme.text} border ${avatarTheme.border} flex items-center justify-center font-black text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer`}
+            >
+              <span>{userInitial}</span>
+            </button>
+              )}
+            </div>
 
-          <div className="flex items-center gap-3 sm:gap-4 h-full">
+            {/* Center Collapsed Event Hero Pill (Shown when scrolled down on /dashboard) */}
+            <div className="flex-1 flex items-center justify-center min-w-0 px-0.5">
+              <AnimatePresence>
+                {isDockedHeroHeader && (
+                  <motion.div
+                    key={dockedEvent.external ? "docked-event-pill" : "docked-event-pill-link"}
+                    initial={{ opacity: 0, y: 12, scale: 0.92 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.94 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                    className="max-w-[216px] min-w-0"
+                  >
+                    {dockedEvent.external ? (
+                      <a
+                        href={dockedEvent.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Register for ${dockedEvent.title}`}
+                        className={dockedPillClass}
+                      >
+                        {dockedPillInner}
+                      </a>
+                    ) : (
+                      <Link
+                        href={dockedEvent.href}
+                        aria-label={dockedEvent.title}
+                        className={dockedPillClass}
+                      >
+                        {dockedPillInner}
+                      </Link>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+          <div className="flex items-center justify-end h-full shrink-0">
             {/* Notification Bell / Close Button & Dropdown */}
-            <div className={`relative mr-1.5 sm:mr-2 ${isNotifications ? "self-end -mb-[1px]" : ""}`}>
+            <div className={`relative ${isNotifications ? "self-end -mb-[1px]" : ""}`}>
               <button
                 type="button"
                 id="mobile-notifications-button"
@@ -297,7 +422,11 @@ function MobileNavContent() {
                 }}
                 aria-label={isNotifications ? "Close notifications" : "Open notifications"}
                 className={`relative flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
-                  isNotifications ? "self-end" : "w-9 h-9 sm:w-10 sm:h-10 text-slate-400 hover:text-white"
+                  isNotifications
+                    ? "self-end"
+                    : isOverlayHeader || isDockedHeroHeader
+                    ? "w-9 h-9 sm:w-10 sm:h-10 text-white/90 hover:text-white"
+                    : "w-9 h-9 sm:w-10 sm:h-10 text-slate-400 hover:text-white"
                 }`}
               >
                 {isNotifications ? (
@@ -318,17 +447,15 @@ function MobileNavContent() {
                 align="mobile"
               />
             </div>
-
-            {/* User's Profile Avatar (Solid Pale Colored Icon: Blue, Yellow, Pink - Zero Glass, Zero Purple) */}
-            <button
-              type="button"
-              onClick={() => router.push("/profile")}
-              aria-label="User Profile"
-              className={`w-9 h-9 sm:w-10 sm:h-10 self-center rounded-[10px] ${avatarTheme.bg} ${avatarTheme.text} border ${avatarTheme.border} flex items-center justify-center font-black text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer`}
-            >
-              <span>{userInitial}</span>
-            </button>
           </div>
+        </div>
+
+          {isDockedHeroHeader && (
+            <div
+              aria-hidden="true"
+              className="w-full h-2.5 rounded-t-[20px] bg-white dark:bg-black"
+            />
+          )}
         </header>
       )}
 
