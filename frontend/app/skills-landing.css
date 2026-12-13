@@ -2764,6 +2764,56 @@
   scrollbar-width: none;
 }
 
+.sc-phonestack-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, rgba(0, 0, 0, 0) 1.4px);
+  background-size: 24px 24px;
+}
+
+.sc-phonestack-edge-mask {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000000 11%, #000000 89%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000000 11%, #000000 89%, rgba(0, 0, 0, 0) 100%);
+}
+
+@media (max-width: 639px) {
+  .sc-phonestack-edge-mask {
+    mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000000 7%, #000000 93%, rgba(0, 0, 0, 0) 100%);
+    -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000000 7%, #000000 93%, rgba(0, 0, 0, 0) 100%);
+  }
+}
+
+.sc-phonestack-chassis {
+  background: linear-gradient(
+    142deg,
+    rgb(15, 19, 28) 0%,
+    rgb(74, 85, 104) 14%,
+    rgb(29, 35, 49) 34%,
+    rgb(58, 68, 89) 58%,
+    rgb(23, 28, 38) 80%,
+    rgb(12, 16, 24) 100%
+  );
+  box-shadow:
+    rgba(255, 255, 255, 0.26) 0px 0px 0px 1px inset,
+    rgba(0, 0, 0, 0.45) 0px 0px 4.5px 1.6px inset;
+}
+
+.sc-phonestack-side-btn {
+  background: linear-gradient(90deg, rgb(24, 29, 41), rgb(70, 80, 103) 45%, rgb(32, 38, 58));
+  box-shadow:
+    rgba(255, 255, 255, 0.14) 0px 0px 0px 0.72px inset,
+    rgba(0, 0, 0, 0.5) 0px 0px 2.7px 0px;
+}
+
+.sc-phonestack-camera-lens {
+  background-image: radial-gradient(
+    circle at 38% 34%,
+    rgba(120, 150, 255, 0.58) 0%,
+    rgba(120, 150, 255, 0.45) 16%,
+    rgba(24, 34, 68, 0.92) 48%,
+    rgb(5, 7, 14) 100%
+  );
+  box-shadow: rgba(255, 255, 255, 0.08) 0px 0px 0px 1px;
+}
+
 .sc-fs-thumb-ring {
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease;
 }

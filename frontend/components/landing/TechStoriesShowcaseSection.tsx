@@ -4,7 +4,19 @@ import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore }
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+  useTransform,
+  useVelocity,
+  animate,
+  useReducedMotion,
+  type MotionValue,
+} from "framer-motion";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Heart, Pause, Play, X } from "lucide-react";
 import { fetchStudentTechNews } from "@/lib/api/tech_news";
 import type { GroupedTechNewsSource } from "@/types/tech_news";
@@ -241,28 +253,63 @@ export function mergeLiveCompanyChannels(
 interface CompanyAvatarBadgeProps {
   channel: CompanyStoryChannel;
   sizeClassName?: string;
+  compact?: boolean;
 }
 
 function CompanyAvatarBadge({
   channel,
   sizeClassName = "w-10 h-10",
+  compact = false,
 }: CompanyAvatarBadgeProps) {
+  const fallbackLogo =
+    COMPANY_TECH_STORIES_FALLBACK.find(
+      (c) => c.companyName.toLowerCase() === channel.companyName.toLowerCase()
+    )?.logoUrl || "/images/tech-news-showcase/logo-openai.png";
+  const [logoSrc, setLogoSrc] = useState(fallbackLogo);
+
+  useEffect(() => {
+    setLogoSrc(fallbackLogo);
+    if (!channel.logoUrl || channel.logoUrl === fallbackLogo) return;
+    let active = true;
+    const preloader = new window.Image();
+    preloader.onload = () => {
+      if (active) setLogoSrc(channel.logoUrl);
+    };
+    preloader.src = channel.logoUrl;
+    return () => {
+      active = false;
+    };
+  }, [channel.logoUrl, fallbackLogo]);
+
+  const isNeuralink = channel.companyName.toLowerCase() === "neuralink";
+  const padClass = compact
+    ? isNeuralink
+      ? "p-0 scale-125"
+      : channel.logoBg === "black"
+        ? "p-[1px]"
+        : "p-[2px]"
+    : channel.logoBg === "black"
+      ? "p-1"
+      : isNeuralink
+        ? "p-0.5 scale-115"
+        : "p-1.5";
   return (
     <div
-      className={`${sizeClassName} rounded-full overflow-hidden flex items-center justify-center border border-white/15 shrink-0 ${
+      className={`${sizeClassName} rounded-full overflow-hidden flex items-center justify-center border border-white/20 shrink-0 ${
         channel.logoBg === "black" ? "bg-black" : "bg-white"
       }`}
     >
       <Image
-        src={channel.logoUrl}
+        src={logoSrc}
         alt={`${channel.companyName} logo`}
         width={96}
         height={96}
         unoptimized
-        loading="lazy"
-        className={`w-full h-full ${
-          channel.logoBg === "black" ? "object-contain p-1" : "object-contain p-1.5"
-        }`}
+        loading="eager"
+        onError={() => {
+          if (logoSrc !== fallbackLogo) setLogoSrc(fallbackLogo);
+        }}
+        className={`w-full h-full object-contain ${padClass}`}
       />
     </div>
   );
@@ -739,50 +786,498 @@ function FramerStoryOverlay({
   );
 }
 
-interface PeekStoryCardProps {
-  channel: CompanyStoryChannel;
-  tiltClassName: string;
-  onSelect: () => void;
+interface StackStageMetrics {
+  phoneW: number;
+  phoneH: number;
+  screenW: number;
+  screenH: number;
+  cardW: number;
+  cardH: number;
+  stageH: number;
 }
 
-function PeekStoryCard({ channel, tiltClassName, onSelect }: PeekStoryCardProps) {
-  const leadSlide = channel.items[0];
+const DESKTOP_STAGE_METRICS: StackStageMetrics = {
+  phoneW: 348,
+  phoneH: 712,
+  screenW: 314,
+  screenH: 678,
+  cardW: 278,
+  cardH: 570,
+  stageH: 724,
+};
+
+function computeStageMetrics(vw: number, vh: number): StackStageMetrics {
+  const isMobile = vw < 640;
+  const isTablet = vw >= 640 && vw < 1024;
+  // Without bottom pill dock or Explore CTA, the phone stack reclaims ~110px to scale closer to 360x738 reference size
+  const reservedChrome = isMobile ? 128 : vh <= 760 ? 124 : 136;
+  const ceilingPhoneH = isMobile ? 560 : isTablet ? 650 : 736;
+  const maxWidthAllowedPhoneW = isMobile ? Math.round(vw * 0.70) : 358;
+
+  const targetPhoneH = Math.max(380, Math.min(ceilingPhoneH, vh - reservedChrome));
+  const phoneW = Math.min(maxWidthAllowedPhoneW, Math.round(targetPhoneH / 2.045));
+  const phoneH = Math.round(phoneW * 2.045);
+  const screenW = Math.round(phoneW * 0.9);
+  const screenH = Math.round(phoneH * 0.95);
+  const cardW = Math.round(phoneW * 0.8);
+  const cardH = Math.round(cardW * 2.045);
+
+  return {
+    phoneW,
+    phoneH,
+    screenW,
+    screenH,
+    cardW,
+    cardH,
+    stageH: phoneH + 14,
+  };
+}
+
+function mapScrollProgressToSlot(progress01: number, maxStep: number): number {
+  const clamped = Math.max(0, Math.min(1, progress01));
+  if (clamped <= 0.04) return 0;
+  if (clamped >= 0.94) return maxStep;
+  const scaled = ((clamped - 0.04) / 0.9) * maxStep;
+  const base = Math.floor(scaled);
+  if (base >= maxStep) return maxStep;
+  const frac = scaled - base;
+  const holdFrac = 0.32;
+  if (frac <= holdFrac) return base;
+  const u = (frac - holdFrac) / (1 - holdFrac);
+  const smooth = u * u * (3 - 2 * u);
+  return base + smooth;
+}
+
+function wrapSignedDistance(idx: number, current: number, total: number): number {
+  let diff = (((idx - current) % total) + total) % total;
+  if (diff > total / 2) diff -= total;
+  return diff;
+}
+
+function computeWingX(d: number, phoneW: number): number {
+  const sign = d < 0 ? -1 : 1;
+  const abs = Math.abs(d);
+  if (abs <= 1) return sign * abs * 0.74 * phoneW;
+  return sign * (0.74 * phoneW + (abs - 1) * 0.614 * phoneW);
+}
+
+interface RingEntry {
+  key: string;
+  ringIdx: number;
+  channelIdx: number;
+  channel: CompanyStoryChannel;
+}
+
+interface PhoneStackWingCardProps {
+  entry: RingEntry;
+  totalRing: number;
+  slotProgress: MotionValue<number>;
+  wingRotateY: MotionValue<number>;
+  metrics: StackStageMetrics;
+  shouldReduceMotion: boolean;
+  onSelectWing: (ringIdx: number) => void;
+  wasDraggedRef: React.MutableRefObject<boolean>;
+}
+
+function PhoneStackWingCard({
+  entry,
+  totalRing,
+  slotProgress,
+  wingRotateY,
+  metrics,
+  shouldReduceMotion,
+  onSelectWing,
+  wasDraggedRef,
+}: PhoneStackWingCardProps) {
+  const leadSlide = entry.channel.items[0];
+  const fallbackCover =
+    COMPANY_TECH_STORIES_FALLBACK.find(
+      (c) => c.companyName.toLowerCase() === entry.channel.companyName.toLowerCase()
+    )?.items[0]?.coverUrl ||
+    COMPANY_TECH_STORIES_FALLBACK[entry.channelIdx % COMPANY_TECH_STORIES_FALLBACK.length]?.items[0]?.coverUrl ||
+    "/images/events-showcase/ai-hackathon-banner.jpg";
+  const [imgSrc, setImgSrc] = useState(fallbackCover);
+
+  useEffect(() => {
+    setImgSrc(fallbackCover);
+    if (!leadSlide.coverUrl || leadSlide.coverUrl === fallbackCover) return;
+    let active = true;
+    const preloader = new window.Image();
+    preloader.onload = () => {
+      if (active) setImgSrc(leadSlide.coverUrl);
+    };
+    preloader.src = leadSlide.coverUrl;
+    return () => {
+      active = false;
+    };
+  }, [leadSlide.coverUrl, fallbackCover]);
+
+  const x = useTransform(slotProgress, (curr) => {
+    const d = wrapSignedDistance(entry.ringIdx, curr, totalRing);
+    return computeWingX(d, metrics.phoneW);
+  });
+
+  const scale = useTransform(slotProgress, (curr) => {
+    const absD = Math.abs(wrapSignedDistance(entry.ringIdx, curr, totalRing));
+    return Math.max(0.66, 1 - 0.08 * absD);
+  });
+
+  const opacity = useTransform(slotProgress, (curr) => {
+    const absD = Math.abs(wrapSignedDistance(entry.ringIdx, curr, totalRing));
+    if (absD > 3.9) return 0;
+    if (absD <= 3.15) return 1;
+    return Math.max(0, 1 - (absD - 3.15) / 0.75);
+  });
+
+  const dimOpacity = useTransform(slotProgress, (curr) => {
+    const absD = Math.abs(wrapSignedDistance(entry.ringIdx, curr, totalRing));
+    return Math.min(0.65, 0.15 * absD);
+  });
+
+  const zIndex = useTransform(slotProgress, (curr) => {
+    const absD = Math.abs(wrapSignedDistance(entry.ringIdx, curr, totalRing));
+    return Math.max(10, Math.round(200 - absD * 20));
+  });
+
+  const pointerEvents = useTransform(slotProgress, (curr) => {
+    const absD = Math.abs(wrapSignedDistance(entry.ringIdx, curr, totalRing));
+    return absD >= 0.45 && absD <= 3.6 ? "auto" : "none";
+  });
+
   return (
-    <button
+    <motion.button
       type="button"
-      onClick={onSelect}
-      aria-label={`Preview ${channel.companyName} story`}
-      className={`hidden md:flex relative w-[250px] lg:w-[270px] h-[400px] lg:h-[430px] rounded-[24px] overflow-hidden bg-[#14171D] border border-white/[0.08] opacity-45 hover:opacity-75 ${tiltClassName} scale-90 transition-all duration-300 cursor-pointer text-left shrink-0`}
+      onClick={() => {
+        if (wasDraggedRef.current) return;
+        onSelectWing(entry.ringIdx);
+      }}
+      aria-label={`Focus ${entry.channel.companyName} story`}
+      style={{
+        width: metrics.cardW,
+        height: metrics.cardH,
+        left: "50%",
+        top: "50%",
+        marginLeft: -metrics.cardW / 2,
+        marginTop: -metrics.cardH / 2,
+        x,
+        scale,
+        rotateY: shouldReduceMotion ? 0 : wingRotateY,
+        transformPerspective: 1200,
+        opacity,
+        zIndex,
+        pointerEvents,
+        willChange: shouldReduceMotion ? undefined : "transform, opacity",
+        backfaceVisibility: "hidden",
+        WebkitBackfaceVisibility: "hidden",
+      }}
+      className="group absolute rounded-[22px] overflow-hidden bg-[#121214] shadow-[0_18px_45px_rgba(0,0,0,0.55)] cursor-pointer text-left flex flex-col focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38]"
     >
-      <Image
-        src={leadSlide.coverUrl}
-        alt={leadSlide.headline}
-        width={1080}
-        height={1920}
-        unoptimized
-        className="absolute inset-0 w-full h-full object-cover opacity-55"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/60" />
-      <div className="relative z-10 w-full p-4 flex flex-col justify-between">
-        <div className="flex items-center gap-2">
-          <CompanyAvatarBadge channel={channel} sizeClassName="w-8 h-8" />
-          <span className="text-xs font-bold text-white">{channel.companyName}</span>
-        </div>
-        <p className="text-sm font-bold text-white/90 line-clamp-3 leading-snug">
+      {/* Clean top company strip */}
+      <div className="shrink-0 z-10 flex items-center gap-2 px-3 py-2.5 bg-[#0D0F14]/92 border-b border-white/[0.06]">
+        <CompanyAvatarBadge channel={entry.channel} sizeClassName="w-6 h-6" compact />
+        <span className="text-[11px] font-bold text-white/90 truncate">
+          {entry.channel.companyName}
+        </span>
+      </div>
+
+      {/* Unobstructed cover frame */}
+      <div className="relative flex-1 min-h-0 bg-[#08090C] overflow-hidden flex items-center justify-center">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center scale-110 blur-xl opacity-45"
+          style={{ backgroundImage: `url(${imgSrc})` }}
+        />
+        <Image
+          src={imgSrc}
+          alt={leadSlide.headline}
+          fill
+          sizes="280px"
+          unoptimized
+          loading="eager"
+          onError={() => {
+            if (imgSrc !== fallbackCover) setImgSrc(fallbackCover);
+          }}
+          draggable={false}
+          className="relative z-[1] object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+      </div>
+
+      {/* Clean bottom headline band */}
+      <div className="shrink-0 z-10 px-3 py-2.5 bg-[#0D0F14]/95 border-t border-white/[0.06]">
+        <p className="text-[11px] sm:text-xs font-bold text-white/90 line-clamp-2 leading-snug">
           {leadSlide.headline}
         </p>
       </div>
-    </button>
+
+      {/* Progressive distance dimming overlay matching PhoneStack opacity steps */}
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: dimOpacity }}
+        className="pointer-events-none absolute inset-0 z-20 bg-black"
+      />
+      {/* Hairline inner ring matching PhoneStack card bevel */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-30 rounded-[22px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+      />
+    </motion.button>
+  );
+}
+
+interface PhoneScreenSlideProps {
+  entry: RingEntry;
+  totalRing: number;
+  slotProgress: MotionValue<number>;
+  metrics: StackStageMetrics;
+  shouldReduceMotion: boolean;
+}
+
+function PhoneScreenSlide({
+  entry,
+  totalRing,
+  slotProgress,
+  metrics,
+  shouldReduceMotion,
+}: PhoneScreenSlideProps) {
+  const leadSlide = entry.channel.items[0];
+  const fallbackCover =
+    COMPANY_TECH_STORIES_FALLBACK.find(
+      (c) => c.companyName.toLowerCase() === entry.channel.companyName.toLowerCase()
+    )?.items[0]?.coverUrl ||
+    COMPANY_TECH_STORIES_FALLBACK[entry.channelIdx % COMPANY_TECH_STORIES_FALLBACK.length]?.items[0]?.coverUrl ||
+    "/images/events-showcase/ai-hackathon-banner.jpg";
+  const [imgSrc, setImgSrc] = useState(fallbackCover);
+
+  useEffect(() => {
+    setImgSrc(fallbackCover);
+    if (!leadSlide.coverUrl || leadSlide.coverUrl === fallbackCover) return;
+    let active = true;
+    const preloader = new window.Image();
+    preloader.onload = () => {
+      if (active) setImgSrc(leadSlide.coverUrl);
+    };
+    preloader.src = leadSlide.coverUrl;
+    return () => {
+      active = false;
+    };
+  }, [leadSlide.coverUrl, fallbackCover]);
+
+  // Exact PhoneStack center screen depth zoom effect:
+  // - Slide ahead (0 < d <= 1) arrives on top (zIndex 3) zooming smoothly IN from scale 1.22 -> 1.00 as opacity dissolves 0 -> 1
+  // - Base/outgoing slide (-1 < d <= 0) rests underneath (zIndex 2) gently scaling BACK from 1.00 -> 0.93 with subtle darkening
+  const scale = useTransform(slotProgress, (curr) => {
+    const d = wrapSignedDistance(entry.ringIdx, curr, totalRing);
+    if (d > 0 && d <= 1.2) return 1 + 0.22 * d;
+    if (d < 0 && d >= -1.2) return Math.max(0.93, 1 + 0.07 * d);
+    return 1;
+  });
+
+  const opacity = useTransform(slotProgress, (curr) => {
+    const d = wrapSignedDistance(entry.ringIdx, curr, totalRing);
+    if (d > 0.001 && d <= 1) return Math.max(0, 1 - d);
+    if (d > -0.999 && d <= 0.001) return 1;
+    return 0;
+  });
+
+  const zIndex = useTransform(slotProgress, (curr) => {
+    const d = wrapSignedDistance(entry.ringIdx, curr, totalRing);
+    if (d > 0.001 && d <= 1.02) return 3;
+    if (d > -0.999 && d <= 0.001) return 2;
+    return 0;
+  });
+
+  const slideDim = useTransform(slotProgress, (curr) => {
+    const d = wrapSignedDistance(entry.ringIdx, curr, totalRing);
+    if (d < 0 && d >= -1) return Math.min(0.45, Math.abs(d) * 0.45);
+    return 0;
+  });
+
+  return (
+    <motion.div
+      style={{
+        scale: shouldReduceMotion ? 1 : scale,
+        opacity,
+        zIndex,
+        transformOrigin: "center center",
+        willChange: shouldReduceMotion ? undefined : "transform, opacity",
+        backfaceVisibility: "hidden",
+        WebkitBackfaceVisibility: "hidden",
+      }}
+      className="absolute inset-0 bg-[#090B0F] flex flex-col"
+    >
+      {/* Top Band: Progress + Company Header cleanly tucked below Dynamic Island */}
+      <div className="shrink-0 z-20 bg-[#0C0E13] border-b border-white/[0.07] pt-11 sm:pt-12 px-3.5 pb-2 space-y-2 text-left">
+        <div className="flex gap-1 h-[3px] w-full">
+          {entry.channel.items.map((slide, i) => (
+            <div key={slide.id} className="flex-1 bg-white/20 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#D5FF38] rounded-full"
+                style={{ width: i === 0 ? "58%" : "0%" }}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CompanyAvatarBadge channel={entry.channel} sizeClassName="w-7 h-7" compact />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white leading-tight truncate">
+                {entry.channel.companyName}
+              </div>
+              <div className="text-[10px] font-medium text-neutral-400">
+                {entry.channel.timeLabel}
+              </div>
+            </div>
+          </div>
+
+          <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#D5FF38] text-[#090B07] text-[10px] font-extrabold inline-flex items-center gap-1 shadow-sm">
+            <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+            Watch
+          </span>
+        </div>
+      </div>
+
+      {/* Middle Unobstructed Visual Stage */}
+      <div className="relative flex-1 min-h-0 bg-[#07080B] overflow-hidden flex items-center justify-center">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center scale-110 blur-xl opacity-45"
+          style={{ backgroundImage: `url(${imgSrc})` }}
+        />
+        <Image
+          src={imgSrc}
+          alt={leadSlide.headline}
+          fill
+          sizes="340px"
+          unoptimized
+          loading="eager"
+          onError={() => {
+            if (imgSrc !== fallbackCover) setImgSrc(fallbackCover);
+          }}
+          draggable={false}
+          className="relative z-[1] object-contain"
+        />
+      </div>
+
+      {/* Bottom Band: Editorial Headline & Summary clearly above iOS Home Bar */}
+      <div className="shrink-0 z-20 bg-[#0C0E13] border-t border-white/[0.08] px-3.5 pt-2.5 pb-6 text-left space-y-0.5">
+        <h3 className="text-[13px] sm:text-[14px] font-extrabold text-white leading-snug tracking-tight line-clamp-2">
+          {leadSlide.headline}
+        </h3>
+        <p className="text-[10.5px] sm:text-[11px] text-neutral-400 leading-relaxed line-clamp-2">
+          {leadSlide.caption}
+        </p>
+      </div>
+
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: slideDim }}
+        className="pointer-events-none absolute inset-0 z-20 bg-black"
+      />
+    </motion.div>
   );
 }
 
 export default function TechStoriesShowcaseSection() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = Boolean(useReducedMotion());
+  const sectionRef = useRef<HTMLElement>(null);
   const [channels, setChannels] = useState<CompanyStoryChannel[]>(COMPANY_TECH_STORIES_FALLBACK);
-  const [activePreviewIdx, setActivePreviewIdx] = useState(0);
+  const [activeRingIdx, setActiveRingIdx] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [storyIdx, setStoryIdx] = useState(0);
   const [itemIdx, setItemIdx] = useState(0);
+  const [metrics, setMetrics] = useState<StackStageMetrics>(DESKTOP_STAGE_METRICS);
+
+  // Repeat channels into a >=12-item circular ring so left [-3,-2,-1] & right [+1,+2,+3] wings never collide or wrap visibly
+  const ringEntries = React.useMemo<RingEntry[]>(() => {
+    const repeats = channels.length <= 7 ? 2 : 1;
+    const out: RingEntry[] = [];
+    for (let copy = 0; copy < repeats; copy++) {
+      for (let i = 0; i < channels.length; i++) {
+        const ringIdx = out.length;
+        out.push({
+          key: `${channels[i].id}-ring-${copy}`,
+          ringIdx,
+          channelIdx: i,
+          channel: channels[i],
+        });
+      }
+    }
+    return out;
+  }, [channels]);
+
+  const totalRing = ringEntries.length;
+  const maxScrollStep = Math.max(1, channels.length - 1);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end end"],
+  });
+  const smoothScrollProgress = useSpring(scrollYProgress, {
+    stiffness: 170,
+    damping: 30,
+    mass: 0.45,
+    restDelta: 0.0005,
+  });
+
+  const baseScrollSlotRef = useRef(0);
+  const manualOffsetMV = useMotionValue(0);
+  const slotProgress = useMotionValue(0);
+  const slotVelocity = useVelocity(slotProgress);
+  const rawWingRotateY = useTransform(slotVelocity, (v) =>
+    Math.max(-6.5, Math.min(6.5, -v * 1.15))
+  );
+  const wingRotateY = useSpring(rawWingRotateY, {
+    stiffness: 220,
+    damping: 26,
+    mass: 0.45,
+  });
+  const animControlsRef = useRef<ReturnType<typeof animate> | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startManualOffset: number;
+    lastX: number;
+    lastTime: number;
+    velocityX: number;
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startManualOffset: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocityX: 0,
+  });
+  const wasDraggedRef = useRef(false);
+
+  const syncCombinedSlot = useCallback(() => {
+    const combined = baseScrollSlotRef.current + manualOffsetMV.get();
+    slotProgress.set(combined);
+    const nextChannel = ((Math.round(combined) % channels.length) + channels.length) % channels.length;
+    setActiveRingIdx((prev) => (prev === nextChannel ? prev : nextChannel));
+  }, [channels.length, manualOffsetMV, slotProgress]);
+
+  useMotionValueEvent(smoothScrollProgress, "change", (p) => {
+    if (shouldReduceMotion) return;
+    baseScrollSlotRef.current = mapScrollProgressToSlot(p, maxScrollStep);
+    syncCombinedSlot();
+  });
+
+  useMotionValueEvent(manualOffsetMV, "change", () => {
+    syncCombinedSlot();
+  });
+
+  useEffect(() => {
+    const syncMetrics = () => {
+      setMetrics(computeStageMetrics(window.innerWidth, window.innerHeight));
+    };
+    syncMetrics();
+    window.addEventListener("resize", syncMetrics, { passive: true });
+    return () => window.removeEventListener("resize", syncMetrics);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -803,6 +1298,114 @@ export default function TechStoriesShowcaseSection() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      animControlsRef.current?.stop();
+    };
+  }, []);
+
+  const snapCombinedToSlot = useCallback(
+    (desiredCombinedFloat: number) => {
+      animControlsRef.current?.stop();
+      const targetManualOffset = desiredCombinedFloat - baseScrollSlotRef.current;
+
+      if (shouldReduceMotion) {
+        manualOffsetMV.set(targetManualOffset);
+        syncCombinedSlot();
+        return;
+      }
+
+      animControlsRef.current = animate(manualOffsetMV, targetManualOffset, {
+        type: "spring",
+        stiffness: 260,
+        damping: 30,
+        mass: 0.85,
+      });
+    },
+    [manualOffsetMV, shouldReduceMotion, syncCombinedSlot]
+  );
+
+  const rotateToNearestCopy = useCallback(
+    (desiredRingIdx: number) => {
+      const curr = slotProgress.get();
+      const delta = wrapSignedDistance(desiredRingIdx, curr, totalRing);
+      snapCombinedToSlot(curr + delta);
+    },
+    [slotProgress, snapCombinedToSlot, totalRing]
+  );
+
+  const focusChannelIdx = useCallback(
+    (channelIdx: number) => {
+      const curr = slotProgress.get();
+      let bestTarget = curr;
+      let bestAbs = Infinity;
+      for (let i = 0; i < totalRing; i++) {
+        if (ringEntries[i]?.channelIdx !== channelIdx) continue;
+        const delta = wrapSignedDistance(i, curr, totalRing);
+        if (Math.abs(delta) < bestAbs) {
+          bestAbs = Math.abs(delta);
+          bestTarget = curr + delta;
+        }
+      }
+      snapCombinedToSlot(bestTarget);
+    },
+    [ringEntries, slotProgress, snapCombinedToSlot, totalRing]
+  );
+
+  const dragStepPx = Math.max(170, metrics.phoneW * 0.72);
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    animControlsRef.current?.stop();
+    wasDraggedRef.current = false;
+    dragStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startManualOffset: manualOffsetMV.get(),
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      velocityX: 0,
+    };
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const dxTotal = e.clientX - st.startX;
+    if (Math.abs(dxTotal) > 6) {
+      wasDraggedRef.current = true;
+    }
+    const now = performance.now();
+    const dt = Math.max(1, now - st.lastTime);
+    st.velocityX = (e.clientX - st.lastX) / dt;
+    st.lastX = e.clientX;
+    st.lastTime = now;
+    manualOffsetMV.set(st.startManualOffset - dxTotal / dragStepPx);
+  };
+
+  const handleStagePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    st.active = false;
+    const dxTotal = e.clientX - st.startX;
+    if (Math.abs(dxTotal) <= 6) {
+      return;
+    }
+    const currCombined = baseScrollSlotRef.current + manualOffsetMV.get();
+    const startCombined = baseScrollSlotRef.current + st.startManualOffset;
+    const projectedCombined = currCombined - st.velocityX * 0.22;
+    let targetCombined = Math.round(projectedCombined);
+    if (targetCombined === Math.round(startCombined)) {
+      if (dxTotal < -dragStepPx * 0.16 || st.velocityX < -0.35) targetCombined = Math.round(startCombined) + 1;
+      else if (dxTotal > dragStepPx * 0.16 || st.velocityX > 0.35) targetCombined = Math.round(startCombined) - 1;
+    }
+    snapCombinedToSlot(targetCombined);
+    window.setTimeout(() => {
+      wasDraggedRef.current = false;
+    }, 60);
+  };
+
   const markChannelSeen = useCallback((id: string) => {
     setChannels((prev) => prev.map((c) => (c.id === id ? { ...c, seen: true } : c)));
   }, []);
@@ -812,207 +1415,206 @@ export default function TechStoriesShowcaseSection() {
       const safeIdx = Math.max(0, Math.min(channels.length - 1, idx));
       const target = channels[safeIdx];
       if (!target) return;
-      setActivePreviewIdx(safeIdx);
+      focusChannelIdx(safeIdx);
       setStoryIdx(safeIdx);
       setItemIdx(0);
       setIsOpen(true);
       markChannelSeen(target.id);
     },
-    [channels, markChannelSeen]
+    [channels, focusChannelIdx, markChannelSeen]
   );
 
   const handleSelectPosition = useCallback(
     (nextStoryIdx: number, nextItemIdx: number) => {
       setStoryIdx(nextStoryIdx);
       setItemIdx(nextItemIdx);
-      setActivePreviewIdx(nextStoryIdx);
+      focusChannelIdx(nextStoryIdx);
     },
-    []
+    [focusChannelIdx]
   );
 
-  const safePreviewIdx = Math.max(0, Math.min(channels.length - 1, activePreviewIdx));
-  const activeChannel = channels[safePreviewIdx] || channels[0];
-  const prevChannel = channels[(safePreviewIdx - 1 + channels.length) % channels.length];
-  const nextChannel = channels[(safePreviewIdx + 1) % channels.length];
-  const activeSlide = activeChannel.items[0];
+  const safeActiveIdx = Math.max(0, Math.min(channels.length - 1, activeRingIdx));
+  const activeChannel = channels[safeActiveIdx] || channels[0];
 
   return (
     <section
+      ref={sectionRef}
       data-testid="tech-stories-showcase-section"
-      className="relative w-full bg-[#0D0F12] border-t border-white/[0.07] py-20 sm:py-28 px-4 sm:px-6 overflow-x-clip"
+      aria-label="Company tech news PhoneStack showcase"
+      className={`relative w-full bg-[#090A0D] border-t border-white/[0.07] select-none ${
+        shouldReduceMotion ? "py-14 sm:py-20" : "h-[300vh] sm:h-[340vh]"
+      }`}
     >
-      <div className="max-w-6xl mx-auto">
-        {/* Editorial Heading */}
-        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
-          <h2 className="text-3xl sm:text-5xl font-black tracking-[-0.03em] text-white leading-[1.08]">
-            Company tech news, told like stories.
-          </h2>
-          <p className="mt-3.5 text-sm sm:text-base text-neutral-400 leading-relaxed max-w-xl mx-auto">
-            Daily product launches and AI breakthroughs from OpenAI, Anthropic, Google, NVIDIA, Meta,
-            and Neuralink. Tap a company ring to watch.
-          </p>
-        </div>
+      <div
+        className={`${
+          shouldReduceMotion
+            ? "relative w-full overflow-hidden flex flex-col items-center justify-center"
+            : "sticky top-0 h-screen min-h-[100dvh] w-full overflow-hidden flex flex-col items-center justify-center py-3 sm:py-5"
+        }`}
+      >
+        {/* Subtle architectural dot matrix + soft ambient spotlight matching PhoneStack reference */}
+        <div
+          aria-hidden="true"
+          className="sc-phonestack-dots pointer-events-none absolute inset-0 opacity-85"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(860px,95vw)] h-[min(700px,80%)]"
+          style={{
+            background:
+              "radial-gradient(closest-side, rgba(170, 180, 210, 0.12), rgba(213, 255, 56, 0.04) 48%, rgba(0, 0, 0, 0))",
+          }}
+        />
 
-        {/* FramerStory Horizontal Company Avatar Strip */}
-        <div className="w-full max-w-2xl mx-auto">
-          <div
-            role="list"
-            aria-label="Company tech news stories"
-            className="sc-fs-no-scrollbar flex items-start justify-start sm:justify-center gap-4 sm:gap-7 overflow-x-auto px-3 py-2"
-          >
-            {channels.map((ch, idx) => {
-              const isSelected = idx === safePreviewIdx;
-              const ringStyle = ch.seen
-                ? { background: "#2B303B" }
-                : {
-                    background: "linear-gradient(135deg, #D5FF38 0%, #4ADE80 50%, #22D3EE 100%)",
-                    boxShadow: isSelected
-                      ? "0 0 22px rgba(213, 255, 56, 0.34)"
-                      : "0 2px 12px rgba(213, 255, 56, 0.14)",
-                  };
-
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  role="listitem"
-                  aria-label={`Open story by ${ch.companyName}`}
-                  onClick={() => openStoryModal(idx)}
-                  onMouseEnter={() => setActivePreviewIdx(idx)}
-                  className="appearance-none border-none bg-transparent p-0 flex flex-col items-center gap-2 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38] rounded-2xl"
-                >
-                  <div
-                    className={`sc-fs-thumb-ring w-[58px] h-[58px] sm:w-[74px] sm:h-[74px] p-[3px] rounded-full ${
-                      isSelected && !shouldReduceMotion ? "scale-105" : ""
-                    }`}
-                    style={ringStyle}
-                  >
-                    <div className="w-full h-full p-[2.5px] rounded-full bg-[#0D0F12]">
-                      <CompanyAvatarBadge channel={ch} sizeClassName="w-full h-full" />
-                    </div>
-                  </div>
-                  <span
-                    className={`text-xs sm:text-[13px] font-semibold max-w-[78px] truncate transition-colors ${
-                      ch.seen ? "text-neutral-500" : "text-white"
-                    }`}
-                  >
-                    {ch.companyName}
-                  </span>
-                </button>
-              );
-            })}
+        <div className="relative z-10 w-full mx-auto flex flex-col items-center">
+          {/* Clean Editorial Heading */}
+          <div className="text-center max-w-4xl mx-auto px-4 sm:px-6 mb-2.5 sm:mb-3">
+            <h2 className="text-xl sm:text-3xl lg:text-[38px] font-black tracking-[-0.03em] text-white leading-[1.12]">
+              Company tech news, told like stories.
+            </h2>
+            <p className="mt-1.5 text-xs sm:text-sm text-neutral-400 leading-snug max-w-xl mx-auto">
+              Scroll or swipe the phone stack to browse launches from OpenAI, Anthropic, Google, NVIDIA, Meta, and Neuralink.
+            </p>
           </div>
-        </div>
 
-        {/* Inline Story Stage Preview (Left/Right Company Peeks + Interactive Center FramerStory Card) */}
-        <div className="mt-9 sm:mt-11 flex items-center justify-center gap-6 lg:gap-10">
-          <PeekStoryCard
-            channel={prevChannel}
-            tiltClassName="-rotate-3"
-            onSelect={() => setActivePreviewIdx((safePreviewIdx - 1 + channels.length) % channels.length)}
-          />
-
-          {/* Center Featured Story Card — 3-band layout keeps poster clean */}
-          <motion.button
-            key={activeChannel.id}
-            type="button"
-            data-testid="framer-story-preview-card"
-            onClick={() => openStoryModal(safePreviewIdx)}
-            initial={shouldReduceMotion ? false : { opacity: 0.72, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            aria-label={`Watch ${activeChannel.companyName} tech news story`}
-            className="group relative w-full max-w-[348px] sm:max-w-[380px] h-[540px] sm:h-[590px] rounded-[30px] overflow-hidden bg-[#14171D] border border-white/[0.14] shadow-[0_28px_80px_rgba(0,0,0,0.68)] cursor-pointer text-left flex flex-col focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38]"
+          {/* ── Center Phone Stack Carousel Stage ── */}
+          <div
+            role="region"
+            aria-label="Media carousel"
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={handleStagePointerEnd}
+            onPointerCancel={handleStagePointerEnd}
+            style={{ height: metrics.stageH }}
+            className="relative w-full max-w-[1440px] mx-auto cursor-grab active:cursor-grabbing touch-pan-y overflow-hidden"
           >
-            {/* Top Progress + Company Header */}
-            <div className="shrink-0 z-10 bg-[#0D0F12]/90 border-b border-white/[0.07] px-4 pt-3.5 pb-2.5 space-y-2.5">
-              <div className="flex gap-1.5 h-1 w-full">
-                {activeChannel.items.map((slide, i) => (
-                  <div key={slide.id} className="flex-1 bg-white/25 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#D5FF38] rounded-full"
-                      style={{ width: i === 0 ? "55%" : "0%" }}
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <CompanyAvatarBadge channel={activeChannel} sizeClassName="w-8 h-8" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-white leading-tight truncate">
-                      {activeChannel.companyName}
-                    </div>
-                    <div className="text-[11px] font-medium text-neutral-400">
-                      {activeChannel.timeLabel}
-                    </div>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] font-bold text-white inline-flex items-center gap-1.5 group-hover:bg-[#D5FF38] group-hover:text-black transition-colors">
-                  <Play className="w-3 h-3 fill-current" aria-hidden="true" />
-                  Watch
-                </span>
-              </div>
+            {/* Horizontally Masked Cascading Stack Wings Behind Phone */}
+            <div className="sc-phonestack-edge-mask relative w-full h-full">
+              {ringEntries.map((entry) => (
+                <PhoneStackWingCard
+                  key={entry.key}
+                  entry={entry}
+                  totalRing={totalRing}
+                  slotProgress={slotProgress}
+                  wingRotateY={wingRotateY}
+                  metrics={metrics}
+                  shouldReduceMotion={shouldReduceMotion}
+                  onSelectWing={rotateToNearestCopy}
+                  wasDraggedRef={wasDraggedRef}
+                />
+              ))}
             </div>
 
-            {/* Unobstructed Poster Stage */}
-            <div className="relative flex-1 min-h-0 bg-[#07080B] overflow-hidden flex items-center justify-center">
+            {/* Center Front Titanium Smartphone Frame (z-400, above all wings) */}
+            <div
+              style={{
+                width: metrics.phoneW,
+                height: metrics.phoneH,
+              }}
+              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[400]"
+            >
+              {/* Ambient Layered Floor Drop Shadow */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-cover bg-center scale-110 blur-xl opacity-45"
-                style={{ backgroundImage: `url(${activeSlide.coverUrl})` }}
+                className="absolute inset-0 rounded-[48px] sm:rounded-[54px] shadow-[0_36px_81px_rgba(0,0,0,0.68),0_10.8px_21.6px_rgba(0,0,0,0.58)]"
               />
-              <Image
-                src={activeSlide.coverUrl}
-                alt={activeSlide.headline}
-                width={1080}
-                height={1920}
-                unoptimized
-                className="relative z-[1] w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+
+              {/* Left Side Hardware Buttons (Mute, Vol Up, Vol Down) */}
+              <div
+                aria-hidden="true"
+                className="sc-phonestack-side-btn absolute -left-[3.5px] top-[19%] w-[4.5px] h-[22px] sm:h-[25px] rounded-[4px]"
               />
-            </div>
+              <div
+                aria-hidden="true"
+                className="sc-phonestack-side-btn absolute -left-[3.5px] top-[26%] w-[4.5px] h-[42px] sm:h-[48px] rounded-[4px]"
+              />
+              <div
+                aria-hidden="true"
+                className="sc-phonestack-side-btn absolute -left-[3.5px] top-[35%] w-[4.5px] h-[42px] sm:h-[48px] rounded-[4px]"
+              />
+              {/* Right Side Hardware Power Button */}
+              <div
+                aria-hidden="true"
+                className="sc-phonestack-side-btn absolute -right-[3.5px] top-[29%] w-[4.5px] h-[64px] sm:h-[74px] rounded-[4px]"
+              />
 
-            {/* Bottom Headline & Summary Band */}
-            <div className="shrink-0 z-10 bg-[#0D0F12]/95 border-t border-white/[0.08] px-4 py-3.5 space-y-1">
-              <h3 className="text-[15px] sm:text-base font-extrabold text-white leading-snug tracking-tight line-clamp-2">
-                {activeSlide.headline}
-              </h3>
-              <p className="text-xs text-neutral-400 leading-relaxed line-clamp-2">
-                {activeSlide.caption}
-              </p>
-            </div>
-          </motion.button>
+              {/* Metallic Titanium Outer Chassis + Subtle Antenna Seams */}
+              <div
+                aria-hidden="true"
+                className="sc-phonestack-chassis relative w-full h-full rounded-[48px] sm:rounded-[54px] overflow-hidden"
+              >
+                <div className="absolute left-0 top-[48px] w-[7px] h-[3.5px] bg-black/40" />
+                <div className="absolute right-0 top-[48px] w-[7px] h-[3.5px] bg-black/40" />
+                <div className="absolute left-0 bottom-[48px] w-[7px] h-[3.5px] bg-black/40" />
+                <div className="absolute right-0 bottom-[48px] w-[7px] h-[3.5px] bg-black/40" />
+              </div>
 
-          <PeekStoryCard
-            channel={nextChannel}
-            tiltClassName="rotate-3"
-            onSelect={() => setActivePreviewIdx((safePreviewIdx + 1) % channels.length)}
-          />
+              {/* Inner Deep Obsidian Bezel Rim */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-[6px] sm:inset-[7px] rounded-[43px] sm:rounded-[48px] bg-[#05070A] shadow-[inset_0_1px_1.8px_rgba(255,255,255,0.14)]"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-[8px] sm:inset-[9px] rounded-[41px] sm:rounded-[46px] bg-gradient-to-b from-[#0A0A0C] to-[#020203] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]"
+              />
+
+              {/* Active Interactive OLED Screen Viewport */}
+              <button
+                type="button"
+                data-testid="framer-story-preview-card"
+                onClick={() => {
+                  if (wasDraggedRef.current) return;
+                  openStoryModal(safeActiveIdx);
+                }}
+                aria-label={`Watch ${activeChannel.companyName} tech news story`}
+                className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[36px] sm:rounded-[41px] bg-[#050506] overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D5FF38]"
+                style={{
+                  width: metrics.screenW,
+                  height: metrics.screenH,
+                  WebkitMaskImage: "-webkit-radial-gradient(white, black)",
+                }}
+              >
+                {ringEntries.map((entry) => (
+                  <PhoneScreenSlide
+                    key={`screen-${entry.key}`}
+                    entry={entry}
+                    totalRing={totalRing}
+                    slotProgress={slotProgress}
+                    metrics={metrics}
+                    shouldReduceMotion={shouldReduceMotion}
+                  />
+                ))}
+
+                {/* Top Dynamic Island Pill with Sapphire Lens Dot */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[9px] sm:top-[11px] left-1/2 -translate-x-1/2 z-30 w-[86px] sm:w-[100px] h-[25px] sm:h-[29px] rounded-full bg-black flex items-center justify-end pr-2 sm:pr-2.5"
+                >
+                  <div className="sc-phonestack-camera-lens w-[11px] h-[11px] sm:w-[13px] sm:h-[13px] rounded-full" />
+                </div>
+
+              {/* Bottom iOS Home Indicator */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-[8px] sm:bottom-[10px] left-1/2 -translate-x-1/2 z-30 w-[90px] sm:w-[104px] h-[4px] sm:h-[4.5px] rounded-full bg-white/90"
+              />
+            </button>
+          </div>
+        </div>
         </div>
 
-        {/* Bottom Action Row */}
-        <div className="mt-9 flex items-center justify-center gap-3">
-          <Link
-            href="/tech-news"
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#D5FF38] hover:bg-[#c8f232] text-[#0D0F12] text-xs sm:text-sm font-extrabold tracking-tight shadow-lg transition-colors"
-          >
-            <span>Explore Tech News</span>
-            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-          </Link>
-        </div>
+        {/* Fullscreen FramerStory Overlay Modal */}
+        <FramerStoryOverlay
+          channels={channels}
+          isOpen={isOpen}
+          storyIdx={storyIdx}
+          itemIdx={itemIdx}
+          onClose={() => setIsOpen(false)}
+          onSelectPosition={handleSelectPosition}
+          onMarkSeen={markChannelSeen}
+        />
       </div>
-
-      {/* Fullscreen FramerStory Overlay Modal */}
-      <FramerStoryOverlay
-        channels={channels}
-        isOpen={isOpen}
-        storyIdx={storyIdx}
-        itemIdx={itemIdx}
-        onClose={() => setIsOpen(false)}
-        onSelectPosition={handleSelectPosition}
-        onMarkSeen={markChannelSeen}
-      />
     </section>
   );
 }

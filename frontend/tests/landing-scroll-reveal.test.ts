@@ -193,8 +193,13 @@ describe("Landing page smooth scroll reveal system", () => {
       src.includes("requestAnimationFrame") &&
         src.includes("fetchStudentTechNews") &&
         src.includes("HOLD_TO_PAUSE_MS") &&
-        src.includes("createPortal"),
-      "Section must implement FramerStory RAF progress bars, hold-to-pause, portal modal, and live API hydration"
+        src.includes("createPortal") &&
+        src.includes("useScroll") &&
+        src.includes('aria-label="Media carousel"') &&
+        src.includes("sc-phonestack-chassis") &&
+        src.includes("PhoneStackWingCard") &&
+        src.includes("PhoneScreenSlide"),
+      "Section must implement FramerStory RAF progress bars, hold-to-pause, portal modal, scroll-driven Titanium PhoneStack carousel, and live API hydration"
     );
     assert.strictEqual(COMPANY_TECH_STORIES_FALLBACK.length, 6, "Must showcase 6 major tech company channels");
     for (const ch of COMPANY_TECH_STORIES_FALLBACK) {
