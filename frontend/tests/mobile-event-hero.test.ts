@@ -12,7 +12,9 @@ describe("Mobile Full-Bleed Event Hero Section", () => {
 
     assert.ok(src.includes("MobileEventHero"), "EventHeroCard must define MobileEventHero");
     assert.ok(src.includes("sticky top-0"), "MobileEventHero must stick at top while content sheet rises over it");
-    assert.ok(src.includes("--font-serif-display"), "MobileEventHero must use editorial serif headline font");
+    assert.ok(src.includes("mobile_banner_url"), "EventHeroCard must wire optional dedicated mobile_banner_url");
+    assert.ok(src.includes("absolute inset-0 z-0"), "MobileEventHero must render dedicated mobile banners full-bleed edge-to-edge");
+    assert.ok(src.includes("aspect-[2.55/1]"), "MobileEventHero must fall back to uncropped 2.55:1 aspect for desktop banners");
     assert.ok(src.includes("md:hidden"), "MobileEventHero must target mobile viewports");
     assert.ok(src.includes("hidden md:block"), "EventHeroCard must preserve desktop layout");
     assert.ok(src.includes('role="tablist"'), "MobileEventHero must render centered pagination dots when multiple events exist");
@@ -47,6 +49,12 @@ describe("Mobile Full-Bleed Event Hero Section", () => {
     assert.ok(
       mobileNavSrc.includes("isDockedHeroHeader"),
       "MobileNav must collapse Event Hero into a centered navbar pill when scrolled down"
+    );
+    assert.ok(
+      mobileNavSrc.includes("docked-header-corner-left") &&
+        mobileNavSrc.includes("docked-header-corner-right") &&
+        !mobileNavSrc.includes("rounded-t-[20px] bg-white dark:bg-black"),
+      "MobileNav must render transparent-centered 24px concave corner arches below docked header without an opaque strip"
     );
     assert.ok(
       mobileNavSrc.includes("dashboard-active-event-change"),

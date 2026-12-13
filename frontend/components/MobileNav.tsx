@@ -232,7 +232,7 @@ function MobileNavContent() {
   const isProfile = pathname === "/profile";
   const isNotifications = pathname === "/notifications";
   const isHeroHeader = isDashboard && !isNotifications;
-  const isDockedHeroHeader = isHeroHeader && heroScrollY >= 266;
+  const isDockedHeroHeader = isHeroHeader && heroScrollY >= 244;
   const isOverlayHeader = isHeroHeader && !isDockedHeroHeader;
 
   const fallbackEvent = studentEventsData?.events?.[0];
@@ -311,22 +311,21 @@ function MobileNavContent() {
           style={
             isDockedHeroHeader
               ? {
-                  background:
-                    "linear-gradient(135deg, #062528 0%, #0A3E42 55%, #052629 100%)",
+                  background: "linear-gradient(180deg, #052225 0%, #083337 100%)",
                 }
               : undefined
           }
-          className={`md:hidden fixed top-0 inset-x-0 z-30 flex flex-col transition-colors duration-200 ${
+          className={`md:hidden fixed top-0 inset-x-0 z-30 flex flex-col transition-colors duration-150 ${
             isNotifications
               ? "bg-black border-b border-white/10 text-white"
               : isDockedHeroHeader
-              ? "text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+              ? "text-white"
               : isOverlayHeader
               ? "bg-transparent border-b border-transparent text-white"
               : "text-slate-900 dark:text-white bg-white dark:bg-black border-b border-slate-200/80 dark:border-white/10"
           }`}
         >
-          <div className="w-full h-14 flex items-center justify-between gap-2 px-4">
+          <div className={`w-full ${isHeroHeader ? "h-[60px]" : "h-14"} flex items-center justify-between gap-2 px-4`}>
             <div className="flex items-center gap-2 shrink-0">
               {isActiveRoadmapView ? (
                 <button
@@ -451,10 +450,27 @@ function MobileNavContent() {
         </div>
 
           {isDockedHeroHeader && (
-            <div
-              aria-hidden="true"
-              className="w-full h-2.5 rounded-t-[20px] bg-white dark:bg-black"
-            />
+            <>
+              {/* Concave 24px corner spandrels so scrolled content clips directly into the rounded sheet arch */}
+              <div
+                aria-hidden="true"
+                data-testid="docked-header-corner-left"
+                style={{
+                  background:
+                    "radial-gradient(circle at 24px 25px, transparent 24px, #083337 24.5px)",
+                }}
+                className="pointer-events-none absolute top-full left-0 -mt-[1px] w-6 h-[25px]"
+              />
+              <div
+                aria-hidden="true"
+                data-testid="docked-header-corner-right"
+                style={{
+                  background:
+                    "radial-gradient(circle at 0px 25px, transparent 24px, #083337 24.5px)",
+                }}
+                className="pointer-events-none absolute top-full right-0 -mt-[1px] w-6 h-[25px]"
+              />
+            </>
           )}
         </header>
       )}

@@ -13,6 +13,7 @@ export interface EventItem {
   location?: string | null;
   category: EventCategory;
   banner_url: string;
+  mobile_banner_url?: string | null;
   description?: string | null;
   is_hackathon: boolean;
   prize_pool?: string | null;
@@ -35,6 +36,7 @@ export interface CreateEventPayload {
   end_date: string;
   category: EventCategory;
   banner_url: string;
+  mobile_banner_url?: string | null;
   location?: string | null;
   description?: string | null;
   is_hackathon: boolean;

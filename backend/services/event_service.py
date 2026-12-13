@@ -305,6 +305,14 @@ def get_admin_event_by_id(event_id: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _is_missing_mobile_banner_column_err(err_msg: str) -> bool:
+    """Detects PostgREST schema-cache error when events.mobile_banner_url migration hasn't run yet."""
+    lower = err_msg.lower()
+    return "mobile_banner_url" in lower and (
+        "pgrst204" in lower or "schema cache" in lower or "column" in lower
+    )
+
+
 def create_event(data: CreateEventRequest, user_id: str) -> Dict[str, Any]:
     """Inserts a new event record with authoritative created_by = user_id."""
     sb = get_supabase()
@@ -325,6 +333,7 @@ def create_event(data: CreateEventRequest, user_id: str) -> Dict[str, Any]:
         "location": data.location.strip() if data.location else None,
         "category": _get_enum_val(data.category),
         "banner_url": data.banner_url.strip(),
+        "mobile_banner_url": data.mobile_banner_url.strip() if data.mobile_banner_url else None,
         "description": data.description.strip() if data.description else None,
         "is_hackathon": data.is_hackathon,
         "prize_pool": data.prize_pool.strip() if (data.is_hackathon and data.prize_pool) else None,
@@ -351,7 +360,22 @@ def create_event(data: CreateEventRequest, user_id: str) -> Dict[str, Any]:
         return created
     except Exception as e:
         err_msg = str(e)
-        logger.error(f"Failed to insert event into database: {e}")
+        if _is_missing_mobile_banner_column_err(err_msg):
+            if record.get("mobile_banner_url"):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Database column 'mobile_banner_url' is missing. Run migration 20261214_add_events_mobile_banner_url.sql in Supabase first.",
+                )
+            fallback_record = {k: v for k, v in record.items() if k != "mobile_banner_url"}
+            try:
+                res = sb.from_("events").insert(fallback_record).execute()
+                created = res.data[0] if (res.data and len(res.data) > 0) else fallback_record
+                invalidate_event_cache(created.get("id"))
+                return created
+            except Exception as retry_err:
+                err_msg = str(retry_err)
+                logger.error(f"Retry insert without mobile_banner_url failed: {retry_err}")
+        logger.error(f"Failed to insert event into database: {err_msg}")
         if "foreign key" in err_msg.lower() or "created_by" in err_msg.lower():
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -426,6 +450,8 @@ def update_event(event_id: str, data: UpdateEventRequest) -> Dict[str, Any]:
         update_payload["category"] = _get_enum_val(data.category)
     if data.banner_url is not None:
         update_payload["banner_url"] = data.banner_url.strip()
+    if "mobile_banner_url" in data.model_fields_set:
+        update_payload["mobile_banner_url"] = data.mobile_banner_url.strip() if data.mobile_banner_url else None
     if "description" in data.model_fields_set:
         update_payload["description"] = data.description.strip() if data.description else None
 
@@ -473,7 +499,22 @@ def update_event(event_id: str, data: UpdateEventRequest) -> Dict[str, Any]:
         return updated
     except Exception as e:
         err_msg = str(e)
-        logger.error(f"Failed to update event {clean_id}: {e}")
+        if _is_missing_mobile_banner_column_err(err_msg):
+            if update_payload.get("mobile_banner_url"):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Database column 'mobile_banner_url' is missing. Run migration 20261214_add_events_mobile_banner_url.sql in Supabase first.",
+                )
+            fallback_payload = {k: v for k, v in update_payload.items() if k != "mobile_banner_url"}
+            try:
+                res = sb.from_("events").update(fallback_payload).eq("id", clean_id).execute()
+                updated = res.data[0] if (res.data and len(res.data) > 0) else {**existing, **fallback_payload}
+                invalidate_event_cache(clean_id)
+                return updated
+            except Exception as retry_err:
+                err_msg = str(retry_err)
+                logger.error(f"Retry update without mobile_banner_url failed for {clean_id}: {retry_err}")
+        logger.error(f"Failed to update event {clean_id}: {err_msg}")
         if "chk_events_date_order" in err_msg:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

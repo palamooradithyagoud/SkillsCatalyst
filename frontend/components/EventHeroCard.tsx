@@ -26,12 +26,8 @@ const EDITORIAL_SERIF_FONT =
 interface MobileEventHeroProps {
   slideKey: string;
   direction: number;
-  ribbonText: string;
-  headline: React.ReactNode;
-  subText: string;
-  pillText: string;
-  microText: string;
-  bannerUrl?: string | null;
+  desktopBannerUrl?: string | null;
+  mobileBannerUrl?: string | null;
   bannerAlt: string;
   ctaHref: string;
   ctaLabel: string;
@@ -52,16 +48,12 @@ interface MobileEventHeroProps {
   shouldBlockClick: () => boolean;
 }
 
-/** Full-bleed sticky mobile editorial hero collapsing into the navbar on scroll. */
+/** Full-bleed sticky mobile event hero displaying dedicated 5:4 artwork or 2.55:1 desktop fallback. */
 function MobileEventHero({
   slideKey,
   direction,
-  ribbonText,
-  headline,
-  subText,
-  pillText,
-  microText,
-  bannerUrl,
+  desktopBannerUrl,
+  mobileBannerUrl,
   bannerAlt,
   ctaHref,
   ctaLabel,
@@ -87,7 +79,7 @@ function MobileEventHero({
     if (typeof window === "undefined") return;
     const updateProgress = () => {
       const y = Math.max(window.scrollY, document.querySelector("main")?.scrollTop || 0);
-      const p = Math.min(1, Math.max(0, y / 220));
+      const p = Math.min(1, Math.max(0, y / 205));
       sectionRef.current?.style.setProperty("--hero-p", p.toFixed(3));
     };
     updateProgress();
@@ -101,6 +93,7 @@ function MobileEventHero({
 
   const ctaClassName =
     "inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#D5FF38] hover:bg-[#c6f228] active:scale-95 text-black font-bold text-[12.5px] tracking-tight shadow-[0_8px_22px_rgba(213,255,56,0.28)] transition-all cursor-pointer";
+  const hasMobileHero = Boolean(mobileBannerUrl);
 
   return (
     <section
@@ -115,92 +108,41 @@ function MobileEventHero({
         background: MOBILE_HERO_BG,
         ["--hero-p" as string]: "0",
       }}
-      className="md:hidden sticky top-0 z-0 overflow-hidden -mx-3.5 sm:-mx-6 w-[calc(100%+1.75rem)] sm:w-[calc(100%+3rem)] pt-[62px] pb-11 px-5 min-h-[346px] flex flex-col justify-between select-none"
+      className="md:hidden sticky top-0 z-0 overflow-hidden -mx-3.5 sm:-mx-6 w-[calc(100%+1.75rem)] sm:w-[calc(100%+3rem)] pt-[60px] pb-9 min-h-[328px] flex flex-col justify-between select-none"
     >
-      {/* Full-bleed Event Visual / Trophy Scene (blends organically into left copy scrim) */}
-      <AnimatePresence initial={false} mode="wait" custom={direction}>
-        <motion.div
-          key={`bg-${slideKey}`}
-          custom={direction}
-          initial={{ opacity: 0, x: direction >= 0 ? 22 : -22 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: direction >= 0 ? -22 : 22 }}
-          transition={{ duration: 0.28, ease: "easeOut" }}
-          className="pointer-events-none absolute inset-0 z-0"
-        >
-          {bannerUrl ? (
-            <div
-              style={{
-                maskImage:
-                  "linear-gradient(95deg, transparent 0%, rgba(0,0,0,0.28) 32%, rgba(0,0,0,0.88) 65%, rgba(0,0,0,0.95) 100%)",
-                WebkitMaskImage:
-                  "linear-gradient(95deg, transparent 0%, rgba(0,0,0,0.28) 32%, rgba(0,0,0,0.88) 65%, rgba(0,0,0,0.95) 100%)",
-              }}
-              className="absolute inset-y-0 left-[26%] right-0"
-            >
-              <Image
-                src={bannerUrl}
-                alt={bannerAlt}
-                fill
-                sizes="80vw"
-                priority={priority}
-                className="object-cover object-center select-none"
-                draggable={false}
-                unoptimized
-              />
-            </div>
-          ) : (
-            <div className="absolute right-2 bottom-9 w-[152px] h-[152px]">
-              <Image
-                src="/images/hub/gold_trophy.png"
-                alt={bannerAlt}
-                fill
-                sizes="152px"
-                priority={priority}
-                className="object-contain select-none drop-shadow-[0_20px_30px_rgba(0,0,0,0.55)]"
-              />
-            </div>
-          )}
-
-          {/* Left editorial scrim + smooth atmospheric blend */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background: bannerUrl
-                ? "linear-gradient(95deg, #052326 0%, rgba(5,35,38,0.94) 38%, rgba(6,44,47,0.46) 72%, rgba(6,44,47,0.18) 100%)"
-                : "radial-gradient(circle at 80% 42%, rgba(213, 255, 56, 0.14) 0%, transparent 55%)",
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(4,24,26,0.52) 0%, transparent 32%, rgba(4,24,26,0.78) 100%)",
-            }}
-          />
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Scroll-driven atmospheric darkening veil as the bottom sheet rises (Img 2 -> Img 3) */}
+      {/* Scroll-driven atmospheric darkening veil as the bottom sheet rises */}
       <div
         aria-hidden="true"
         style={{
           opacity: "calc(var(--hero-p, 0) * 0.92)",
           background:
-            "linear-gradient(155deg, #062528 0%, #0A3E42 52%, #04191B 100%)",
+            "linear-gradient(180deg, #052225 0%, #083337 22%, #0A3E42 58%, #04191B 100%)",
         }}
         className="pointer-events-none absolute inset-0 z-[1]"
       />
 
-      {/* Foreground Left Editorial Copy (swipeable horizontally, fades cleanly before sheet covers it) */}
+      {hasMobileHero && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-20 z-[2] bg-gradient-to-b from-black/45 via-black/15 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 z-[2] bg-gradient-to-t from-black/70 via-black/30 to-transparent"
+          />
+        </>
+      )}
+
+      {/* Swipeable Full-Bleed Mobile Artwork (when uploaded) or Desktop Banner Fallback */}
       <AnimatePresence initial={false} mode="wait" custom={direction}>
         <motion.div
-          key={`copy-${slideKey}`}
+          key={`media-${slideKey}`}
           custom={direction}
-          initial={{ opacity: 0, x: direction >= 0 ? 18 : -18 }}
+          initial={{ opacity: 0, x: direction >= 0 ? 22 : -22 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: direction >= 0 ? -18 : 18 }}
-          transition={{ duration: 0.24, ease: "easeOut" }}
+          exit={{ opacity: 0, x: direction >= 0 ? -22 : 22 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
           drag={canSwipe ? "x" : false}
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.2}
@@ -208,48 +150,81 @@ function MobileEventHero({
           onDragEnd={onDragEnd}
           style={{
             touchAction: "pan-y",
-            opacity: "calc(max(0, 1 - var(--hero-p, 0) * 1.15))",
-            transform: "translateY(calc(var(--hero-p, 0) * -10px))",
+            opacity: "calc(max(0.08, 1 - var(--hero-p, 0) * 1.15))",
+            transform: "translateY(calc(var(--hero-p, 0) * -8px))",
           }}
-          className="relative z-10 flex flex-col items-start max-w-[68%] my-auto py-0.5"
+          className={
+            hasMobileHero
+              ? "absolute inset-0 z-0"
+              : "relative z-10 w-full my-auto flex items-center justify-center"
+          }
         >
-          {/* Left-edge ribbon banner tag matching reference Img 1 */}
-          <div className="-ml-5 pl-5 pr-4 py-1 rounded-r-full bg-[#021719]/90 border-y border-r border-white/15 shadow-sm">
-            <span
-              style={{ fontFamily: EDITORIAL_SERIF_FONT }}
-              className="block text-[12.5px] font-bold italic text-[#D5FF38] tracking-wide truncate max-w-[180px]"
+          {mobileBannerUrl ? (
+            <Image
+              src={mobileBannerUrl}
+              alt={bannerAlt}
+              fill
+              sizes="100vw"
+              priority={priority}
+              className="object-cover object-center pointer-events-none select-none"
+              draggable={false}
+              unoptimized
+            />
+          ) : desktopBannerUrl ? (
+            <div
+              style={{
+                maskImage:
+                  "linear-gradient(180deg, transparent 0%, black 8%, black 92%, transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(180deg, transparent 0%, black 8%, black 92%, transparent 100%)",
+              }}
+              className="relative w-full aspect-[2.55/1]"
             >
-              {ribbonText}
-            </span>
-          </div>
-
-          <h2
-            style={{ fontFamily: EDITORIAL_SERIF_FONT }}
-            className="mt-1.5 text-[21px] leading-[1.1] font-bold italic text-white tracking-[-0.015em] drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] line-clamp-2"
-          >
-            {headline}
-          </h2>
-
-          <p className="mt-1 text-[11.5px] leading-snug font-semibold text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)] line-clamp-1">
-            {subText}
-          </p>
-
-          {/* Highlight pill badge + micro info (mirrors "Code: RELAX / T&C Apply") */}
-          <div className="mt-2 flex flex-col items-start">
-            <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-[#D5FF38] text-black text-[10.5px] font-bold tracking-tight shadow-md max-w-full truncate">
-              {pillText}
-            </span>
-            <span className="mt-1 text-[9.5px] font-medium text-white/80 leading-none truncate max-w-[190px]">
-              {microText}
-            </span>
-          </div>
+              <Image
+                src={desktopBannerUrl}
+                alt={bannerAlt}
+                fill
+                sizes="100vw"
+                priority={priority}
+                className="object-cover object-center pointer-events-none select-none"
+                draggable={false}
+                unoptimized
+              />
+            </div>
+          ) : (
+            <div className="w-full px-5 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2
+                  style={{ fontFamily: EDITORIAL_SERIF_FONT }}
+                  className="text-[22px] leading-[1.1] font-bold italic text-white"
+                >
+                  Compete, Build.
+                  <br />
+                  Win Together.
+                </h2>
+                <p className="mt-1.5 text-[11.5px] text-white/80 font-medium">
+                  Verified collegiate hackathons &amp; tech sprints
+                </p>
+              </div>
+              <div className="relative w-[108px] h-[108px] shrink-0">
+                <Image
+                  src="/images/hub/gold_trophy.png"
+                  alt={bannerAlt}
+                  fill
+                  sizes="108px"
+                  priority={priority}
+                  className="object-contain select-none drop-shadow-[0_16px_26px_rgba(0,0,0,0.5)]"
+                />
+              </div>
+            </div>
+          )}
         </motion.div>
       </AnimatePresence>
 
       {/* Bottom Centered CTA + Pagination Dots (fade softly as sheet slides up over them) */}
       <div
         style={{ opacity: "calc(max(0, 1 - var(--hero-p, 0) * 3.2))" }}
-        className="relative z-20 flex flex-col items-center pt-1.5"
+        className={`relative z-20 ${hasMobileHero ? "mt-auto" : ""} flex flex-col items-center pt-2 px-5`}
       >
         {isExternalCta ? (
           <a
@@ -302,21 +277,6 @@ function MobileEventHero({
       </div>
     </section>
   );
-}
-
-function formatEventDate(dateStr?: string | null): string {
-  if (!dateStr) return "Aug 26, 2026";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return "Aug 26, 2026";
-    return d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return "Aug 26, 2026";
-  }
 }
 
 const slideVariants: Variants = {
@@ -503,18 +463,8 @@ export default function EventHeroCard({ onOpenPricing }: EventHeroCardProps) {
         <MobileEventHero
           slideKey="fallback"
           direction={0}
-          ribbonText="Campus Events"
-          headline={
-            <>
-              Compete, Build.
-              <br />
-              Win Together.
-            </>
-          }
-          subText="on Hackathons & Sprints"
-          pillText="Live Now · Open Entry"
-          microText="Verified collegiate opportunities"
-          bannerUrl={null}
+          desktopBannerUrl={null}
+          mobileBannerUrl={null}
           bannerAlt="Featured Hackathons"
           ctaHref="/explore?tab=events"
           ctaLabel="Explore Events"
@@ -585,7 +535,7 @@ export default function EventHeroCard({ onOpenPricing }: EventHeroCardProps) {
   if (!currentEvent) {
     return (
       <>
-        <div className="md:hidden -mx-3.5 sm:-mx-6 w-[calc(100%+1.75rem)] sm:w-[calc(100%+3rem)] min-h-[346px] bg-[#062528] animate-pulse" />
+        <div className="md:hidden -mx-3.5 sm:-mx-6 w-[calc(100%+1.75rem)] sm:w-[calc(100%+3rem)] min-h-[328px] bg-[#062528] animate-pulse" />
         <div
           style={{ aspectRatio: "2.55 / 1" }}
           className="hidden md:block w-full max-w-[540px] aspect-[2.55/1] rounded-2xl sm:rounded-3xl bg-slate-900/80 animate-pulse"
@@ -594,34 +544,13 @@ export default function EventHeroCard({ onOpenPricing }: EventHeroCardProps) {
     );
   }
 
-  const startDateStr = formatEventDate(currentEvent.start_date);
-  const mobileRibbonText = currentEvent.conducted_by_college || "Featured Event";
-  const mobileSubText =
-    currentEvent.description?.trim() ||
-    [startDateStr, currentEvent.mode || currentEvent.category].filter(Boolean).join(" · ");
-  const mobilePillText = currentEvent.prize_pool
-    ? `Prize: ${currentEvent.prize_pool}`
-    : currentEvent.is_hackathon
-    ? "Hackathon · Live"
-    : "Open Entry";
-  const mobileMicroText = [
-    currentEvent.team_size,
-    currentEvent.location,
-  ]
-    .filter(Boolean)
-    .join(" · ") || "Limited spots · Register early";
-
   return (
     <>
       <MobileEventHero
         slideKey={currentEvent.id}
         direction={direction}
-        ribbonText={mobileRibbonText}
-        headline={currentEvent.event_name}
-        subText={mobileSubText}
-        pillText={mobilePillText}
-        microText={mobileMicroText}
-        bannerUrl={currentEvent.banner_url}
+        desktopBannerUrl={currentEvent.banner_url}
+        mobileBannerUrl={currentEvent.mobile_banner_url}
         bannerAlt={currentEvent.event_name}
         ctaHref={currentEvent.event_link || "#"}
         ctaLabel="Register"

@@ -46,6 +46,18 @@ def is_valid_url(url: str) -> bool:
     return bool(URL_REGEX.match(u))
 
 
+def _validate_optional_image_url(v: Optional[str], field_label: str) -> Optional[str]:
+    """Validates an optional image URL/path, normalizing blanks to None."""
+    if v is None:
+        return None
+    cleaned = v.strip()
+    if not cleaned:
+        return None
+    if not is_valid_url(cleaned):
+        raise ValueError(f"{field_label} must be a valid URL or path")
+    return cleaned
+
+
 class CreateEventRequest(BaseModel):
     event_name: str = Field(..., min_length=2, max_length=255, description="Name of the event/hackathon")
     conducted_by_college: str = Field(..., min_length=2, max_length=255, description="Host college or organization")
@@ -54,7 +66,8 @@ class CreateEventRequest(BaseModel):
     start_date: datetime = Field(..., description="Event start date and time")
     end_date: datetime = Field(..., description="Event end date and time")
     category: EventCategory = Field(..., description="Event category: 'online' or 'offline'")
-    banner_url: str = Field(..., description="URL or path to event poster / banner image")
+    banner_url: str = Field(..., description="URL or path to desktop event poster / banner image")
+    mobile_banner_url: Optional[str] = Field(None, description="Optional URL or path to full-bleed mobile event hero image")
     location: Optional[str] = Field(None, max_length=255, description="Physical venue / city (optional for online)")
     description: Optional[str] = Field(None, max_length=5000, description="Detailed event synopsis")
 
@@ -84,6 +97,11 @@ class CreateEventRequest(BaseModel):
         if not is_valid_url(v):
             raise ValueError("Banner URL must be a valid URL or path")
         return v
+
+    @field_validator("mobile_banner_url")
+    @classmethod
+    def validate_mobile_banner_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_image_url(v, "Mobile banner URL")
 
     @model_validator(mode="after")
     def validate_dates_and_hackathon_rules(self):
@@ -121,6 +139,7 @@ class UpdateEventRequest(BaseModel):
     end_date: Optional[datetime] = None
     category: Optional[EventCategory] = None
     banner_url: Optional[str] = None
+    mobile_banner_url: Optional[str] = None
     location: Optional[str] = None
     description: Optional[str] = None
 
@@ -147,11 +166,12 @@ class UpdateEventRequest(BaseModel):
     @field_validator("banner_url")
     @classmethod
     def validate_banner_url_opt(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            v = v.strip()
-            if not is_valid_url(v):
-                raise ValueError("Banner URL must be a valid URL or path")
-        return v
+        return _validate_optional_image_url(v, "Banner URL")
+
+    @field_validator("mobile_banner_url")
+    @classmethod
+    def validate_mobile_banner_url_opt(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_image_url(v, "Mobile banner URL")
 
     @model_validator(mode="after")
     def validate_date_coherence(self):
@@ -175,6 +195,7 @@ class EventResponse(BaseModel):
     location: Optional[str] = None
     category: str
     banner_url: str
+    mobile_banner_url: Optional[str] = None
     description: Optional[str] = None
     is_hackathon: bool = False
     prize_pool: Optional[str] = None

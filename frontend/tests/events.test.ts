@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 import * as FacadeAPI from "@/lib/api";
 import * as EventsAPI from "@/lib/api/events";
@@ -59,5 +61,38 @@ describe("Events Module API & Types Integrity", () => {
     assert.strictEqual(mockPayload.is_hackathon, false);
     assert.strictEqual(mockPayload.prize_pool, undefined);
     assert.strictEqual(mockPayload.registration_deadline, undefined);
+  });
+
+  it("supports optional mobile_banner_url across event types and AdminEventsCMS", () => {
+    const createPayload: CreateEventPayload = {
+      event_name: "Campus Builders Summit 2026",
+      conducted_by_college: "IIT Hyderabad",
+      event_link: "https://example.com/register",
+      category: "offline",
+      banner_url: "https://example.com/desktop-banner.png",
+      mobile_banner_url: "https://example.com/mobile-hero.png",
+      start_date: "2026-12-01T00:00:00Z",
+      end_date: "2026-12-02T23:59:59Z",
+      is_hackathon: true,
+    };
+    const updatePayload: UpdateEventPayload = {
+      mobile_banner_url: null,
+    };
+    const itemSample: Pick<EventItem, "banner_url" | "mobile_banner_url"> = {
+      banner_url: createPayload.banner_url,
+      mobile_banner_url: createPayload.mobile_banner_url,
+    };
+
+    assert.strictEqual(createPayload.mobile_banner_url, "https://example.com/mobile-hero.png");
+    assert.strictEqual(updatePayload.mobile_banner_url, null);
+    assert.strictEqual(itemSample.mobile_banner_url, "https://example.com/mobile-hero.png");
+
+    const cmsSrc = fs.readFileSync(
+      path.resolve(__dirname, "../components/admin/AdminEventsCMS.tsx"),
+      "utf-8"
+    );
+    assert.ok(cmsSrc.includes("MOBILE_EVENT_ASPECT_OPTIONS"), "AdminEventsCMS must configure 5:4 mobile aspect presets");
+    assert.ok(cmsSrc.includes("Upload Mobile Image"), "AdminEventsCMS must allow uploading a dedicated mobile hero image");
+    assert.ok(cmsSrc.includes("mobile_banner_url"), "AdminEventsCMS must include mobile_banner_url in event form and payloads");
   });
 });

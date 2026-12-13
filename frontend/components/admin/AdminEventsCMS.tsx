@@ -38,10 +38,18 @@ import {
 import ImageCropModal, { type AspectRatioOption } from "./ImageCropModal";
 
 const EVENT_ASPECT_OPTIONS: AspectRatioOption[] = [
-  { id: "hero", label: "2.6:1 (Event Hero Banner)", ratio: 2.63 },
+  { id: "hero", label: "2.6:1 (Desktop Hero)", ratio: 2.63 },
   { id: "16:9", label: "16:9 (Widescreen)", ratio: 16 / 9 },
   { id: "4:3", label: "4:3 (Standard)", ratio: 4 / 3 },
   { id: "1:1", label: "1:1 (Square)", ratio: 1 },
+  { id: "free", label: "Original", ratio: null },
+];
+
+const MOBILE_EVENT_ASPECT_OPTIONS: AspectRatioOption[] = [
+  { id: "mobile_hero", label: "5:4 (Mobile Full-Screen)", ratio: 1.18 },
+  { id: "4:3", label: "4:3 (Standard)", ratio: 4 / 3 },
+  { id: "1:1", label: "1:1 (Square)", ratio: 1 },
+  { id: "16:9", label: "16:9 (Widescreen)", ratio: 16 / 9 },
   { id: "free", label: "Original", ratio: null },
 ];
 
@@ -61,6 +69,7 @@ interface FormState {
   category: EventCategory;
   location: string;
   banner_url: string;
+  mobile_banner_url: string;
   description: string;
   is_hackathon: boolean;
   prize_pool: string;
@@ -80,6 +89,7 @@ const INITIAL_FORM_STATE: FormState = {
   category: "offline",
   location: "",
   banner_url: "",
+  mobile_banner_url: "",
   description: "",
   is_hackathon: false,
   prize_pool: "",
@@ -105,10 +115,12 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
   const [form, setForm] = useState<FormState>(INITIAL_FORM_STATE);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingTarget, setUploadingTarget] = useState<"desktop" | "mobile" | null>(null);
 
-  // File input ref & Crop Modal State
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // File input refs & Crop Modal State
+  const desktopFileInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [cropTarget, setCropTarget] = useState<"desktop" | "mobile">("desktop");
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const [cropFileName, setCropFileName] = useState<string>("event_banner.jpg");
@@ -212,6 +224,7 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
       category: event.category || "offline",
       location: event.location || "",
       banner_url: event.banner_url || "",
+      mobile_banner_url: event.mobile_banner_url || "",
       description: event.description || "",
       is_hackathon: !!event.is_hackathon,
       prize_pool: event.prize_pool || "",
@@ -224,54 +237,70 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
     setIsModalOpen(true);
   };
 
-  // Upload poster image - open crop modal first
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Open crop modal for either Desktop Hero or Mobile Hero
+  const handleFileUpload = (target: "desktop" | "mobile", e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const fieldKey = target === "mobile" ? "mobile_banner_url" : "banner_url";
     if (file.size > 5 * 1024 * 1024) {
-      setFormErrors((prev) => ({ ...prev, banner_url: "File exceeds 5MB size limit." }));
+      setFormErrors((prev) => ({ ...prev, [fieldKey]: "File exceeds 5MB size limit." }));
       return;
     }
 
     const objectUrl = URL.createObjectURL(file);
+    setCropTarget(target);
     setCropImageSrc(objectUrl);
     setCropFileName(file.name);
     setPendingRawFile(file);
     setCropModalOpen(true);
 
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (target === "desktop" && desktopFileInputRef.current) desktopFileInputRef.current.value = "";
+    if (target === "mobile" && mobileFileInputRef.current) mobileFileInputRef.current.value = "";
   };
 
-  const handleExecuteBannerUpload = async (fileToUpload: File) => {
-    setUploadingImage(true);
+  const handleOpenCropForExisting = (target: "desktop" | "mobile", url: string) => {
+    setCropTarget(target);
+    setCropImageSrc(url);
+    setCropFileName(target === "mobile" ? "event_mobile_hero.jpg" : "event_banner.jpg");
+    setPendingRawFile(null);
+    setCropModalOpen(true);
+  };
+
+  const handleExecuteBannerUpload = async (fileToUpload: File, target: "desktop" | "mobile") => {
+    const fieldKey = target === "mobile" ? "mobile_banner_url" : "banner_url";
+    setUploadingTarget(target);
     setFormErrors((prev) => {
       const copy = { ...prev };
-      delete copy.banner_url;
+      delete copy[fieldKey];
       return copy;
     });
 
     try {
       const res = await uploadEventBanner(fileToUpload);
-      setForm((prev) => ({ ...prev, banner_url: res.banner_url }));
-      setSuccessMsg("Banner image uploaded successfully.");
+      setForm((prev) => ({ ...prev, [fieldKey]: res.banner_url }));
+      setSuccessMsg(
+        target === "mobile"
+          ? "Mobile hero image uploaded successfully."
+          : "Desktop banner image uploaded successfully."
+      );
       setTimeout(() => setSuccessMsg(null), 3500);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to upload image.";
-      setFormErrors((prev) => ({ ...prev, banner_url: msg }));
+      setFormErrors((prev) => ({ ...prev, [fieldKey]: msg }));
     } finally {
-      setUploadingImage(false);
+      setUploadingTarget(null);
     }
   };
 
   const handleCropComplete = async (croppedFile: File) => {
-    await handleExecuteBannerUpload(croppedFile);
+    await handleExecuteBannerUpload(croppedFile, cropTarget);
   };
 
   const handleSkipCrop = async () => {
     if (pendingRawFile) {
       setCropModalOpen(false);
-      await handleExecuteBannerUpload(pendingRawFile);
+      await handleExecuteBannerUpload(pendingRawFile, cropTarget);
     }
   };
 
@@ -327,6 +356,7 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
       end_date: `${form.end_date}T23:59:59Z`,
       category: form.category,
       banner_url: form.banner_url.trim(),
+      mobile_banner_url: form.mobile_banner_url.trim() || null,
       location: form.location.trim() || null,
       description: form.description.trim() || null,
       is_hackathon: form.is_hackathon,
@@ -792,25 +822,28 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
                     />
                   </div>
 
-                  {/* Banner / Poster Image Upload */}
+                  {/* 1. Desktop Hero Banner Upload (Required · 2.6:1) */}
                   <div className="sm:col-span-2 space-y-2">
-                    <label className="text-xs font-semibold text-slate-300">Banner / Poster Image *</label>
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <label className="text-xs font-semibold text-slate-300">Desktop Hero Banner * (2.6:1)</label>
+                      <span className="text-[10px] text-slate-500">Recommended: 1300 × 500 px</span>
+                    </div>
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                       <input
                         type="file"
-                        ref={fileInputRef}
+                        ref={desktopFileInputRef}
                         accept="image/png,image/jpeg,image/webp,image/gif"
                         className="hidden"
-                        onChange={handleFileUpload}
+                        onChange={(e) => handleFileUpload("desktop", e)}
                       />
                       <button
                         type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingImage}
+                        onClick={() => desktopFileInputRef.current?.click()}
+                        disabled={uploadingTarget === "desktop"}
                         className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                       >
                         <UploadCloud className="w-3.5 h-3.5 text-purple-400" />
-                        <span>{uploadingImage ? "Uploading Image..." : "Upload Poster"}</span>
+                        <span>{uploadingTarget === "desktop" ? "Uploading..." : "Upload Desktop Banner"}</span>
                       </button>
 
                       <span className="text-xs text-slate-500">or paste URL:</span>
@@ -825,13 +858,12 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
                     </div>
                     {formErrors.banner_url && <p className="text-[11px] text-rose-400">{formErrors.banner_url}</p>}
 
-                    {/* Banner Image Preview with Adjust/Crop button */}
                     {form.banner_url && (
                       <div className="space-y-1.5 mt-2">
                         <div className="relative w-full h-36 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 group">
                           <Image
                             src={form.banner_url}
-                            alt="Banner Preview"
+                            alt="Desktop Banner Preview"
                             fill
                             className="object-cover"
                             unoptimized
@@ -839,12 +871,7 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                             <button
                               type="button"
-                              onClick={() => {
-                                setCropImageSrc(form.banner_url);
-                                setCropFileName("event_banner.jpg");
-                                setPendingRawFile(null);
-                                setCropModalOpen(true);
-                              }}
+                              onClick={() => handleOpenCropForExisting("desktop", form.banner_url)}
                               className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md transition-transform active:scale-95 cursor-pointer"
                             >
                               <Crop className="w-3.5 h-3.5" />
@@ -854,19 +881,100 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-slate-400">Current banner preview</span>
+                          <span className="text-[11px] text-slate-400">Desktop banner preview</span>
                           <button
                             type="button"
-                            onClick={() => {
-                              setCropImageSrc(form.banner_url);
-                              setCropFileName("event_banner.jpg");
-                              setPendingRawFile(null);
-                              setCropModalOpen(true);
-                            }}
+                            onClick={() => handleOpenCropForExisting("desktop", form.banner_url)}
                             className="text-xs text-purple-400 hover:text-purple-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Crop className="w-3.5 h-3.5" />
                             <span>Adjust / Crop Framing</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Mobile Full-Screen Hero Image Upload (Optional · 5:4) */}
+                  <div className="sm:col-span-2 space-y-2 pt-2 border-t border-slate-800/80">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <label className="text-xs font-semibold text-slate-300">
+                        Mobile Hero Image <span className="text-slate-500 font-normal">(Optional · 5:4 Full-Screen)</span>
+                      </label>
+                      <span className="text-[10px] text-slate-500">Recommended: 1170 × 1008 px</span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-400">
+                      Fills the entire mobile hero space top-to-bottom. Leave blank to fall back to the desktop banner.
+                    </p>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                      <input
+                        type="file"
+                        ref={mobileFileInputRef}
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        onChange={(e) => handleFileUpload("mobile", e)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => mobileFileInputRef.current?.click()}
+                        disabled={uploadingTarget === "mobile"}
+                        className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                      >
+                        <UploadCloud className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{uploadingTarget === "mobile" ? "Uploading..." : "Upload Mobile Image"}</span>
+                      </button>
+
+                      <span className="text-xs text-slate-500">or paste URL:</span>
+
+                      <input
+                        type="text"
+                        value={form.mobile_banner_url}
+                        onChange={(e) => setForm({ ...form, mobile_banner_url: e.target.value })}
+                        placeholder="https://... or /images/events/..."
+                        className="flex-1 w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
+                      />
+                    </div>
+                    {formErrors.mobile_banner_url && (
+                      <p className="text-[11px] text-rose-400">{formErrors.mobile_banner_url}</p>
+                    )}
+
+                    {form.mobile_banner_url && (
+                      <div className="space-y-1.5 mt-2">
+                        <div className="relative w-44 aspect-[1.18/1] rounded-xl overflow-hidden bg-slate-800 border border-slate-700 group">
+                          <Image
+                            src={form.mobile_banner_url}
+                            alt="Mobile Hero Preview"
+                            fill
+                            className="object-cover"
+                            unoptimized
+                          />
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCropForExisting("mobile", form.mobile_banner_url)}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-md transition-transform active:scale-95 cursor-pointer"
+                            >
+                              <Crop className="w-3.5 h-3.5" />
+                              <span>Crop</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCropForExisting("mobile", form.mobile_banner_url)}
+                            className="text-xs text-emerald-400 hover:text-emerald-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Crop className="w-3.5 h-3.5" />
+                            <span>Adjust Mobile Crop</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setForm((prev) => ({ ...prev, mobile_banner_url: "" }))}
+                            className="text-xs text-slate-400 hover:text-rose-400 font-semibold cursor-pointer"
+                          >
+                            Remove Mobile Image
                           </button>
                         </div>
                       </div>
@@ -1022,15 +1130,23 @@ export default function AdminEventsCMS({ onEventCountChange }: AdminEventsCMSPro
         </div>
       )}
 
-      {/* ── Image Crop Modal for Event Banner ── */}
+      {/* ── Image Crop Modal for Desktop / Mobile Event Banner ── */}
       <ImageCropModal
         isOpen={cropModalOpen}
         imageSrc={cropImageSrc}
         fileName={cropFileName}
-        title="Crop & Adjust Event Banner"
-        description="Select aspect ratio, zoom and drag to perfectly frame the event poster for hero banners."
-        aspectOptions={EVENT_ASPECT_OPTIONS}
-        defaultAspectId="hero"
+        title={
+          cropTarget === "mobile"
+            ? "Crop Mobile Full-Screen Hero Image"
+            : "Crop Desktop Event Banner"
+        }
+        description={
+          cropTarget === "mobile"
+            ? "Recommended 5:4 framing (1170×1008 px) fills the mobile hero edge-to-edge."
+            : "Select 2.6:1 framing for desktop event banners."
+        }
+        aspectOptions={cropTarget === "mobile" ? MOBILE_EVENT_ASPECT_OPTIONS : EVENT_ASPECT_OPTIONS}
+        defaultAspectId={cropTarget === "mobile" ? "mobile_hero" : "hero"}
         onCropComplete={handleCropComplete}
         onClose={() => setCropModalOpen(false)}
         onSkipCrop={pendingRawFile ? handleSkipCrop : undefined}

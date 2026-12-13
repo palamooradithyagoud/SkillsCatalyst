@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS public.events (
     location TEXT,
     category TEXT NOT NULL CHECK (category IN ('online', 'offline')),
     banner_url TEXT NOT NULL,
+    mobile_banner_url TEXT,
     description TEXT,
     is_hackathon BOOLEAN NOT NULL DEFAULT false,
     prize_pool TEXT,
