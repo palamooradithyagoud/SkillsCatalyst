@@ -13,8 +13,6 @@ import { usePricingModal } from "@/contexts/PricingModalContext";
 import { motion } from "framer-motion";
 import { CheckCircle2, X, Loader2, Clock, AlertCircle } from "lucide-react";
 import { fetchPaymentStatus } from "@/lib/api/payment";
-import MoodCalendarWidget from "@/components/dashboard/MoodCalendarWidget";
-import DashboardHeroCards from "@/components/dashboard/DashboardHeroCards";
 import StreakCelebrationModal from "@/components/auth/StreakCelebrationModal";
 
 interface PaymentBannerState {
@@ -259,28 +257,24 @@ export default function DashboardPage() {
 
       {/* ── Main Content Grid: Balanced Side-by-Side Dashboard ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start">
-        {/* Left Main Area: Event Hero Banner + Tech Stories + Quick Hub (Careerpath) */}
+        {/* Left Main Area: Event Hero Banner + Quick Hub + TechNews (Directly below Reasoning & Career cards) */}
         <motion.div
           variants={itemVariants}
           className="w-full space-y-3.5 sm:space-y-4"
         >
           <EventHeroCard onOpenPricing={openPricingModal} />
-          {/* Tech News Stories */}
-          <TechNewsStories />
           {/* Quick Hub Navigation with Auto-Swiping Learning Path Deck */}
           <QuickHubNav />
+          {/* TechNews Strip (Directly on canvas, zero outer card) */}
+          <TechNewsStories />
         </motion.div>
 
-        {/* Right / Middle Area: Two Cards Side-by-Side at Top, Mood Calendar & Trending Skills Moved Down */}
+        {/* Right / Secondary Area: Trending Skills */}
         <motion.div
           variants={itemVariants}
           className="w-full space-y-3.5 sm:space-y-4"
         >
-          {/* Two Visual Cards: Left Minimalist Dark Charcoal, Right Pro Mascot Card */}
-          <DashboardHeroCards onOpenPricing={openPricingModal} />
-          {/* Mood Calendar Widget (Moved down) */}
-          <MoodCalendarWidget />
-          {/* Trending Skills (Moved down) */}
+          {/* Trending Skills */}
           <MetricCards metrics={data?.metrics} hideEventCard={true} showOnly="trending-skills" />
         </motion.div>
       </div>

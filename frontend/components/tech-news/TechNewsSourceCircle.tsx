@@ -9,6 +9,7 @@ interface TechNewsSourceCircleProps {
   onClick: () => void;
   hasUnviewed?: boolean;
   unwatchedCount?: number;
+  size?: "sm" | "lg";
 }
 
 export const TechNewsSourceCircle: React.FC<TechNewsSourceCircleProps> = ({
@@ -16,10 +17,15 @@ export const TechNewsSourceCircle: React.FC<TechNewsSourceCircleProps> = ({
   onClick,
   hasUnviewed = true,
   unwatchedCount,
+  size = "sm",
 }) => {
   const [imgError, setImgError] = useState(false);
   const totalCount = source.stories?.length || 0;
   const displayCount = unwatchedCount !== undefined ? unwatchedCount : totalCount;
+  const ringSizeClass =
+    size === "lg" ? "w-[54px] h-[54px] sm:w-[60px] sm:h-[60px]" : "w-11 h-11 sm:w-12 sm:h-12";
+  const labelWidthClass =
+    size === "lg" ? "max-w-[64px] sm:max-w-[70px]" : "max-w-[54px] sm:max-w-[58px]";
 
   // Extract initials for fallback
   const initials = source.name
@@ -40,7 +46,7 @@ export const TechNewsSourceCircle: React.FC<TechNewsSourceCircleProps> = ({
       {/* Circle with FramerStory Gradient Ring (Compact Icon Size) */}
       <div className="relative">
         <div
-          className={`sc-fs-thumb-ring w-11 h-11 sm:w-12 sm:h-12 rounded-full p-[2px] ${
+          className={`sc-fs-thumb-ring ${ringSizeClass} rounded-full p-[2px] ${
             hasUnviewed
               ? "bg-gradient-to-tr from-[#D5FF38] via-[#4ADE80] to-[#22D3EE] shadow-[0_0_12px_rgba(213,255,56,0.28)] group-hover:shadow-[0_0_16px_rgba(213,255,56,0.48)]"
               : "bg-slate-200 dark:bg-white/10 border border-slate-300 dark:border-white/15"
@@ -75,7 +81,7 @@ export const TechNewsSourceCircle: React.FC<TechNewsSourceCircleProps> = ({
 
       {/* Company Name Label */}
       <span
-        className={`text-[10px] sm:text-[10.5px] font-semibold max-w-[54px] sm:max-w-[58px] truncate tracking-tight text-center transition-colors ${
+        className={`text-[10.5px] sm:text-[11px] font-semibold ${labelWidthClass} truncate tracking-tight text-center transition-colors ${
           hasUnviewed
             ? "text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-[#D5FF38]"
             : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"

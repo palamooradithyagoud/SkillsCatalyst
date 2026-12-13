@@ -102,7 +102,7 @@ export default function QuickHubNav() {
       </div>
 
       {/* ── Bottom Tier: 4 Clean Feature Tiles (Scholarships, Competitions, DSA Sheets, Career) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 md:gap-3.5 pb-4 sm:pb-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 md:gap-3.5 pb-1 sm:pb-1.5">
         {/* Card 1: Scholarships (On mobile: 2-in-1 layout like img 2 with Scholarships + Competitions) */}
         <motion.div
           whileHover={{ y: -3, scale: 1.018 }}

@@ -4,19 +4,22 @@ import fs from "node:fs";
 import path from "node:path";
 
 describe("Tech News Card Theme & Parity with Learn Card Suite", () => {
-  it("verifies TechNewsStories uses the Learn card theme (#1D1D1D) and not dark charcoal (#18191F)", () => {
+  it("verifies TechNewsStories renders directly on canvas as TechNews below QuickHubNav without an outer card box", () => {
     const storiesPath = path.resolve(__dirname, "../components/tech-news/TechNewsStories.tsx");
+    const dashboardPath = path.resolve(__dirname, "../app/dashboard/page.tsx");
     assert.ok(fs.existsSync(storiesPath), "TechNewsStories.tsx must exist");
+    assert.ok(fs.existsSync(dashboardPath), "dashboard/page.tsx must exist");
     const src = fs.readFileSync(storiesPath, "utf-8");
+    const dashSrc = fs.readFileSync(dashboardPath, "utf-8");
 
-    // Must use Learn card background and border
-    assert.ok(src.includes("dark:bg-[#1D1D1D]"), "TechNewsStories must use dark:bg-[#1D1D1D] matching Learn card");
-    assert.ok(src.includes("dark:border-white/[0.08]"), "TechNewsStories must use dark:border-white/[0.08] matching Learn card");
-    assert.ok(src.includes("rounded-[20px] sm:rounded-[24px]"), "TechNewsStories must use rounded-[20px] sm:rounded-[24px] matching Learn card");
-    assert.ok(src.includes("hub-card-shadow"), "TechNewsStories must use hub-card-shadow");
-
-    // Must not contain old dark charcoal #18191F
+    assert.ok(src.includes("TechNews"), "TechNewsStories must use TechNews heading");
+    assert.ok(src.includes("view all"), "TechNewsStories must render view all link");
+    assert.ok(!src.includes("hub-card-shadow"), "TechNewsStories must not wrap items inside an outer card box");
     assert.ok(!src.includes("#18191F"), "TechNewsStories must not contain old dark charcoal #18191F");
+
+    const quickIdx = dashSrc.indexOf("<QuickHubNav");
+    const newsIdx = dashSrc.indexOf("<TechNewsStories");
+    assert.ok(quickIdx !== -1 && newsIdx !== -1 && newsIdx > quickIdx, "Dashboard must place TechNewsStories below QuickHubNav");
   });
 
   it("verifies TechNewsSourceCircle uses dark:bg-[#1D1D1D] for inner circle cutout and pill border", () => {

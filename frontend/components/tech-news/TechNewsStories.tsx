@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Sparkles, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { GroupedTechNewsSource } from "@/types/tech_news";
 import { useStudentTechNews } from "@/hooks/useStudentTechNews";
 import { useWatchedStories } from "@/hooks/useWatchedStories";
@@ -90,45 +91,37 @@ export const TechNewsStories: React.FC<TechNewsStoriesProps> = ({ className = ""
   };
 
   return (
-    <div
-      style={{
-        boxShadow:
-          "0 10px 18px 0px rgba(0, 0, 0, 0.10), 0 5px 10px 0px rgba(0, 0, 0, 0.06), 0 2px 4px 0px rgba(0, 0, 0, 0.04), 0 1px 2px 0px rgba(0, 0, 0, 0.03)",
-      }}
-      className={`w-full bg-white dark:bg-[#1D1D1D] rounded-[20px] sm:rounded-[24px] p-2.5 sm:p-3 border border-slate-100 dark:border-white/[0.08] hub-card-shadow transition-colors relative group/tray ${className}`}
+    <section
+      aria-label="TechNews"
+      className={`w-full pt-0.5 relative group/tray ${className}`}
     >
-      {/* ── Top Bar: Title, Refresh ── */}
-      <div className="flex items-center justify-between mb-2 px-1">
+      {/* ── Section Header Directly On Canvas: Left Accent + "TechNews" + "view all >" ── */}
+      <div className="flex items-center justify-between mb-3 px-0.5">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <h3 className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              Tech Stories
-            </h3>
-          </div>
+          <span
+            aria-hidden="true"
+            className="w-[3.5px] h-4 rounded-full bg-[#D5FF38] shrink-0"
+          />
+          <h3 className="text-xs sm:text-[13px] font-extrabold tracking-tight text-slate-900 dark:text-white">
+            TechNews
+          </h3>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-slate-400 font-medium hidden xs:inline">
-            Tap to view
-          </span>
-          <button
-            onClick={loadFeed}
-            title="Refresh Stories"
-            aria-label="Refresh Stories"
-            className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3 h-3 ${isLoading ? "animate-spin text-[#D5FF38]" : ""}`} />
-          </button>
-        </div>
+        <Link
+          href="/tech-news"
+          className="inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-[#D5FF38] transition-colors"
+        >
+          <span>view all</span>
+          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
-      {/* ── Content: Loading, Error, or Horizontal Tray (No text downside when empty) ── */}
+      {/* ── Content: Cardless Direct Horizontal Circular Strip ── */}
       {isLoading ? (
-        // Skeleton circles
-        <div className="flex items-center gap-3 overflow-hidden py-1 px-1">
+        <div className="flex items-center gap-3.5 sm:gap-4 overflow-hidden py-1 px-0.5">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex flex-col items-center gap-1.5 shrink-0 animate-pulse">
-              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10" />
+              <div className="w-[54px] h-[54px] sm:w-[60px] sm:h-[60px] rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10" />
               <div className="w-10 h-2 rounded bg-slate-100 dark:bg-white/5" />
             </div>
           ))}
@@ -150,16 +143,16 @@ export const TechNewsStories: React.FC<TechNewsStoriesProps> = ({ className = ""
             <button
               onClick={() => scrollBy(-180)}
               aria-label="Scroll left"
-              className="absolute -left-2 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#252525] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/20 flex items-center justify-center shadow-md transition-all cursor-pointer"
+              className="absolute -left-2 top-[27px] -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#1D1D1D] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/20 flex items-center justify-center shadow-md transition-all cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
           )}
 
-          {/* Scrollable container */}
+          {/* Direct Cardless Horizontal Tray */}
           <div
             ref={scrollContainerRef}
-            className="flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto py-1 px-1 no-scrollbar scroll-smooth"
+            className="flex items-start gap-3.5 sm:gap-5 overflow-x-auto py-1 px-0.5 no-scrollbar scroll-smooth"
             style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
           >
             {sortedSources.map((src, idx) => {
@@ -169,6 +162,7 @@ export const TechNewsStories: React.FC<TechNewsStoriesProps> = ({ className = ""
                 <TechNewsSourceCircle
                   key={src.id}
                   source={src}
+                  size="lg"
                   hasUnviewed={hasUnviewed}
                   unwatchedCount={unwatchedStories.length}
                   onClick={() => openViewerForSource(idx)}
@@ -182,7 +176,7 @@ export const TechNewsStories: React.FC<TechNewsStoriesProps> = ({ className = ""
             <button
               onClick={() => scrollBy(180)}
               aria-label="Scroll right"
-              className="absolute -right-2 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#252525] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/20 flex items-center justify-center shadow-md transition-all cursor-pointer"
+              className="absolute -right-2 top-[27px] -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#1D1D1D] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/20 flex items-center justify-center shadow-md transition-all cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -198,6 +192,6 @@ export const TechNewsStories: React.FC<TechNewsStoriesProps> = ({ className = ""
           onClose={() => setViewerOpen(false)}
         />
       )}
-    </div>
+    </section>
   );
 };
