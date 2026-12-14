@@ -96,7 +96,7 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
   };
 
   return (
-    <header className="hidden md:flex w-full h-14 bg-white/80 dark:bg-black/90 backdrop-blur-md border-b border-slate-200/80 dark:border-neutral-800 sticky top-0 z-40 px-3 sm:px-5 items-center justify-between select-none">
+    <header className="hidden md:flex w-full h-14 bg-white dark:bg-black border-b border-slate-200 dark:border-neutral-800 sticky top-0 z-40 px-3 sm:px-5 items-center justify-between select-none">
       {/* ── Left: Official SkillsCatalyst Brand Link ── */}
       <div className="flex items-center gap-2">
         <Link

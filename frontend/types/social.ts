@@ -21,6 +21,7 @@ export interface SocialRelationship {
 export interface PublicUserSummary {
   id: string;
   username: string | null;
+  handle?: string;
   full_name: string;
   headline: string;
   avatar_url: string;
@@ -37,11 +38,14 @@ export interface PublicUserSummary {
 
 export interface SolvedBreakdown {
   total_solved: number;
+  leetcode_total: number;
   dsa_total: number;
   easy_solved: number;
   medium_solved: number;
   hard_solved: number;
   aptitude_solved: number;
+  reasoning_solved: number;
+  verbal_solved: number;
 }
 
 export interface PublicCodingProfileItem {
@@ -89,6 +93,7 @@ export interface PublicProjectItem {
 export interface PublicProfileIdentity {
   id: string;
   username: string | null;
+  handle?: string;
   full_name: string;
   headline: string;
   avatar_url: string;

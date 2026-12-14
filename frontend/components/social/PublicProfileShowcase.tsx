@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
+import { deriveDisplayHandle } from "@/lib/validation";
 import { usePricingModal } from "@/contexts/PricingModalContext";
 import { savePlaylist } from "@/lib/api/playlists";
 import { fetchPublicProfile, nudgeFriend } from "@/lib/api/social";
@@ -34,11 +35,107 @@ import type {
   FollowActionResponse,
   PublicProfileDetail,
   PublicSavedPlaylistItem,
+  SolvedBreakdown,
 } from "@/types/social";
 import PeerAvatar from "./PeerAvatar";
 import FollowButton from "./FollowButton";
 
 type ProfileTab = "overview" | "coding" | "videos" | "projects";
+
+function QuestionsSolvedSection({ breakdown }: { breakdown: SolvedBreakdown }) {
+  const leetcodeTotal = breakdown.leetcode_total ?? breakdown.dsa_total ?? 0;
+  const easyPct = leetcodeTotal > 0 ? Math.round((breakdown.easy_solved / leetcodeTotal) * 100) : 0;
+  const medPct = leetcodeTotal > 0 ? Math.round((breakdown.medium_solved / leetcodeTotal) * 100) : 0;
+  const hardPct = leetcodeTotal > 0 ? Math.max(0, 100 - easyPct - medPct) : 0;
+
+  return (
+    <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6 space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Questions Solved Breakdown
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-neutral-400">
+            Live LeetCode counts &amp; placement prep accuracy
+          </p>
+        </div>
+        <span className="px-3 py-1 rounded-full bg-lime-100 dark:bg-[#1E2411] border border-lime-300 dark:border-[#3E4C1B] text-xs font-extrabold text-slate-900 dark:text-[#D5FF38]">
+          {breakdown.total_solved} Total
+        </span>
+      </div>
+
+      {/* 1. LeetCode Count + Easy / Medium / Hard */}
+      <div className="space-y-2.5">
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
+          LeetCode
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-[#0F172A] dark:text-[#D5FF38]">
+              LeetCode Total
+            </span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {leetcodeTotal}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-emerald-500">Easy</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {breakdown.easy_solved}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-amber-500">Medium</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {breakdown.medium_solved}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-rose-500">Hard</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {breakdown.hard_solved}
+            </p>
+          </div>
+        </div>
+
+        {leetcodeTotal > 0 && (
+          <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] overflow-hidden flex">
+            <div style={{ width: `${easyPct}%` }} className="bg-emerald-500 h-full" />
+            <div style={{ width: `${medPct}%` }} className="bg-amber-400 h-full" />
+            <div style={{ width: `${hardPct}%` }} className="bg-rose-500 h-full" />
+          </div>
+        )}
+      </div>
+
+      {/* 2. Aptitude, Reasoning & Verbal Ability */}
+      <div className="space-y-2.5">
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
+          Aptitude, Reasoning &amp; Verbal Ability
+        </p>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-sky-500 dark:text-sky-400">Aptitude</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {breakdown.aptitude_solved}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-emerald-500 dark:text-emerald-400">Reasoning</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {breakdown.reasoning_solved}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730]">
+            <span className="text-[11px] font-bold text-amber-500 dark:text-amber-400">Verbal Ability</span>
+            <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+              {breakdown.verbal_solved}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 interface PublicProfileShowcaseProps {
   identifier: string;
@@ -168,15 +265,15 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
   if (loading) {
     return (
       <div className="max-w-[1100px] mx-auto py-8 space-y-5 animate-pulse">
-        <div className="h-6 w-32 rounded-lg bg-slate-200 dark:bg-white/10" />
+        <div className="h-6 w-32 rounded-lg bg-slate-200 dark:bg-[#18191E]" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 space-y-5">
-            <div className="h-64 rounded-[24px] bg-slate-100 dark:bg-[#1D1D1D]" />
-            <div className="h-44 rounded-[24px] bg-slate-100 dark:bg-[#1D1D1D]" />
+            <div className="h-64 rounded-[24px] bg-slate-100 dark:bg-[#18191E]" />
+            <div className="h-44 rounded-[24px] bg-slate-100 dark:bg-[#18191E]" />
           </div>
           <div className="lg:col-span-4 space-y-5">
-            <div className="h-44 rounded-[24px] bg-slate-100 dark:bg-[#1D1D1D]" />
-            <div className="h-36 rounded-[24px] bg-slate-100 dark:bg-[#1D1D1D]" />
+            <div className="h-44 rounded-[24px] bg-slate-100 dark:bg-[#18191E]" />
+            <div className="h-36 rounded-[24px] bg-slate-100 dark:bg-[#18191E]" />
           </div>
         </div>
       </div>
@@ -186,7 +283,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
   if (errorMsg || !data) {
     return (
       <div className="max-w-lg mx-auto py-16 text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 dark:bg-[#1D1D1D] border border-slate-200 dark:border-white/10 flex items-center justify-center">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] flex items-center justify-center">
           <Users className="w-6 h-6 text-slate-400" />
         </div>
         <h1 className="text-xl font-black text-slate-900 dark:text-white">
@@ -207,15 +304,11 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
   }
 
   const { profile, relationship, stats, vibe_match, solved_breakdown, coding_profiles, saved_playlists, currently_learning, projects } = data;
+  const displayHandle = deriveDisplayHandle(profile.username, profile.full_name, profile.id, profile.handle);
   const locationText = [profile.city, profile.state, profile.country].filter(Boolean).join(", ");
   const hasLongAbout = profile.about.length > 260;
   const visibleAbout =
     hasLongAbout && !aboutExpanded ? `${profile.about.slice(0, 260).trimEnd()}...` : profile.about;
-
-  const dsaTotal = solved_breakdown?.dsa_total || 0;
-  const easyPct = dsaTotal > 0 ? Math.round(((solved_breakdown?.easy_solved || 0) / dsaTotal) * 100) : 0;
-  const medPct = dsaTotal > 0 ? Math.round(((solved_breakdown?.medium_solved || 0) / dsaTotal) * 100) : 0;
-  const hardPct = dsaTotal > 0 ? Math.max(0, 100 - easyPct - medPct) : 0;
 
   return (
     <div className="max-w-[1100px] mx-auto pb-16 space-y-5">
@@ -232,7 +325,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
         {data.is_own_profile && (
           <Link
             href="/profile"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1D1D1D] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-900 dark:text-white hover:border-[#D5FF38]/50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] text-xs font-bold text-slate-900 dark:text-white hover:border-[#D5FF38] transition-colors"
           >
             <span>Edit My Profile</span>
           </Link>
@@ -244,7 +337,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
         {/* ── LEFT COLUMN (Hero Card + Tabbed Details) ── */}
         <div className="lg:col-span-8 space-y-5 min-w-0">
           {/* Hero Identity Card */}
-          <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 shadow-sm">
+          <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row gap-5 items-start">
               {/* Square-Rounded Portrait Photo matching reference proportion */}
               <PeerAvatar
@@ -261,16 +354,16 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                     {profile.full_name}
                   </h1>
                   {relationship.is_mutual && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-[#11241B] border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
                       <Users className="w-3 h-3" />
                       <span>Mutual Friend</span>
                     </span>
                   )}
                 </div>
 
-                {profile.username && (
+                {displayHandle && (
                   <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-neutral-400 mt-0.5">
-                    @{profile.username}
+                    @{displayHandle}
                   </p>
                 )}
 
@@ -297,7 +390,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
 
                 {/* Connections + Actions Row */}
                 <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                  <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] text-xs font-bold text-slate-700 dark:text-neutral-300 flex items-center gap-2">
+                  <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] text-xs font-bold text-slate-700 dark:text-neutral-300 flex items-center gap-2">
                     <span>{relationship.followers_count} followers</span>
                     <span className="text-slate-400">·</span>
                     <span>{relationship.following_count} following</span>
@@ -327,8 +420,8 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                       disabled={nudgeBusy || data.nudged_today}
                       className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:cursor-default ${
                         data.nudged_today
-                          ? "bg-slate-100 dark:bg-white/[0.05] border-slate-200 dark:border-white/10 text-slate-400"
-                          : "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-600 dark:text-amber-300"
+                          ? "bg-slate-100 dark:bg-[#111216] border-slate-200 dark:border-[#252730] text-slate-400"
+                          : "bg-amber-50 dark:bg-[#241C11] hover:bg-amber-100 dark:hover:bg-[#2E2314] border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300"
                       }`}
                     >
                       {nudgeBusy ? (
@@ -344,7 +437,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                     type="button"
                     onClick={handleShareProfile}
                     aria-label="Copy profile link"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-neutral-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#111216] hover:bg-slate-200 dark:hover:bg-[#23252C] border border-slate-200 dark:border-[#252730] text-xs font-bold text-slate-700 dark:text-neutral-200 transition-colors cursor-pointer"
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Share2 className="w-3.5 h-3.5" />}
                     <span>{copiedLink ? "Copied" : "Share"}</span>
@@ -363,7 +456,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                     <button
                       type="button"
                       onClick={() => setActiveTab("videos")}
-                      className="text-left p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] hover:border-[#D5FF38]/40 transition-colors cursor-pointer"
+                      className="text-left p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] hover:border-[#D5FF38] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
@@ -381,7 +474,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                     <button
                       type="button"
                       onClick={() => setActiveTab("coding")}
-                      className="text-left p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] hover:border-[#D5FF38]/40 transition-colors cursor-pointer"
+                      className="text-left p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] hover:border-[#D5FF38] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
@@ -397,7 +490,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                     <button
                       type="button"
                       onClick={() => setActiveTab("coding")}
-                      className="text-left p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] hover:border-[#D5FF38]/40 transition-colors cursor-pointer"
+                      className="text-left p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] hover:border-[#D5FF38] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
@@ -419,8 +512,8 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
 
           {/* Locked / Private Profile State */}
           {data.is_locked ? (
-            <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-8 text-center space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-white/[0.06] flex items-center justify-center">
+            <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-8 text-center space-y-3">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center justify-center">
                 <Lock className="w-5 h-5 text-slate-400" />
               </div>
               <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
@@ -457,8 +550,8 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                       onClick={() => setActiveTab(tab.id)}
                       className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                         active
-                          ? "bg-[#D5FF38] text-black shadow-xs"
-                          : "bg-white dark:bg-[#1D1D1D] text-slate-600 dark:text-neutral-300 border border-slate-200/80 dark:border-white/[0.08] hover:border-[#D5FF38]/40"
+                          ? "bg-[#D5FF38] text-black"
+                          : "bg-white dark:bg-[#18191E] text-slate-600 dark:text-neutral-300 border border-slate-200 dark:border-[#262830] hover:border-[#D5FF38]"
                       }`}
                     >
                       {tab.label}
@@ -471,7 +564,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
               {activeTab === "overview" && (
                 <div className="space-y-4">
                   {/* About Card */}
-                  <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6">
+                  <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6">
                     <h2 className="text-base font-extrabold text-slate-900 dark:text-white mb-2.5">
                       About
                     </h2>
@@ -496,57 +589,11 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   </section>
 
                   {/* Questions Solved Overview */}
-                  {solved_breakdown && (
-                    <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 space-y-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                          Questions Solved Breakdown
-                        </h2>
-                        <span className="text-xs font-extrabold text-[#0F172A] dark:text-[#D5FF38]">
-                          {solved_breakdown.total_solved} Total
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-emerald-500">Easy DSA</span>
-                          <p className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.easy_solved}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-amber-500">Medium DSA</span>
-                          <p className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.medium_solved}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-rose-500">Hard DSA</span>
-                          <p className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.hard_solved}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-sky-400">Aptitude &amp; Prep</span>
-                          <p className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.aptitude_solved}
-                          </p>
-                        </div>
-                      </div>
-
-                      {dsaTotal > 0 && (
-                        <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden flex">
-                          <div style={{ width: `${easyPct}%` }} className="bg-emerald-500 h-full" />
-                          <div style={{ width: `${medPct}%` }} className="bg-amber-400 h-full" />
-                          <div style={{ width: `${hardPct}%` }} className="bg-rose-500 h-full" />
-                        </div>
-                      )}
-                    </section>
-                  )}
+                  {solved_breakdown && <QuestionsSolvedSection breakdown={solved_breakdown} />}
 
                   {/* Quick Coding Profiles Strip */}
                   {coding_profiles.length > 0 && (
-                    <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 space-y-3">
+                    <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6 space-y-3">
                       <div className="flex items-center justify-between">
                         <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                           Coding Profiles
@@ -563,7 +610,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                         {coding_profiles.map((cp) => (
                           <div
                             key={cp.platform}
-                            className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] flex items-center justify-between gap-3"
+                            className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center justify-between gap-3"
                           >
                             <div className="min-w-0">
                               <p className="text-xs font-extrabold text-slate-900 dark:text-white">
@@ -579,7 +626,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label={`Open ${cp.label}`}
-                                className="p-2 rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white hover:border-[#D5FF38]/50 shrink-0"
+                                className="p-2 rounded-xl bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#2A2C34] text-slate-700 dark:text-white hover:border-[#D5FF38] shrink-0"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </a>
@@ -596,49 +643,9 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                 <div className="space-y-4">
                   {/* Questions Solved Detailed Card */}
                   {solved_breakdown ? (
-                    <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                            Questions Solved
-                          </h2>
-                          <p className="text-xs text-slate-500 dark:text-neutral-400">
-                            Combined DSA sheets, LeetCode &amp; Aptitude practice
-                          </p>
-                        </div>
-                        <span className="px-3 py-1 rounded-full bg-[#D5FF38]/15 border border-[#D5FF38]/35 text-xs font-extrabold text-slate-900 dark:text-[#D5FF38]">
-                          {solved_breakdown.total_solved} Solved
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-emerald-500">Easy DSA</span>
-                          <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.easy_solved}
-                          </p>
-                        </div>
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-amber-500">Medium DSA</span>
-                          <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.medium_solved}
-                          </p>
-                        </div>
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-rose-500">Hard DSA</span>
-                          <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.hard_solved}
-                          </p>
-                        </div>
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06]">
-                          <span className="text-[11px] font-bold text-sky-400">Aptitude</span>
-                          <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                            {solved_breakdown.aptitude_solved}
-                          </p>
-                        </div>
-                      </div>
-                    </section>
+                    <QuestionsSolvedSection breakdown={solved_breakdown} />
                   ) : (
-                    <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-6 text-center text-xs text-slate-500 dark:text-neutral-400">
+                    <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-6 text-center text-xs text-slate-500 dark:text-neutral-400">
                       This learner chose to hide their solved questions breakdown.
                     </section>
                   )}
@@ -649,7 +656,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                       {coding_profiles.map((cp) => (
                         <div
                           key={cp.platform}
-                          className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 flex flex-col justify-between gap-4"
+                          className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 flex flex-col justify-between gap-4"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div>
@@ -667,7 +674,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                                 href={cp.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#D5FF38] hover:text-black text-xs font-bold text-slate-700 dark:text-neutral-200 transition-colors"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] hover:bg-[#D5FF38] hover:text-black hover:border-[#D5FF38] text-xs font-bold text-slate-700 dark:text-neutral-200 transition-colors"
                               >
                                 <span>Visit</span>
                                 <ExternalLink className="w-3 h-3" />
@@ -688,7 +695,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                                 .map(([k, val]) => (
                                   <span
                                     key={k}
-                                    className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] text-[11px] font-bold text-slate-600 dark:text-neutral-300"
+                                    className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] text-[11px] font-bold text-slate-600 dark:text-neutral-300"
                                   >
                                     {k.replace(/_/g, " ")}: {String(val)}
                                   </span>
@@ -699,7 +706,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                       ))}
                     </div>
                   ) : (
-                    <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-6 text-center text-xs text-slate-500 dark:text-neutral-400">
+                    <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-6 text-center text-xs text-slate-500 dark:text-neutral-400">
                       No public coding profiles linked yet.
                     </section>
                   )}
@@ -707,7 +714,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
               )}
 
               {activeTab === "videos" && (
-                <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 space-y-4">
+                <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -720,7 +727,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   </div>
 
                   {playlistFeedback && (
-                    <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-[#11241B] border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                       {playlistFeedback}
                     </div>
                   )}
@@ -741,10 +748,10 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                         return (
                           <div
                             key={pl.playlist_id}
-                            className="rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] overflow-hidden flex flex-col justify-between"
+                            className="rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] overflow-hidden flex flex-col justify-between"
                           >
                             <div>
-                              <div className="relative h-32 w-full bg-neutral-900 overflow-hidden">
+                              <div className="relative h-32 w-full bg-[#18191E] overflow-hidden">
                                 {pl.thumbnail ? (
                                   <img
                                     src={pl.thumbnail}
@@ -756,7 +763,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                                     <Video className="w-8 h-8 text-neutral-600" />
                                   </div>
                                 )}
-                                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-bold text-white">
+                                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black text-[10px] font-bold text-white border border-[#2A2C34]">
                                   {pl.watched_videos} watched · {pl.video_count} videos
                                 </span>
                               </div>
@@ -778,7 +785,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                                   disabled={isSaving || isSaved}
                                   className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer disabled:cursor-default ${
                                     isSaved
-                                      ? "bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
+                                      ? "bg-emerald-50 dark:bg-[#11241B] border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
                                       : "bg-[#D5FF38] hover:bg-[#c5ef2a] text-black"
                                   }`}
                                 >
@@ -799,7 +806,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   aria-label={`Open ${pl.title}`}
-                                  className="p-2 rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-neutral-200 hover:border-[#D5FF38]/50"
+                                  className="p-2 rounded-xl bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#2A2C34] text-slate-700 dark:text-neutral-200 hover:border-[#D5FF38]"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
@@ -814,7 +821,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
               )}
 
               {activeTab === "projects" && (
-                <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 space-y-3.5">
+                <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6 space-y-3.5">
                   <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                     Projects Showcase
                   </h2>
@@ -827,7 +834,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                       {projects.map((prj) => (
                         <div
                           key={prj.id}
-                          className="p-4 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] space-y-2"
+                          className="p-4 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] space-y-2"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2 min-w-0">
@@ -869,7 +876,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                               {prj.technologies.map((tech) => (
                                 <span
                                   key={tech}
-                                  className="px-2 py-0.5 rounded-md bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] text-[10.5px] font-bold text-slate-700 dark:text-neutral-300"
+                                  className="px-2 py-0.5 rounded-md bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#2A2C34] text-[10.5px] font-bold text-slate-700 dark:text-neutral-300"
                                 >
                                   {tech}
                                 </span>
@@ -889,10 +896,10 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
         {/* ── RIGHT RAIL (Matches Reference Image 2x2 Stats + Vibe Match + Currently Learning) ── */}
         <aside className="lg:col-span-4 space-y-5">
           {/* 1. 2x2 Stats Grid */}
-          <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 shadow-sm">
+          <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5">
             <div className="grid grid-cols-2 gap-3.5">
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/[0.06] flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-[#241C11] border border-amber-200 dark:border-amber-900 text-amber-500 flex items-center justify-center shrink-0">
                   <Flame className="w-4.5 h-4.5" />
                 </span>
                 <div>
@@ -905,8 +912,8 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/[0.06] flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-[#11241B] border border-emerald-200 dark:border-emerald-900 text-emerald-400 flex items-center justify-center shrink-0">
                   <Trophy className="w-4.5 h-4.5" />
                 </span>
                 <div>
@@ -919,8 +926,8 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/[0.06] flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#D5FF38]/15 text-[#0F172A] dark:text-[#D5FF38] flex items-center justify-center shrink-0">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-lime-100 dark:bg-[#1E2411] border border-lime-300 dark:border-[#3E4C1B] text-[#0F172A] dark:text-[#D5FF38] flex items-center justify-center shrink-0">
                   <Zap className="w-4.5 h-4.5" />
                 </span>
                 <div>
@@ -933,8 +940,8 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/[0.06] flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-[#121F2A] border border-sky-200 dark:border-sky-900 text-sky-400 flex items-center justify-center shrink-0">
                   <Award className="w-4.5 h-4.5" />
                 </span>
                 <div>
@@ -951,7 +958,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
 
           {/* 2. Study / Vibe Match Card */}
           {!data.is_locked && (
-            <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 shadow-sm space-y-3.5">
+            <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#D5FF38]" />
@@ -959,7 +966,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                     Study Match
                   </h2>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-[#11241B] border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                   {vibe_match.match_label}
                 </span>
               </div>
@@ -975,7 +982,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   <p className="text-center text-lg font-black text-emerald-500 leading-none mb-1.5">
                     {vibe_match.match_percent}%
                   </p>
-                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] overflow-hidden">
                     <div
                       style={{ width: `${Math.max(4, vibe_match.match_percent)}%` }}
                       className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-[#D5FF38]"
@@ -995,7 +1002,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   {vibe_match.shared_skills.map((skill) => (
                     <span
                       key={skill}
-                      className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.06] text-[11px] font-bold text-slate-700 dark:text-neutral-300"
+                      className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] text-[11px] font-bold text-slate-700 dark:text-neutral-300"
                     >
                       {skill}
                     </span>
@@ -1007,7 +1014,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
 
           {/* 3. Currently Learning / Tech Stack */}
           {!data.is_locked && (
-            <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 shadow-sm space-y-3">
+            <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 space-y-3">
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 Currently Learning
               </h2>
@@ -1016,7 +1023,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   {currently_learning.map((skill) => (
                     <span
                       key={skill}
-                      className="px-3 py-1 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200/70 dark:border-white/[0.08] text-xs font-bold text-slate-800 dark:text-neutral-200"
+                      className="px-3 py-1 rounded-xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] text-xs font-bold text-slate-800 dark:text-neutral-200"
                     >
                       {skill}
                     </span>

@@ -47,7 +47,7 @@ export default function PeerAvatar({
   if (isRenderableImage(src)) {
     return (
       <div
-        className={`${sizeClass} ${radiusClass} overflow-hidden bg-neutral-900 border border-slate-200 dark:border-white/10 shrink-0`}
+        className={`${sizeClass} ${radiusClass} overflow-hidden bg-[#141519] border border-slate-200 dark:border-[#2A2C34] shrink-0`}
       >
         <img
           src={src}
@@ -61,7 +61,7 @@ export default function PeerAvatar({
   return (
     <div
       aria-label={name || "Peer initials"}
-      className={`${sizeClass} ${radiusClass} bg-[#D5FF38]/15 border border-[#D5FF38]/40 text-slate-900 dark:text-[#D5FF38] font-black flex items-center justify-center shrink-0 select-none ${textClass}`}
+      className={`${sizeClass} ${radiusClass} bg-lime-100 dark:bg-[#1E2411] border border-lime-300 dark:border-[#3E4C1B] text-slate-900 dark:text-[#D5FF38] font-black flex items-center justify-center shrink-0 select-none ${textClass}`}
     >
       {initials}
     </div>

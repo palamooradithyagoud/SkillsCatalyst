@@ -102,3 +102,20 @@ def validate_full_name(full_name: Optional[str]) -> Tuple[bool, Optional[str]]:
         return False, "Full name cannot exceed 100 characters."
 
     return True, None
+
+
+def derive_display_handle(
+    username: Optional[str],
+    full_name: Optional[str],
+    user_id: str,
+) -> str:
+    """Returns claimed username or a clean non-PII fallback handle derived from full name."""
+    if username and str(username).strip():
+        return str(username).strip()
+
+    slug = re.sub(r"[^a-z0-9]+", "_", str(full_name or "").lower()).strip("_")[:24].rstrip("_")
+    if len(slug) >= 3 and slug not in RESERVED_USERNAMES:
+        return slug
+
+    uid_suffix = re.sub(r"[^a-z0-9]", "", str(user_id or "").lower())[:6] or "user"
+    return f"learner_{uid_suffix}"

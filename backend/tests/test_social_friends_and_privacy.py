@@ -198,18 +198,43 @@ def _seed_db():
         "dsa_progress": [
             {"user_id": UID_A, "total_solved": 120, "easy_solved": 50, "medium_solved": 55, "hard_solved": 15},
         ],
-        "user_aptitude_attempts": [
-            {"user_id": UID_A, "question_id": 101, "is_correct": True},
-            {"user_id": UID_A, "question_id": 102, "is_correct": True},
-            {"user_id": UID_A, "question_id": 102, "is_correct": True},  # Duplicate correct attempt counts once
+        "categories": [
+            {"id": "cat-apt", "slug": "quantitative-aptitude", "name": "Quantitative Aptitude"},
+            {"id": "cat-rsn", "slug": "logical-reasoning", "name": "Logical Reasoning"},
+            {"id": "cat-vrb", "slug": "verbal-ability", "name": "Verbal Ability"},
         ],
+        "topics": [
+            {"id": "top-pct", "category_id": "cat-apt", "slug": "percentages", "name": "Percentages"},
+            {"id": "top-bld", "category_id": "cat-rsn", "slug": "blood-relations", "name": "Blood Relations"},
+            {"id": "top-grm", "category_id": "cat-vrb", "slug": "grammar", "name": "Grammar"},
+        ],
+        "user_topic_progress": [
+            {"user_id": UID_A, "topic_id": "top-pct", "solved_count": 5},
+            {"user_id": UID_A, "topic_id": "top-bld", "solved_count": 3},
+            {"user_id": UID_A, "topic_id": "top-grm", "solved_count": 4},
+        ],
+        "user_aptitude_attempts": [
+            {"user_id": UID_A, "topic_id": 1, "question_id": 101, "is_correct": True},
+            {"user_id": UID_A, "topic_id": 1, "question_id": 102, "is_correct": True},
+            {"user_id": UID_A, "topic_id": 1, "question_id": 102, "is_correct": True},  # Legacy <= user_topic_progress (5)
+        ],
+        "apt_categories": [],
+        "apt_topics": [],
         "user_coding_profiles": [
             {
                 "user_id": UID_A,
                 "leetcode_url": "https://leetcode.com/u/deepak",
                 "github_url": "javascript:alert(1)",  # XSS URI must be stripped
                 "stats_json": {
-                    "leetcode": {"username": "deepak", "summary": "120 solved", "verified": True, "total_solved": 120}
+                    "leetcode": {
+                        "username": "deepak",
+                        "summary": "120 solved",
+                        "verified": True,
+                        "total_solved": 120,
+                        "easy_solved": 50,
+                        "medium_solved": 55,
+                        "hard_solved": 15,
+                    }
                 },
             }
         ],
@@ -299,10 +324,16 @@ def test_public_profile_excludes_pii_sanitizes_urls_and_computes_stats():
     assert detail.stats.streak_days == 14
     assert detail.stats.total_xp == 64750
     assert detail.stats.badges_count == 3  # 2 certs + 1 achievement
-    # 120 DSA + 2 distinct aptitude questions = 122
+    # 120 LeetCode (50E/55M/15H) + 5 Aptitude + 3 Reasoning + 4 Verbal = 132
     assert detail.solved_breakdown is not None
-    assert detail.solved_breakdown.aptitude_solved == 2
-    assert detail.solved_breakdown.total_solved == 122
+    assert detail.solved_breakdown.leetcode_total == 120
+    assert detail.solved_breakdown.easy_solved == 50
+    assert detail.solved_breakdown.medium_solved == 55
+    assert detail.solved_breakdown.hard_solved == 15
+    assert detail.solved_breakdown.aptitude_solved == 5
+    assert detail.solved_breakdown.reasoning_solved == 3
+    assert detail.solved_breakdown.verbal_solved == 4
+    assert detail.solved_breakdown.total_solved == 132
     assert detail.saved_playlists[0].watched_videos == 2
     # JavaScript URI rejected cleanly while HTTPS GitHub/LeetCode preserved
     lc_item = next(c for c in detail.coding_profiles if c.platform == "leetcode")
@@ -402,3 +433,46 @@ def test_follow_unfollow_nudge_and_privacy_mutations():
         assert updated_priv.show_saved_playlists is False
         assert db["profiles"][0]["is_public"] is False
         assert db["profiles"][1]["is_public"] is True
+
+
+def test_display_handle_fallback_when_username_missing():
+    """Accounts without a claimed username still expose a deterministic non-PII handle."""
+    db = {
+        "profiles": [
+            {
+                "id": UID_C,
+                "username": None,
+                "full_name": "Palamoor Adithya Goud",
+                "headline": "",
+                "avatar_url": "",
+                "college": "",
+                "city": "",
+                "state": "",
+                "country": "",
+                "about": "",
+                "email": "secret_user@example.com",
+                "is_public": True,
+                "show_saved_playlists": True,
+                "show_coding_stats": True,
+                "show_practice_stats": True,
+            }
+        ],
+        "user_follows": [],
+        "user_progress": [],
+        "dsa_progress": [],
+        "user_coding_profiles": [],
+        "user_saved_playlists": [],
+        "user_video_progress": [],
+        "user_skills": [],
+        "user_projects": [],
+        "user_nudges": [],
+    }
+    fake_sb = _FakeSupabase(db)
+    with patch.object(social_service, "get_supabase", return_value=fake_sb):
+        prof = social_service.get_public_profile(UID_C, viewer_id=None)
+        assert prof.profile.username is None
+        assert prof.profile.handle == "palamoor_adithya_goud"
+        assert "secret_user" not in prof.profile.handle
+
+        reserved = social_service.derive_display_handle(None, "Admin", UID_C)
+        assert reserved.startswith("learner_")

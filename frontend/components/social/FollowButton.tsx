@@ -68,8 +68,8 @@ export default function FollowButton({
         aria-label={isMutual ? "Mutual friend - click to unfollow" : "Following - click to unfollow"}
         className={`inline-flex items-center justify-center font-bold border transition-all active:scale-95 cursor-pointer disabled:opacity-60 ${sizeStyles} ${
           isMutual
-            ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
-            : "bg-slate-100 dark:bg-white/[0.08] border-slate-200 dark:border-white/15 text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-white/15"
+            ? "bg-emerald-50 dark:bg-[#11241B] border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-[#152E22]"
+            : "bg-slate-100 dark:bg-[#111216] border-slate-200 dark:border-[#2A2C34] text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-[#23252C]"
         }`}
       >
         {busy ? (

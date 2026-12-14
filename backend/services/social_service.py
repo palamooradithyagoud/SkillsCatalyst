@@ -39,7 +39,11 @@ from backend.models.social import (
 from backend.services.auth_service import is_valid_uuid
 from backend.services.notification_service import send_notification
 from backend.services.supabase_service import get_supabase
-from backend.services.validation_service import normalize_username, validate_username
+from backend.services.validation_service import (
+    derive_display_handle,
+    normalize_username,
+    validate_username,
+)
 
 logger = logging.getLogger("skillscatalyst.social")
 
@@ -257,6 +261,29 @@ def _batch_user_summaries(
         )
         return {str(r["user_id"]): r for r in (res.data or [])}
 
+    def _get_coding():
+        res = (
+            sb.table("user_coding_profiles")
+            .select("user_id, stats_json")
+            .in_("user_id", target_ids)
+            .execute()
+        )
+        return {str(r["user_id"]): r for r in (res.data or [])}
+
+    def _get_topic_prog():
+        res = (
+            sb.table("user_topic_progress")
+            .select("user_id, solved_count")
+            .in_("user_id", target_ids)
+            .execute()
+        )
+        counts: Dict[str, int] = {}
+        for row in res.data or []:
+            uid = str(row.get("user_id") or "")
+            if uid:
+                counts[uid] = counts.get(uid, 0) + max(0, int(row.get("solved_count") or 0))
+        return counts
+
     def _get_viewer_edges():
         if not viewer_id:
             return set(), set()
@@ -267,12 +294,16 @@ def _batch_user_summaries(
         {
             "progress": _get_prog,
             "dsa": _get_dsa,
+            "coding": _get_coding,
+            "topic_prog": _get_topic_prog,
             "viewer_edges": _get_viewer_edges,
         }
     )
 
     prog_map: Dict[str, Dict[str, Any]] = fetched.get("progress") or {}
     dsa_map: Dict[str, Dict[str, Any]] = fetched.get("dsa") or {}
+    coding_map: Dict[str, Dict[str, Any]] = fetched.get("coding") or {}
+    topic_prog_map: Dict[str, int] = fetched.get("topic_prog") or {}
     viewer_following, viewer_followers = fetched.get("viewer_edges") or (set(), set())
 
     summaries: List[PublicUserSummary] = []
@@ -280,15 +311,25 @@ def _batch_user_summaries(
         uid = str(row["id"])
         prog = prog_map.get(uid) or {}
         dsa = dsa_map.get(uid) or {}
-        solved_val = max(int(prog.get("problems_solved") or 0), int(dsa.get("total_solved") or 0))
+        lc_total, _, _, _ = _extract_leetcode_counts(coding_map.get(uid), dsa)
+        prep_total = int(topic_prog_map.get(uid) or 0)
+        can_show_solved = bool(row.get("show_practice_stats", True))
+        solved_val = (
+            max(int(prog.get("problems_solved") or 0), lc_total + prep_total)
+            if can_show_solved
+            else 0
+        )
         is_fg = uid in viewer_following
         follows_me = uid in viewer_followers
 
+        full_name = (row.get("full_name") or "").strip() or (row.get("username") or "Learner")
+        uname = (row.get("username") or "").strip() or None
         summaries.append(
             PublicUserSummary(
                 id=uid,
-                username=row.get("username") or None,
-                full_name=(row.get("full_name") or "").strip() or (row.get("username") or "Learner"),
+                username=uname,
+                handle=derive_display_handle(uname, full_name, uid),
+                full_name=full_name,
                 headline=(row.get("headline") or "").strip(),
                 avatar_url=(row.get("avatar_url") or "").strip(),
                 college=(row.get("college") or "").strip(),
@@ -303,6 +344,48 @@ def _batch_user_summaries(
             )
         )
     return summaries
+
+
+def _extract_leetcode_counts(
+    coding_row: Optional[Dict[str, Any]],
+    dsa_row: Optional[Dict[str, Any]],
+) -> Tuple[int, int, int, int]:
+    """Resolves exact LeetCode total/easy/medium/hard from synced coding stats with DSA fallback."""
+    stats_json = (coding_row or {}).get("stats_json") or {}
+    lc = stats_json.get("leetcode") if isinstance(stats_json, dict) and isinstance(stats_json.get("leetcode"), dict) else {}
+
+    lc_easy = max(0, int(lc.get("easy_solved") or 0))
+    lc_med = max(0, int(lc.get("medium_solved") or 0))
+    lc_hard = max(0, int(lc.get("hard_solved") or 0))
+    lc_total = max(0, int(lc.get("total_solved") or 0))
+    if lc_total == 0 and (lc_easy + lc_med + lc_hard) > 0:
+        lc_total = lc_easy + lc_med + lc_hard
+
+    if lc_total > 0:
+        return lc_total, lc_easy, lc_med, lc_hard
+
+    dsa = dsa_row or {}
+    dsa_easy = max(0, int(dsa.get("easy_solved") or 0))
+    dsa_med = max(0, int(dsa.get("medium_solved") or 0))
+    dsa_hard = max(0, int(dsa.get("hard_solved") or 0))
+    dsa_total = max(0, int(dsa.get("total_solved") or 0))
+    if dsa_total == 0 and (dsa_easy + dsa_med + dsa_hard) > 0:
+        dsa_total = dsa_easy + dsa_med + dsa_hard
+    return dsa_total, dsa_easy, dsa_med, dsa_hard
+
+
+def _resolve_category_bucket(slug_or_name: Optional[str]) -> Optional[str]:
+    """Maps question-bank or legacy placement category labels to aptitude/reasoning/verbal."""
+    text = str(slug_or_name or "").strip().lower()
+    if not text:
+        return None
+    if "reason" in text:
+        return "reasoning"
+    if "verbal" in text:
+        return "verbal"
+    if "aptitude" in text or "quantitative" in text:
+        return "aptitude"
+    return None
 
 
 def _build_coding_profile_items(coding_row: Optional[Dict[str, Any]]) -> List[PublicCodingProfileItem]:
@@ -461,10 +544,13 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         is_mutual=is_mutual,
     )
 
+    target_uname = (target.get("username") or "").strip() or None
+    target_full_name = (target.get("full_name") or "").strip() or (target_uname or "Learner")
     identity = PublicProfileIdentity(
         id=target_id,
-        username=target.get("username") or None,
-        full_name=(target.get("full_name") or "").strip() or (target.get("username") or "Learner"),
+        username=target_uname,
+        handle=derive_display_handle(target_uname, target_full_name, target_id),
+        full_name=target_full_name,
         headline=(target.get("headline") or "").strip(),
         avatar_url=(target.get("avatar_url") or "").strip(),
         college=(target.get("college") or "").strip(),
@@ -533,7 +619,7 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         ),
     }
 
-    if can_view_coding:
+    if can_view_coding or can_view_practice:
         tasks["coding"] = lambda: (
             sb.table("user_coding_profiles")
             .select("leetcode_url, github_url, hackerrank_url, codechef_url, geeksforgeeks_url, codeforces_url, stats_json")
@@ -551,14 +637,34 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
             .execute()
             .data
         )
+        tasks["topic_progress"] = lambda: (
+            sb.table("user_topic_progress")
+            .select("topic_id, solved_count")
+            .eq("user_id", target_id)
+            .limit(200)
+            .execute()
+            .data
+        )
+        tasks["topics"] = lambda: (
+            sb.table("topics").select("id, category_id, slug, name").limit(200).execute().data
+        )
+        tasks["categories"] = lambda: (
+            sb.table("categories").select("id, slug, name").limit(50).execute().data
+        )
         tasks["aptitude_attempts"] = lambda: (
             sb.table("user_aptitude_attempts")
-            .select("question_id")
+            .select("topic_id, question_id")
             .eq("user_id", target_id)
             .eq("is_correct", True)
             .limit(1000)
             .execute()
             .data
+        )
+        tasks["apt_topics"] = lambda: (
+            sb.table("aptitude_topics").select("id, category_id, slug, topic_name").limit(200).execute().data
+        )
+        tasks["apt_categories"] = lambda: (
+            sb.table("aptitude_categories").select("id, slug, category_name").limit(50).execute().data
         )
     if can_view_playlists:
         tasks["playlists"] = lambda: (
@@ -610,28 +716,77 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
 
     prog_row = ((data.get("progress") or [{}]) or [{}])[0] or {}
     dsa_row = ((data.get("dsa") or [{}]) or [{}])[0] or {}
-    aptitude_rows = data.get("aptitude_attempts") or []
-    aptitude_solved = len({r.get("question_id") for r in aptitude_rows if r.get("question_id") is not None})
+    coding_row = ((data.get("coding") or [None]) or [None])[0]
 
-    dsa_total = int(dsa_row.get("total_solved") or 0)
-    easy_solved = int(dsa_row.get("easy_solved") or 0)
-    medium_solved = int(dsa_row.get("medium_solved") or 0)
-    hard_solved = int(dsa_row.get("hard_solved") or 0)
-    if dsa_total == 0 and (easy_solved + medium_solved + hard_solved) > 0:
-        dsa_total = easy_solved + medium_solved + hard_solved
+    leetcode_total, easy_solved, medium_solved, hard_solved = _extract_leetcode_counts(
+        coding_row if can_view_coding else None,
+        dsa_row,
+    )
 
+    # Map category ID -> bucket ("aptitude" | "reasoning" | "verbal") for Module 7 topics
+    cat_bucket_by_id: Dict[str, str] = {}
+    for c in data.get("categories") or []:
+        cid = str(c.get("id") or "")
+        bucket = _resolve_category_bucket(c.get("slug") or c.get("name"))
+        if cid and bucket:
+            cat_bucket_by_id[cid] = bucket
+
+    topic_bucket_by_id: Dict[str, str] = {}
+    for t in data.get("topics") or []:
+        tid = str(t.get("id") or "")
+        bucket = cat_bucket_by_id.get(str(t.get("category_id") or ""))
+        if tid and bucket:
+            topic_bucket_by_id[tid] = bucket
+
+    utp_buckets: Dict[str, int] = {"aptitude": 0, "reasoning": 0, "verbal": 0}
+    for utp in data.get("topic_progress") or []:
+        bucket = topic_bucket_by_id.get(str(utp.get("topic_id") or ""), "aptitude")
+        utp_buckets[bucket] += max(0, int(utp.get("solved_count") or 0))
+
+    # Map legacy aptitude_categories / aptitude_topics fallback without double counting
+    apt_cat_bucket: Dict[int, str] = {}
+    for ac in data.get("apt_categories") or []:
+        aid = ac.get("id")
+        bucket = _resolve_category_bucket(ac.get("slug") or ac.get("category_name"))
+        if aid is not None and bucket:
+            apt_cat_bucket[int(aid)] = bucket
+
+    apt_topic_bucket: Dict[int, str] = {}
+    for at in data.get("apt_topics") or []:
+        atid = at.get("id")
+        acid = at.get("category_id")
+        if atid is not None and acid is not None and int(acid) in apt_cat_bucket:
+            apt_topic_bucket[int(atid)] = apt_cat_bucket[int(acid)]
+
+    legacy_qids: Dict[str, Set[Any]] = {"aptitude": set(), "reasoning": set(), "verbal": set()}
+    for att in data.get("aptitude_attempts") or []:
+        qid = att.get("question_id")
+        if qid is None:
+            continue
+        tid = att.get("topic_id")
+        bucket = apt_topic_bucket.get(int(tid)) if tid is not None else "aptitude"
+        legacy_qids[bucket or "aptitude"].add(qid)
+
+    aptitude_solved = max(utp_buckets["aptitude"], len(legacy_qids["aptitude"]))
+    reasoning_solved = max(utp_buckets["reasoning"], len(legacy_qids["reasoning"]))
+    verbal_solved = max(utp_buckets["verbal"], len(legacy_qids["verbal"]))
+
+    placement_total = aptitude_solved + reasoning_solved + verbal_solved
     base_solved = int(prog_row.get("problems_solved") or 0)
-    combined_solved = max(base_solved, dsa_total + aptitude_solved)
+    combined_solved = max(base_solved, leetcode_total + placement_total)
 
     solved_breakdown: Optional[SolvedBreakdown] = None
     if can_view_practice:
         solved_breakdown = SolvedBreakdown(
             total_solved=combined_solved,
-            dsa_total=dsa_total,
+            leetcode_total=leetcode_total,
+            dsa_total=leetcode_total,
             easy_solved=easy_solved,
             medium_solved=medium_solved,
             hard_solved=hard_solved,
             aptitude_solved=aptitude_solved,
+            reasoning_solved=reasoning_solved,
+            verbal_solved=verbal_solved,
         )
 
     stats = PublicStatsSummary(
@@ -642,7 +797,6 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         problems_solved=combined_solved if can_view_practice else 0,
     )
 
-    coding_row = ((data.get("coding") or [None]) or [None])[0]
     coding_profiles = _build_coding_profile_items(coding_row) if can_view_coding else []
 
     watched_counts: Dict[str, int] = {}

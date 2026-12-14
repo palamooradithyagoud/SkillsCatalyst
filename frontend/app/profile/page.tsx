@@ -91,6 +91,7 @@ import type { SocialPrivacySettings } from "@/types/social";
 import { extractResume, reviewResume } from "@/lib/api/career";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
+import { deriveDisplayHandle } from "@/lib/validation";
 
 function VerifiedBadge({ className = "w-5 h-5 sm:w-5.5 sm:h-5.5" }: { className?: string }) {
   return (
@@ -603,7 +604,8 @@ export default function ProfilePage() {
   };
 
   const displayName = personalForm.full_name || session?.name || (session?.email ? session.email.split("@")[0] : "Student Profile");
-  const userHandle = personalForm.username ? `@${personalForm.username}` : "";
+  const resolvedHandle = deriveDisplayHandle(personalForm.username, displayName, session?.user_id);
+  const userHandle = resolvedHandle ? `@${resolvedHandle}` : "";
   const favGoal =
     careerPrefsForm.target_roles?.[0] ||
     personalForm.headline ||
@@ -797,22 +799,8 @@ export default function ProfilePage() {
             <VerifiedBadge className="w-5 h-5 sm:w-5.5 sm:h-5.5 shrink-0" />
           </div>
 
-          {/* Followers · Following Subtitle */}
-          <div className="mt-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-neutral-400">
-            <Link href="/friends?tab=followers" className="hover:text-white transition-colors">
-              {socialCounts.followers} followers
-            </Link>
-            <span className="text-neutral-600 font-bold">·</span>
-            <Link href="/friends?tab=following" className="hover:text-white transition-colors">
-              {socialCounts.following} following
-            </Link>
-            <span className="text-neutral-600 font-bold">·</span>
-            <Link href="/friends" className="text-[#D5FF38] hover:underline font-bold">
-              Friends Hub
-            </Link>
-          </div>
           {userHandle && (
-            <div className="text-[11px] sm:text-xs font-semibold text-neutral-500 mt-0.5 flex items-center justify-center gap-2">
+            <div className="text-[11px] sm:text-xs font-semibold text-neutral-400 mt-0.5 flex items-center justify-center gap-2">
               <span>{userHandle} {favGoal ? `· ${favGoal}` : ""}</span>
               <button
                 type="button"
@@ -831,6 +819,21 @@ export default function ProfilePage() {
               </button>
             </div>
           )}
+
+          {/* Followers · Following Subtitle */}
+          <div className="mt-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-neutral-400">
+            <Link href="/friends?tab=followers" className="hover:text-white transition-colors">
+              {socialCounts.followers} followers
+            </Link>
+            <span className="text-neutral-600 font-bold">·</span>
+            <Link href="/friends?tab=following" className="hover:text-white transition-colors">
+              {socialCounts.following} following
+            </Link>
+            <span className="text-neutral-600 font-bold">·</span>
+            <Link href="/friends" className="text-[#D5FF38] hover:underline font-bold">
+              Friends Hub
+            </Link>
+          </div>
         </div>
 
         {/* Quick Action Buttons: Resume, Projects, Edit */}

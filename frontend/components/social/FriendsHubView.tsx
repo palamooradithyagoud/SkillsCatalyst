@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
+import { deriveDisplayHandle } from "@/lib/validation";
 import { discoverPeers, fetchFriendsHub } from "@/lib/api/social";
 import type {
   FollowActionResponse,
@@ -55,8 +56,9 @@ interface PeerCardProps {
 }
 
 function PeerSummaryCard({ peer, onFollowChange }: PeerCardProps) {
+  const peerHandle = deriveDisplayHandle(peer.username, peer.full_name, peer.id, peer.handle);
   return (
-    <div className="rounded-[20px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#D5FF38]/40 p-4 flex flex-col justify-between gap-3.5 transition-colors">
+    <div className="rounded-[20px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] hover:border-[#D5FF38] p-4 flex flex-col justify-between gap-3.5 transition-colors">
       <div className="flex items-start justify-between gap-3">
         <Link href={profilePath(peer)} className="flex items-center gap-3 min-w-0 group flex-1">
           <PeerAvatar src={peer.avatar_url} name={peer.full_name} sizeClass="w-12 h-12" />
@@ -64,9 +66,9 @@ function PeerSummaryCard({ peer, onFollowChange }: PeerCardProps) {
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate group-hover:text-[#0F172A] dark:group-hover:text-[#D5FF38] transition-colors">
               {peer.full_name}
             </h3>
-            {peer.username && (
+            {peerHandle && (
               <p className="text-xs font-semibold text-slate-500 dark:text-neutral-400 truncate">
-                @{peer.username}
+                @{peerHandle}
               </p>
             )}
             {(peer.headline || peer.college) && (
@@ -86,7 +88,7 @@ function PeerSummaryCard({ peer, onFollowChange }: PeerCardProps) {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06] text-xs font-bold">
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-[#252730] text-xs font-bold">
         <div className="flex items-center gap-3 text-slate-600 dark:text-neutral-300">
           <span className="inline-flex items-center gap-1">
             <Flame className="w-3.5 h-3.5 text-amber-500" />
@@ -214,7 +216,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
   const renderPeerGrid = (items: PublicUserSummary[], emptyText: string) => {
     if (items.length === 0) {
       return (
-        <div className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-10 text-center space-y-2">
+        <div className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-10 text-center space-y-2">
           <Users className="w-7 h-7 mx-auto text-slate-400" />
           <p className="text-sm font-bold text-slate-900 dark:text-white">{emptyText}</p>
         </div>
@@ -232,9 +234,9 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
   return (
     <div className="max-w-[1100px] mx-auto pb-20 space-y-5">
       {/* Header Banner */}
-      <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D5FF38]/15 border border-[#D5FF38]/35 text-[11px] font-extrabold text-slate-900 dark:text-[#D5FF38] mb-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-lime-100 dark:bg-[#1E2411] border border-lime-300 dark:border-[#3E4C1B] text-[11px] font-extrabold text-slate-900 dark:text-[#D5FF38] mb-2">
             <Sparkles className="w-3 h-3" />
             <span>Peer Accountability</span>
           </div>
@@ -252,7 +254,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
               <button
                 type="button"
                 onClick={handleCopyMyProfile}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-white cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#111216] hover:bg-slate-200 dark:hover:bg-[#23252C] border border-slate-200 dark:border-[#252730] text-xs font-bold text-slate-800 dark:text-white cursor-pointer transition-colors"
               >
                 {copiedMyLink ? (
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -284,12 +286,12 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
 
       {/* Username Onboarding Prompt when authenticated without @username */}
       {session?.user_id && hub && !hub.viewer_username && (
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="rounded-2xl bg-amber-50 dark:bg-[#241C11] border border-amber-200 dark:border-amber-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
             Claim a custom <span className="font-extrabold">@username</span> so friends can find and open your clean shareable link <span className="font-mono">/u/yourname</span>.
           </p>
           <Link
-            href="/profile"
+            href="/settings/edit"
             className="text-xs font-extrabold text-amber-900 dark:text-[#D5FF38] hover:underline shrink-0"
           >
             Claim Username →
@@ -312,7 +314,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
             }}
             placeholder="Search peers by @username, name, college, or role..."
             aria-label="Search peers"
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#D5FF38]/60"
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#D5FF38]"
           />
         </div>
 
@@ -326,7 +328,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
             className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
               scope === "all"
                 ? "bg-slate-900 dark:bg-white text-white dark:text-black"
-                : "bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-neutral-300"
+                : "bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] text-slate-600 dark:text-neutral-300"
             }`}
           >
             All Peers
@@ -342,7 +344,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
               className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 scope === "college"
                   ? "bg-slate-900 dark:bg-white text-white dark:text-black"
-                  : "bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-neutral-300"
+                  : "bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] text-slate-600 dark:text-neutral-300"
               }`}
             >
               <GraduationCap className="w-3.5 h-3.5" />
@@ -377,8 +379,8 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                 active
-                  ? "bg-[#D5FF38] text-black shadow-xs"
-                  : "bg-white dark:bg-[#1D1D1D] text-slate-600 dark:text-neutral-300 border border-slate-200/80 dark:border-white/[0.08] hover:border-[#D5FF38]/40"
+                  ? "bg-[#D5FF38] text-black"
+                  : "bg-white dark:bg-[#18191E] text-slate-600 dark:text-neutral-300 border border-slate-200 dark:border-[#262830] hover:border-[#D5FF38]"
               }`}
             >
               {tab.label}
@@ -389,7 +391,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
 
       {/* Tab Content */}
       {(discoverError && activeTab === "discover") || (hubError && activeTab !== "discover") ? (
-        <div className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-rose-500/30 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="rounded-[24px] bg-white dark:bg-[#18191E] border border-rose-300 dark:border-rose-800 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-300">
             {activeTab === "discover" ? discoverError : hubError}
           </p>
@@ -411,7 +413,7 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
         (loadingDiscover ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="h-32 rounded-[20px] bg-slate-100 dark:bg-[#1D1D1D]" />
+              <div key={idx} className="h-32 rounded-[20px] bg-slate-100 dark:bg-[#18191E]" />
             ))}
           </div>
         ) : discoverError ? null : (
@@ -443,8 +445,8 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
             ))}
 
       {activeTab === "leaderboard" && (
-        <section className="rounded-[24px] bg-white dark:bg-[#1D1D1D] border border-slate-200/80 dark:border-white/[0.08] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
+        <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-[#252730] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-[#D5FF38]" />
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
@@ -461,15 +463,15 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
               Sign in and follow peers to compare streaks on your personal leaderboard.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+            <div className="divide-y divide-slate-100 dark:divide-[#252730]">
               {hub.leaderboard.map((entry, idx) => {
                 const isSelf = session?.user_id === entry.id;
                 return (
                   <Link
                     key={entry.id}
                     href={profilePath(entry)}
-                    className={`flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors ${
-                      isSelf ? "bg-[#D5FF38]/[0.06]" : ""
+                    className={`flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-[#1E2028] transition-colors ${
+                      isSelf ? "bg-lime-50 dark:bg-[#1E2411]" : ""
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -489,11 +491,14 @@ export default function FriendsHubView({ initialTab = "discover" }: { initialTab
                         <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
                           {entry.full_name} {isSelf ? "(You)" : ""}
                         </p>
-                        {entry.username && (
-                          <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate">
-                            @{entry.username}
-                          </p>
-                        )}
+                        {(() => {
+                          const entryHandle = deriveDisplayHandle(entry.username, entry.full_name, entry.id, entry.handle);
+                          return entryHandle ? (
+                            <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate">
+                              @{entryHandle}
+                            </p>
+                          ) : null;
+                        })()}
                       </div>
                     </div>
 

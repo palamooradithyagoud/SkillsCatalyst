@@ -38,6 +38,7 @@ class PublicUserSummary(BaseModel):
 
     id: str
     username: Optional[str] = None
+    handle: str = ""
     full_name: str = "Learner"
     headline: str = ""
     avatar_url: str = ""
@@ -53,14 +54,17 @@ class PublicUserSummary(BaseModel):
 
 
 class SolvedBreakdown(BaseModel):
-    """Unified question-solving summary across DSA and placement prep."""
+    """Unified question-solving summary across LeetCode/DSA and Placement Prep."""
 
     total_solved: int = 0
+    leetcode_total: int = 0
     dsa_total: int = 0
     easy_solved: int = 0
     medium_solved: int = 0
     hard_solved: int = 0
     aptitude_solved: int = 0
+    reasoning_solved: int = 0
+    verbal_solved: int = 0
 
 
 class PublicCodingProfileItem(BaseModel):
@@ -118,6 +122,7 @@ class PublicProfileIdentity(BaseModel):
 
     id: str
     username: Optional[str] = None
+    handle: str = ""
     full_name: str = "Learner"
     headline: str = ""
     avatar_url: str = ""

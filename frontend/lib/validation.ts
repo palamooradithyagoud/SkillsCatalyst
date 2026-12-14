@@ -156,3 +156,34 @@ export function validatePassword(password: string | null | undefined): Validatio
   return { isValid: true };
 }
 
+/**
+ * Returns a claimed @username if present, or derives a clean non-PII fallback handle
+ * from the learner's full name / ID so profile headers always display an @handle.
+ */
+export function deriveDisplayHandle(
+  username?: string | null,
+  fullName?: string | null,
+  userId?: string | null,
+  serverHandle?: string | null
+): string {
+  const claimed = username?.trim();
+  if (claimed) return claimed;
+
+  const provided = serverHandle?.trim();
+  if (provided) return provided;
+
+  const slug = (fullName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 24)
+    .replace(/_+$/g, "");
+
+  if (slug.length >= 3 && !RESERVED_USERNAMES.has(slug)) {
+    return slug;
+  }
+
+  const uidSuffix = (userId || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6) || "user";
+  return `learner_${uidSuffix}`;
+}
+

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import * as FacadeAPI from "@/lib/api";
 import * as SocialAPI from "@/lib/api/social";
-import { RESERVED_USERNAMES } from "@/lib/validation";
+import { RESERVED_USERNAMES, deriveDisplayHandle } from "@/lib/validation";
 
 describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", () => {
   it("preserves export parity between facade and social API module", () => {
@@ -21,6 +21,15 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
 
   it("reserves 'friends' username to avoid route collisions", () => {
     assert.ok(RESERVED_USERNAMES.has("friends"), "RESERVED_USERNAMES must include 'friends'");
+  });
+
+  it("resolves claimed usernames cleanly and falls back deterministically for OAuth profiles", () => {
+    assert.strictEqual(deriveDisplayHandle("aadhi_00", "Palamoor Adithya", "123456"), "aadhi_00");
+    assert.strictEqual(
+      deriveDisplayHandle(null, "Palamoor Adithya Goud", "9a80bd1f-24b2-4a8b-9019-3d294aa56b73"),
+      "palamoor_adithya_goud"
+    );
+    assert.strictEqual(deriveDisplayHandle(null, "Admin", "9a80bd1f-24b2"), "learner_9a80bd");
   });
 
   it("verifies /friends hub, /u/[username] showcase, and navigation wiring", () => {
@@ -51,6 +60,13 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
       "Saved Videos",
       "Questions Solved",
       "Coding Profiles",
+      "LeetCode Total",
+      "Easy",
+      "Medium",
+      "Hard",
+      "Aptitude",
+      "Reasoning",
+      "Verbal Ability",
       "Study Match",
       "Currently Learning",
       "Streak",
@@ -60,10 +76,20 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
       assert.ok(showcaseSrc.includes(section), `PublicProfileShowcase must support ${section}`);
     }
 
+    const leetcodePos = showcaseSrc.indexOf("LeetCode Total");
+    const prepPos = showcaseSrc.indexOf("Verbal Ability");
+    assert.ok(leetcodePos !== -1 && prepPos !== -1 && leetcodePos < prepPos, "LeetCode breakdown must render before Aptitude/Reasoning/Verbal Ability");
+    for (const fileSrc of [showcaseSrc, fs.readFileSync(hubPath, "utf-8")]) {
+      assert.ok(!fileSrc.includes("backdrop-blur"), "Social components must not use glass backdrop-blur backgrounds");
+      assert.ok(!fileSrc.includes("bg-black/40"), "Social components must use solid surfaces instead of translucent dark glass");
+      assert.ok(!fileSrc.includes("bg-white/["), "Social components must use solid surfaces instead of translucent white glass");
+    }
+
     const hubSrc = fs.readFileSync(hubPath, "utf-8");
-    for (const feature of ["Mutual Friends", "Following", "Followers", "Streak Leaderboard", "discoverPeers"]) {
+    for (const feature of ["Mutual Friends", "Following", "Followers", "Streak Leaderboard", "discoverPeers", "deriveDisplayHandle"]) {
       assert.ok(hubSrc.includes(feature), `FriendsHubView must include ${feature}`);
     }
+    assert.ok(showcaseSrc.includes("deriveDisplayHandle"), "PublicProfileShowcase must always resolve display handle under full name");
 
     const sidebarSrc = fs.readFileSync(sidebarPath, "utf-8");
     const mobileNavSrc = fs.readFileSync(mobileNavPath, "utf-8");
