@@ -3,6 +3,8 @@ import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
 
+import { FEATURED_COURSES } from "../components/dashboard/FeaturedCoursesStrip";
+
 describe("Dashboard Removed Widgets Regression", () => {
   it("omits DashboardHeroCards and MoodCalendarWidget from app/dashboard/page.tsx", () => {
     const dashboardPath = path.resolve(__dirname, "../app/dashboard/page.tsx");
@@ -28,6 +30,22 @@ describe("Dashboard Removed Widgets Regression", () => {
     assert.ok(src.includes("<RecommendedFriendsStrip"), "Dashboard must keep RecommendedFriendsStrip");
     assert.ok(src.includes("<StreakCoinsXpStrip"), "Dashboard must render StreakCoinsXpStrip below RecommendedFriendsStrip");
     assert.ok(src.includes("data?.user?.streakDays") && src.includes("xp={"), "Dashboard must wire real streakDays and XP to StreakCoinsXpStrip");
+    assert.ok(src.includes("<FeaturedCoursesStrip"), "Dashboard must render FeaturedCoursesStrip below main grid");
+
+    const coursesPath = path.resolve(__dirname, "../components/dashboard/FeaturedCoursesStrip.tsx");
+    assert.ok(fs.existsSync(coursesPath), "FeaturedCoursesStrip component must exist");
+    const coursesSrc = fs.readFileSync(coursesPath, "utf-8");
+    assert.ok(
+      coursesSrc.includes("linear-gradient") &&
+        !coursesSrc.includes("<img") &&
+        !coursesSrc.includes("course.duration"),
+      "FeaturedCoursesStrip must render gradient banners instead of raster image tags or course duration labels"
+    );
+    assert.deepStrictEqual(
+      FEATURED_COURSES.map((course) => course.id),
+      ["python", "java", "linux", "dsa", "react"],
+      "FeaturedCoursesStrip must preserve Python, Java, Linux, DSA, React in exact order"
+    );
     const recIdx = src.indexOf("<RecommendedFriendsStrip");
     const stripIdx = src.indexOf("<StreakCoinsXpStrip");
     assert.ok(recIdx !== -1 && stripIdx > recIdx, "StreakCoinsXpStrip must render directly below RecommendedFriendsStrip");
