@@ -25,3 +25,4 @@ export * from "./api/admin_payment";
 export * from "./api/courses";
 export * from "./api/reporting";
 export * from "./api/tasks";
+export * from "./api/social";

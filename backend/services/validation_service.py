@@ -37,6 +37,7 @@ RESERVED_USERNAMES = frozenset({
     "profile",
     "explore",
     "learning",
+    "friends",
 })
 
 

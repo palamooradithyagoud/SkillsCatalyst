@@ -72,6 +72,9 @@ import {
   savePersonalProfile,
   calculateProfileCompletion,
   fetchUserProgressStats,
+  fetchFriendsHub,
+  fetchSocialPrivacySettings,
+  updateSocialPrivacySettings,
   CompleteProfileData,
   UserProfile,
   UserSkill,
@@ -84,6 +87,7 @@ import {
   UserProgressStats,
   PlatformStat,
 } from "@/lib/api";
+import type { SocialPrivacySettings } from "@/types/social";
 import { extractResume, reviewResume } from "@/lib/api/career";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
@@ -128,6 +132,14 @@ export default function ProfilePage() {
   const [isMobileSettingsOpen, setIsMobileSettingsOpen] = useState(false);
   const { requestPushPermission, updatePreferences } = useNotifications();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [socialCounts, setSocialCounts] = useState({ followers: 0, following: 0, mutual: 0 });
+  const [copiedProfileUrl, setCopiedProfileUrl] = useState(false);
+  const [socialPrivacy, setSocialPrivacy] = useState<SocialPrivacySettings>({
+    is_public: true,
+    show_saved_playlists: true,
+    show_coding_stats: true,
+    show_practice_stats: true,
+  });
 
   useEffect(() => {
     try {
@@ -425,6 +437,22 @@ export default function ProfilePage() {
             college: full.personal.college || full.academic?.college || "",
           });
         }
+
+        // Load peer social counts & privacy preferences safely without blocking profile load
+        Promise.allSettled([fetchFriendsHub(), fetchSocialPrivacySettings()]).then(
+          ([hubRes, privRes]) => {
+            if (hubRes.status === "fulfilled" && hubRes.value) {
+              setSocialCounts({
+                followers: hubRes.value.followers_count || 0,
+                following: hubRes.value.following_count || 0,
+                mutual: hubRes.value.mutual_count || 0,
+              });
+            }
+            if (privRes.status === "fulfilled" && privRes.value) {
+              setSocialPrivacy(privRes.value);
+            }
+          }
+        );
 
         // Populate coding form
         if (full.coding_inputs) {
@@ -770,14 +798,37 @@ export default function ProfilePage() {
           </div>
 
           {/* Followers · Following Subtitle */}
-          <div className="mt-1 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold text-neutral-400">
-            <span>0 followers</span>
+          <div className="mt-1 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-neutral-400">
+            <Link href="/friends?tab=followers" className="hover:text-white transition-colors">
+              {socialCounts.followers} followers
+            </Link>
             <span className="text-neutral-600 font-bold">·</span>
-            <span>0 following</span>
+            <Link href="/friends?tab=following" className="hover:text-white transition-colors">
+              {socialCounts.following} following
+            </Link>
+            <span className="text-neutral-600 font-bold">·</span>
+            <Link href="/friends" className="text-[#D5FF38] hover:underline font-bold">
+              Friends Hub
+            </Link>
           </div>
           {userHandle && (
-            <div className="text-[11px] sm:text-xs font-semibold text-neutral-500 mt-0.5">
-              {userHandle} {favGoal ? `· ${favGoal}` : ""}
+            <div className="text-[11px] sm:text-xs font-semibold text-neutral-500 mt-0.5 flex items-center justify-center gap-2">
+              <span>{userHandle} {favGoal ? `· ${favGoal}` : ""}</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const slug = personalForm.username || session?.user_id || "";
+                  if (!slug || typeof window === "undefined") return;
+                  try {
+                    await navigator.clipboard.writeText(`${window.location.origin}/u/${encodeURIComponent(slug)}`);
+                    setCopiedProfileUrl(true);
+                    setTimeout(() => setCopiedProfileUrl(false), 2000);
+                  } catch {}
+                }}
+                className="text-[11px] font-bold text-neutral-400 hover:text-[#D5FF38] transition-colors cursor-pointer"
+              >
+                {copiedProfileUrl ? "Copied URL" : "Copy link"}
+              </button>
             </div>
           )}
         </div>
@@ -1692,6 +1743,62 @@ export default function ProfilePage() {
                       <ChevronRight className="w-5 h-5 text-neutral-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
                     </div>
                   </div>
+                </div>
+
+                {/* 3b. Social & Friend Visibility Card */}
+                <div className="rounded-2xl bg-[#18191E] border border-white/10 overflow-hidden divide-y divide-white/5">
+                  <div className="px-3.5 sm:px-4 py-2.5 flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-neutral-400">
+                      Peer Visibility
+                    </span>
+                    <Link
+                      href="/friends"
+                      onClick={() => setIsMobileSettingsOpen(false)}
+                      className="text-xs font-bold text-[#D5FF38] hover:underline"
+                    >
+                      Open Friends Hub
+                    </Link>
+                  </div>
+                  {(
+                    [
+                      { key: "is_public", label: "Public study profile", desc: "Allow peers to discover you & view stats" },
+                      { key: "show_saved_playlists", label: "Show saved playlists", desc: "Share bookmarked video tracks" },
+                      { key: "show_coding_stats", label: "Show coding profiles", desc: "Share LeetCode, GitHub & platform links" },
+                      { key: "show_practice_stats", label: "Show solved questions", desc: "Share DSA & aptitude solve counts" },
+                    ] as const
+                  ).map((item) => {
+                    const enabled = socialPrivacy[item.key];
+                    return (
+                      <div key={item.key} className="flex items-center justify-between p-3.5 sm:p-4">
+                        <div className="min-w-0 pr-3">
+                          <span className="text-sm font-medium text-white block">{item.label}</span>
+                          <span className="text-[11px] text-neutral-400 block -mt-0.5 truncate">{item.desc}</span>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={item.label}
+                          onClick={async () => {
+                            const prev = socialPrivacy;
+                            const nextVal = !enabled;
+                            setSocialPrivacy({ ...prev, [item.key]: nextVal });
+                            try {
+                              const saved = await updateSocialPrivacySettings({ [item.key]: nextVal });
+                              setSocialPrivacy(saved);
+                            } catch {
+                              setSocialPrivacy(prev);
+                            }
+                          }}
+                          className={`w-12 h-7 rounded-full p-0.5 transition-colors duration-200 cursor-pointer flex items-center shrink-0 ${
+                            enabled ? "bg-[#D5FF38] justify-end" : "bg-[#2A2B32] justify-start"
+                          }`}
+                        >
+                          <span className="w-6 h-6 rounded-full bg-white shadow-md block" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* 4. Support & Legal Policies Card */}

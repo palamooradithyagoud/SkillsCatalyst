@@ -11,6 +11,7 @@ import {
   Flame,
   Bot,
   User,
+  Users,
   Headset,
   LogOut,
   Search,
@@ -163,6 +164,12 @@ export default function Sidebar() {
       href: "/analytics",
       icon: AnalyticsIcon,
     },
+    {
+      id: "friends",
+      title: "Friends",
+      href: "/friends",
+      icon: Users,
+    },
   ];
 
   // ── Block 2: Career, Learning & Assessment Features ───────────────────────
@@ -270,6 +277,9 @@ export default function Sidebar() {
     }
     if (item.id === "analytics") {
       return pathname.startsWith("/analytics");
+    }
+    if (item.id === "friends") {
+      return pathname.startsWith("/friends") || pathname.startsWith("/u/");
     }
     if (item.id === "learning") {
       return pathname.startsWith("/learning");

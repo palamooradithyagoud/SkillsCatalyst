@@ -25,6 +25,7 @@ import {
   Bot,
   ListTodo,
   Trophy,
+  Users,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -58,6 +59,7 @@ const navItems = [
   { name: "Career", href: "/career", icon: CareerIcon, desc: "AI resume analysis" },
   { name: "Explore", href: "/explore", icon: ExploreIcon, desc: "Trending skills & tools" },
   { name: "Analytics", href: "/analytics", icon: AnalyticsIcon, desc: "Detailed performance" },
+  { name: "Friends", href: "/friends", icon: Users, desc: "Study peers & streaks" },
   { name: "Support & Help", href: "/support", icon: LifeBuoy, desc: "Customer desk & policies" },
   { name: "Profile", href: "/profile", icon: UserIcon, desc: "Account & settings" },
 ];

@@ -364,7 +364,7 @@ try:
         dashboard, ai_mentor, learning, resume, practice, profile,
         auth, support, admin, events, scholarships, tech_news,
         subscriptions, payments, skillbits, notifications,
-        certificates, tasks, moods
+        certificates, tasks, moods, social
     )
 except ModuleNotFoundError as e:
     if getattr(e, "name", None) in ("backend", "backend.routers") or "backend" in str(e):
@@ -372,7 +372,7 @@ except ModuleNotFoundError as e:
             dashboard, ai_mentor, learning, resume, practice, profile,
             auth, support, admin, events, scholarships, tech_news,
             subscriptions, payments, skillbits, notifications,
-            certificates, tasks, moods
+            certificates, tasks, moods, social
         )
     else:
         raise e
@@ -398,6 +398,7 @@ app.include_router(notifications.router)
 app.include_router(certificates.router)
 app.include_router(tasks.router)
 app.include_router(moods.router)
+app.include_router(social.router)
 
 
 @app.post("/api/webhooks/mux", include_in_schema=False)

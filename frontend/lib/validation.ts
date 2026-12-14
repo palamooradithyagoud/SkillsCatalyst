@@ -32,6 +32,7 @@ export const RESERVED_USERNAMES = new Set([
   "profile",
   "explore",
   "learning",
+  "friends",
 ]);
 
 export interface ValidationResult {
