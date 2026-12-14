@@ -15,58 +15,140 @@ interface StreakCoinsXpStripProps {
   onStreakClick?: () => void;
 }
 
-/** Brand flame mascot illustration cropped cleanly from bottom-right of the Streak card. */
+const STREAK_MASCOT_CSS = `
+  .sc-corner-pop {
+    transform-origin: 88% 92%;
+    animation: scCornerPop 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+  }
+  .sc-corner-lick {
+    transform-box: fill-box;
+    transform-origin: 50% 92%;
+    animation: scCornerLick 1.4s ease-in-out infinite alternate;
+  }
+  .sc-corner-lick-secondary {
+    animation-delay: -0.6s;
+    animation-duration: 1.7s;
+  }
+  .sc-corner-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: scCornerBlink 4.2s ease-in-out 0.74s infinite;
+  }
+
+  @keyframes scCornerPop {
+    0% {
+      opacity: 0;
+      transform: translate(42%, 52%) scale(0.32) rotate(16deg);
+    }
+    58% {
+      opacity: 1;
+      transform: translate(-5%, -7%) scale(1.09, 0.94) rotate(-8deg);
+    }
+    80% {
+      opacity: 1;
+      transform: translate(2%, 2%) scale(0.97, 1.03) rotate(-3deg);
+    }
+    100% {
+      opacity: 1;
+      transform: translate(0, 0) scale(1) rotate(-5deg);
+    }
+  }
+
+  @keyframes scCornerLick {
+    0% {
+      transform: scaleX(0.84) scaleY(0.88) translateY(2px);
+      opacity: 0.48;
+    }
+    100% {
+      transform: scaleX(1.06) scaleY(1.08) translateY(-2px);
+      opacity: 0.75;
+    }
+  }
+
+  @keyframes scCornerBlink {
+    0%, 2%, 9.5%, 50%, 57.5%, 100% {
+      transform: scaleY(1);
+    }
+    4.5%, 6.5%, 52.5%, 54.5% {
+      transform: scaleY(0.06);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sc-corner-pop,
+    .sc-corner-lick,
+    .sc-corner-eye {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .sc-corner-pop {
+      transform: rotate(-5deg) !important;
+    }
+  }
+`;
+
+/** Brand flame mascot tucked in the bottom-right corner that pops out and blinks. */
 function StreakMascotCornerArt() {
   const uid = useId().replace(/:/g, "");
   const fillId = `scStreakFill_${uid}`;
   const innerId = `scStreakInner_${uid}`;
 
   return (
-    <svg
-      viewBox="0 0 220 248"
+    <div
       aria-hidden="true"
-      className="pointer-events-none select-none absolute bottom-0 right-1 w-[52px] h-[58px] sm:w-[64px] sm:h-[70px] lg:w-[80px] lg:h-[88px] lg:right-1.5 transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+      className="pointer-events-none select-none absolute -bottom-1 -right-1.5 sm:-bottom-2 sm:-right-2 lg:-bottom-3 lg:-right-2 w-[56px] h-[63px] sm:w-[68px] sm:h-[76px] lg:w-[86px] lg:h-[97px] transition-transform duration-300 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 group-hover:scale-[1.07] motion-reduce:transition-none motion-reduce:group-hover:transform-none"
     >
-      <defs>
-        <linearGradient id={fillId} x1=".15" y1=".9" x2=".83" y2=".08">
-          <stop offset="0" stopColor="#ff9a16" />
-          <stop offset=".55" stopColor="#ff7418" />
-          <stop offset="1" stopColor="#ff5316" />
-        </linearGradient>
-        <linearGradient id={innerId} x1=".1" y1="1" x2=".8" y2="0">
-          <stop offset="0" stopColor="#ffbd45" stopOpacity=".72" />
-          <stop offset="1" stopColor="#ffd66c" stopOpacity=".12" />
-        </linearGradient>
-      </defs>
-      <path
-        d={OUTER_FLAME_PATH}
-        fill={`url(#${fillId})`}
-        stroke="#ef6513"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <path d={INNER_FLAME_PATH} fill={`url(#${innerId})`} opacity=".9" />
-      <path d={INNER_LICK_1} fill="#ffe08a" opacity=".65" />
-      <path d={INNER_LICK_2} fill="#ffd36a" opacity=".48" />
-      {/* Expressive Mascot Eyes & Smile */}
-      <g>
-        <ellipse cx="72" cy="169" rx="22" ry="25" fill="#fff9ee" />
-        <ellipse cx="74" cy="171" rx="15" ry="17" fill="#17191c" />
-        <ellipse cx="69" cy="165" rx="5" ry="6" fill="#ffffff" />
-      </g>
-      <g>
-        <ellipse cx="148" cy="169" rx="22" ry="25" fill="#fff9ee" />
-        <ellipse cx="146" cy="171" rx="15" ry="17" fill="#17191c" />
-        <ellipse cx="141" cy="165" rx="5" ry="6" fill="#ffffff" />
-      </g>
-      <path
-        d="M95 188 C100 196 119 196 125 188"
-        fill="none"
-        stroke="#342317"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-    </svg>
+      <style dangerouslySetInnerHTML={{ __html: STREAK_MASCOT_CSS }} />
+      <div className="sc-corner-pop w-full h-full">
+        <svg viewBox="0 0 220 248" className="w-full h-full overflow-visible">
+          <defs>
+            <linearGradient id={fillId} x1=".15" y1=".9" x2=".83" y2=".08">
+              <stop offset="0" stopColor="#ff9a16" />
+              <stop offset=".55" stopColor="#ff7418" />
+              <stop offset="1" stopColor="#ff5316" />
+            </linearGradient>
+            <linearGradient id={innerId} x1=".1" y1="1" x2=".8" y2="0">
+              <stop offset="0" stopColor="#ffbd45" stopOpacity=".72" />
+              <stop offset="1" stopColor="#ffd66c" stopOpacity=".12" />
+            </linearGradient>
+          </defs>
+          <path
+            d={OUTER_FLAME_PATH}
+            fill={`url(#${fillId})`}
+            stroke="#ef6513"
+            strokeWidth="4"
+            strokeLinejoin="round"
+          />
+          <path d={INNER_FLAME_PATH} fill={`url(#${innerId})`} opacity=".9" />
+          <path className="sc-corner-lick" d={INNER_LICK_1} fill="#ffe08a" opacity=".65" />
+          <path
+            className="sc-corner-lick sc-corner-lick-secondary"
+            d={INNER_LICK_2}
+            fill="#ffd36a"
+            opacity=".48"
+          />
+          {/* Expressive Mascot Eyes with Blink & Smile */}
+          <g className="sc-corner-eye">
+            <ellipse cx="72" cy="169" rx="22" ry="25" fill="#fff9ee" />
+            <ellipse cx="74" cy="171" rx="15" ry="17" fill="#17191c" />
+            <ellipse cx="69" cy="165" rx="5" ry="6" fill="#ffffff" />
+          </g>
+          <g className="sc-corner-eye">
+            <ellipse cx="148" cy="169" rx="22" ry="25" fill="#fff9ee" />
+            <ellipse cx="146" cy="171" rx="15" ry="17" fill="#17191c" />
+            <ellipse cx="141" cy="165" rx="5" ry="6" fill="#ffffff" />
+          </g>
+          <path
+            d="M95 188 C100 196 119 196 125 188"
+            fill="none"
+            stroke="#342317"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+    </div>
   );
 }
 
