@@ -257,7 +257,7 @@ export default function DashboardPage() {
 
       {/* ── Main Content Grid: Balanced Side-by-Side Dashboard ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start">
-        {/* Left Main Area: Event Hero Banner + Mobile Curved Sheet (Quick Hub + TechNews) */}
+        {/* Left Main Area: Event Hero Banner + Mobile Curved Sheet (Quick Hub) */}
         <motion.div
           variants={itemVariants}
           className="w-full md:space-y-4"
@@ -266,16 +266,16 @@ export default function DashboardPage() {
           <div className="relative z-10 -mt-6 md:mt-0 -mx-3.5 sm:-mx-6 md:mx-0 px-3.5 sm:px-6 md:px-0 pt-4 md:pt-0 rounded-t-[24px] md:rounded-none bg-white dark:bg-black md:bg-transparent space-y-3.5 sm:space-y-4">
             {/* Quick Hub Navigation with Auto-Swiping Learning Path Deck */}
             <QuickHubNav />
-            {/* TechNews Strip (Directly on canvas, zero outer card) */}
-            <TechNewsStories />
           </div>
         </motion.div>
 
-        {/* Right / Secondary Area: Trending Skills */}
+        {/* Right / Secondary Area: TechNews at top + Trending Skills */}
         <motion.div
           variants={itemVariants}
-          className="w-full space-y-3.5 sm:space-y-4"
+          className="w-full space-y-3.5 sm:space-y-5"
         >
+          {/* TechNews Strip (Directly on canvas, at start of right column on desktop) */}
+          <TechNewsStories />
           {/* Trending Skills */}
           <MetricCards metrics={data?.metrics} hideEventCard={true} showOnly="trending-skills" />
         </motion.div>

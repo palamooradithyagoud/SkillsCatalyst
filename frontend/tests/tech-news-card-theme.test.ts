@@ -19,7 +19,11 @@ describe("Tech News Card Theme & Parity with Learn Card Suite", () => {
 
     const quickIdx = dashSrc.indexOf("<QuickHubNav");
     const newsIdx = dashSrc.indexOf("<TechNewsStories");
-    assert.ok(quickIdx !== -1 && newsIdx !== -1 && newsIdx > quickIdx, "Dashboard must place TechNewsStories below QuickHubNav");
+    const metricsIdx = dashSrc.indexOf("<MetricCards");
+    assert.ok(
+      quickIdx !== -1 && newsIdx !== -1 && metricsIdx !== -1 && newsIdx > quickIdx && newsIdx < metricsIdx,
+      "Dashboard must place TechNewsStories after QuickHubNav and at the beginning of the right column above MetricCards"
+    );
   });
 
   it("verifies TechNewsSourceCircle uses dark:bg-[#1D1D1D] for inner circle cutout and pill border", () => {
