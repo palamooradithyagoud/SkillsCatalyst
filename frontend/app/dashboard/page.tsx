@@ -55,7 +55,7 @@ export default function DashboardPage() {
     const todayStr = getLocalCalendarDateStr(new Date());
     const celebratedKey = `sc_streak_celebrated_${userId}_${todayStr}`;
     const wasCelebratedToday = localStorage.getItem(celebratedKey) === "true";
-    const dailyXpSynced = localStorage.getItem(`sc_daily_xp_date_${userId}`) === todayStr;
+    const dailyXpSynced = localStorage.getItem(`sc_daily_xp_date_v2_${userId}`) === todayStr;
     const explicitFlag = sessionStorage.getItem("sc_show_streak_celebration") === "true";
     const storedStreak = sessionStorage.getItem("sc_celebration_streak");
     const shouldShowModal = explicitFlag || !wasCelebratedToday;

@@ -1719,7 +1719,7 @@ export function getLocalCalendarDateStr(d: Date = new Date()): string {
 export function getCachedDailyTotalXp(userId: string): number | null {
   if (!userId || typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(`sc_total_xp_${userId}`);
+    const raw = localStorage.getItem(`sc_total_xp_v2_${userId}`);
     if (raw === null) return null;
     const parsed = Number(raw);
     return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : null;
@@ -1738,8 +1738,8 @@ export async function syncDailyLoginStreak(userId: string): Promise<number> {
 
   const LS_STREAK = `sc_daily_streak_${userId}`;
   const LS_LAST_LOGIN = `sc_last_login_date_${userId}`;
-  const LS_TOTAL_XP = `sc_total_xp_${userId}`;
-  const LS_DAILY_XP_DATE = `sc_daily_xp_date_${userId}`;
+  const LS_TOTAL_XP = `sc_total_xp_v2_${userId}`;
+  const LS_DAILY_XP_DATE = `sc_daily_xp_date_v2_${userId}`;
 
   let currentStreak = 0;
   let lastLoginDate: string | null = null;
@@ -1929,14 +1929,9 @@ export async function fetchUserProgressStats(
 
   const streakDays = await syncDailyLoginStreak(userId);
 
-  const localTotalXP = (completedVideos * 25) + (questionsSolved * 50) + (completedRoadmaps * 50);
-  let totalXP = localTotalXP;
-  const cachedTotalXp = getCachedDailyTotalXp(userId);
-  if (cachedTotalXp !== null) {
-    totalXP = Math.max(totalXP, cachedTotalXp);
-  }
+  let totalXP = getCachedDailyTotalXp(userId) ?? 0;
 
-  // Level/XP recomputation is enforced authoritatively on the backend (P1-07)
+  // Fresh XP model: authoritative backend total_xp starting from 0 baseline
   try {
     const { token } = await ensureFreshSession();
     if (token) {
@@ -1951,9 +1946,9 @@ export async function fetchUserProgressStats(
       if (syncRes && syncRes.ok) {
         const syncData = await syncRes.json().catch(() => null);
         if (typeof syncData?.total_xp === "number") {
-          totalXP = Math.max(totalXP, syncData.total_xp);
+          totalXP = Math.max(0, syncData.total_xp);
           try {
-            localStorage.setItem(`sc_total_xp_${userId}`, String(totalXP));
+            localStorage.setItem(`sc_total_xp_v2_${userId}`, String(totalXP));
           } catch {}
         }
       }

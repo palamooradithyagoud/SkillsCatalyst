@@ -15,7 +15,7 @@ Guarantees:
 import logging
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, Tuple
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status, Depends
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status, Depends
 from pydantic import BaseModel, Field
 
 from backend.services.email_service import send_welcome_email
@@ -271,7 +271,7 @@ class SyncStreakRequest(BaseModel):
 
 
 def _read_user_progress_row(sb: Any, user_id: str) -> Optional[Dict[str, Any]]:
-    """Reads existing user_progress row safely across live Supabase and unit-test mocks."""
+    """Read existing user_progress row safely across live DB and mocks."""
     try:
         res = (
             sb.table("user_progress")
@@ -308,7 +308,8 @@ def _award_daily_login_xp_if_needed(
     should_award = (pre_row is None) or (pre_date != today_iso) or (base_xp == 0)
 
     if not should_award:
-        return 0, base_xp, int(cur_lvl) if cur_lvl is not None else (base_xp // XP_PER_LEVEL)
+        fallback_lvl = int(cur_lvl) if cur_lvl is not None else (base_xp // XP_PER_LEVEL)
+        return 0, base_xp, fallback_lvl
 
     new_xp = base_xp + DAILY_LOGIN_XP
     new_level = new_xp // XP_PER_LEVEL
@@ -328,19 +329,29 @@ def _award_daily_login_xp_if_needed(
         upd_rows = getattr(upd, "data", None)
         if isinstance(upd_rows, list) and upd_rows:
             row0 = upd_rows[0] if isinstance(upd_rows[0], dict) else {}
-            saved_xp = int(row0.get("total_xp") if row0.get("total_xp") is not None else new_xp)
-            saved_lvl = int(row0.get("level") if row0.get("level") is not None else (saved_xp // XP_PER_LEVEL))
+            raw_xp = row0.get("total_xp")
+            raw_lvl = row0.get("level")
+            saved_xp = int(raw_xp) if raw_xp is not None else new_xp
+            saved_lvl = (
+                int(raw_lvl) if raw_lvl is not None else (saved_xp // XP_PER_LEVEL)
+            )
             return DAILY_LOGIN_XP, saved_xp, saved_lvl
 
         refreshed = _read_user_progress_row(sb, user_id)
         if refreshed:
             ref_xp = int(refreshed.get("total_xp") or 0)
-            ref_lvl = int(refreshed.get("level") if refreshed.get("level") is not None else (ref_xp // XP_PER_LEVEL))
+            raw_ref_lvl = refreshed.get("level")
+            ref_lvl = (
+                int(raw_ref_lvl)
+                if raw_ref_lvl is not None
+                else (ref_xp // XP_PER_LEVEL)
+            )
             return 0, ref_xp, ref_lvl
     except Exception as xp_err:
         logger.warning(f"Daily login XP compare-and-set notice for {user_id}: {xp_err}")
 
-    return 0, base_xp, int(cur_lvl) if cur_lvl is not None else (base_xp // XP_PER_LEVEL)
+    fallback_lvl = int(cur_lvl) if cur_lvl is not None else (base_xp // XP_PER_LEVEL)
+    return 0, base_xp, fallback_lvl
 
 
 @router.post(
@@ -461,26 +472,28 @@ def sync_daily_streak_endpoint(
             if isinstance(lvl_data, dict):
                 recalc_xp = lvl_data.get("total_xp")
                 recalc_level = lvl_data.get("level")
-                # Legacy recalculate_user_level SQL omits daily_login_xp; preserve earned login XP.
+                # Legacy recalculate_user_level adds old pre-reset XP; preserve fresh XP.
                 if (
-                    "daily_login_xp" not in lvl_data
+                    lvl_data.get("xp_model") != "fresh_v2"
                     and xp_before_recalc is not None
                     and recalc_xp is not None
-                    and int(recalc_xp) < xp_before_recalc
                 ):
                     total_xp = xp_before_recalc
                     level = total_xp // XP_PER_LEVEL
-                    try:
-                        sb.table("user_progress").update({
-                            "total_xp": total_xp,
-                            "level": level,
-                            "updated_at": datetime.now(timezone.utc).isoformat(),
-                        }).eq("user_id", user_id).execute()
-                    except Exception:
-                        pass
+                    if int(recalc_xp) != xp_before_recalc:
+                        try:
+                            sb.table("user_progress").update({
+                                "total_xp": total_xp,
+                                "level": level,
+                                "updated_at": datetime.now(timezone.utc).isoformat(),
+                            }).eq("user_id", user_id).execute()
+                        except Exception:
+                            pass
                 else:
-                    total_xp = recalc_xp
-                    level = recalc_level
+                    if recalc_xp is not None:
+                        total_xp = int(recalc_xp)
+                    if recalc_level is not None:
+                        level = int(recalc_level)
         except Exception as lvl_err:
             logger.debug(f"recalculate_user_level RPC notice for {user_id}: {lvl_err}")
 

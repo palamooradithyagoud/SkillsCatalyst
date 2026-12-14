@@ -9,6 +9,7 @@ from backend.routers.auth import DAILY_LOGIN_XP, SyncStreakRequest, sync_daily_s
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DAILY_XP_MIGRATION = REPO_ROOT / "supabase" / "migrations" / "20261216_daily_login_xp.sql"
+FRESH_XP_RESET_MIGRATION = REPO_ROOT / "supabase" / "migrations" / "20261217_reset_xp_fresh_start.sql"
 
 
 def _make_select_table_mock(rows):
@@ -198,4 +199,110 @@ def test_sync_streak_legacy_recalc_preserves_daily_login_xp():
 
     assert res["xp_awarded"] == 10
     assert res["total_xp"] == 10
+    assert state["total_xp"] == 10
+
+
+def test_sync_streak_ignores_none_total_xp_in_partial_recalc_response():
+    uid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    today_iso = date.today().isoformat()
+    mock_sb = MagicMock()
+
+    def _rpc_partial(fn_name, _params):
+        m = MagicMock()
+        if fn_name == "record_daily_login":
+            m.execute.return_value = SimpleNamespace(
+                data={
+                    "user_id": uid,
+                    "streak_days": 2,
+                    "last_login_date": today_iso,
+                    "xp_awarded": 10,
+                    "total_xp": 20,
+                    "level": 0,
+                }
+            )
+        elif fn_name == "recalculate_user_level":
+            m.execute.return_value = SimpleNamespace(data={"level": 1})
+        return m
+
+    mock_sb.rpc.side_effect = _rpc_partial
+
+    with patch("backend.routers.auth.get_supabase", return_value=mock_sb):
+        res = sync_daily_streak_endpoint(
+            payload=SyncStreakRequest(sync_level=True),
+            current_user={"user_id": uid, "role": "student"},
+        )
+
+    assert res["total_xp"] == 20
+    assert res["level"] == 1
+
+
+def test_fresh_xp_reset_migration_and_legacy_11675_recalc_blocked():
+    assert FRESH_XP_RESET_MIGRATION.exists(), "20261217_reset_xp_fresh_start.sql must exist"
+    reset_sql = FRESH_XP_RESET_MIGRATION.read_text(encoding="utf-8")
+    assert "SET total_xp = 0" in reset_sql
+    assert "'xp_model', 'fresh_v2'" in reset_sql
+
+    uid = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    today_iso = date.today().isoformat()
+    state = {"streak_days": 2, "last_login_date": today_iso, "total_xp": 0, "level": 0}
+    mock_sb = MagicMock()
+
+    def _rpc_legacy_backfill(fn_name, _params):
+        m = MagicMock()
+        if fn_name == "record_daily_login":
+            m.execute.return_value = SimpleNamespace(
+                data={"user_id": uid, "streak_days": 2, "last_login_date": today_iso}
+            )
+        elif fn_name == "recalculate_user_level":
+            # Simulate old Postgres RPC returning legacy 11,675 XP without xp_model
+            m.execute.return_value = SimpleNamespace(data={"total_xp": 11675, "level": 116})
+        return m
+
+    def _table_side_effect(_tbl_name):
+        tbl = MagicMock()
+        tbl.select.return_value.eq.return_value.limit.return_value.execute.side_effect = (
+            lambda: SimpleNamespace(data=[dict(state)])
+        )
+
+        def _update(payload):
+            upd = MagicMock()
+
+            def _eq_uid(_col, _val):
+                eq2 = MagicMock()
+
+                def _eq_xp(_col2, expected_xp):
+                    ex = MagicMock()
+                    if state["total_xp"] == expected_xp:
+                        state["total_xp"] = payload["total_xp"]
+                        state["level"] = payload["level"]
+                        ex.execute.return_value = SimpleNamespace(data=[dict(state)])
+                    else:
+                        ex.execute.return_value = SimpleNamespace(data=[])
+                    return ex
+
+                eq2.eq.side_effect = _eq_xp
+                eq2.execute.side_effect = lambda: (
+                    state.update({"total_xp": payload["total_xp"], "level": payload["level"]})
+                    or SimpleNamespace(data=[dict(state)])
+                )
+                return eq2
+
+            upd.eq.side_effect = _eq_uid
+            return upd
+
+        tbl.update.side_effect = _update
+        return tbl
+
+    mock_sb.rpc.side_effect = _rpc_legacy_backfill
+    mock_sb.table.side_effect = _table_side_effect
+
+    with patch("backend.routers.auth.get_supabase", return_value=mock_sb):
+        res = sync_daily_streak_endpoint(
+            payload=SyncStreakRequest(sync_level=True),
+            current_user={"user_id": uid, "role": "student"},
+        )
+
+    assert res["xp_awarded"] == 10
+    assert res["total_xp"] == 10
+    assert res["level"] == 0
     assert state["total_xp"] == 10
