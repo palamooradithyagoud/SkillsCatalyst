@@ -47,6 +47,8 @@ async function getFallbackDashboardData() {
   let completedCount = 0;
   let resumeScore = 0;
   let streakDays = 0;
+  let totalXp = 0;
+  let level = 0;
   let userName = "Learner";
   let userId = "";
 
@@ -96,15 +98,23 @@ async function getFallbackDashboardData() {
         }
       }
 
-      // Query streak days from user_progress
+      // Query streak days and total XP from user_progress
       const { data: progRow } = await supabase
         .from("user_progress")
-        .select("streak_days")
+        .select("streak_days, total_xp, level")
         .eq("user_id", userId)
         .maybeSingle();
 
-      if (progRow && typeof progRow.streak_days === "number") {
-        streakDays = progRow.streak_days;
+      if (progRow) {
+        if (typeof progRow.streak_days === "number") {
+          streakDays = progRow.streak_days;
+        }
+        if (typeof progRow.total_xp === "number") {
+          totalXp = progRow.total_xp;
+        }
+        if (typeof progRow.level === "number") {
+          level = progRow.level;
+        }
       }
     }
   } catch (e) {
@@ -141,6 +151,8 @@ async function getFallbackDashboardData() {
       name: userName,
       status: "ACTIVE",
       streakDays: streakDays,
+      totalXp: totalXp,
+      level: level,
     },
     metrics: {
       learningProgress: {

@@ -1716,6 +1716,18 @@ export function getLocalCalendarDateStr(d: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function getCachedDailyTotalXp(userId: string): number | null {
+  if (!userId || typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(`sc_total_xp_${userId}`);
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function syncDailyLoginStreak(userId: string): Promise<number> {
   if (!userId) return 0;
 
@@ -1726,20 +1738,26 @@ export async function syncDailyLoginStreak(userId: string): Promise<number> {
 
   const LS_STREAK = `sc_daily_streak_${userId}`;
   const LS_LAST_LOGIN = `sc_last_login_date_${userId}`;
+  const LS_TOTAL_XP = `sc_total_xp_${userId}`;
+  const LS_DAILY_XP_DATE = `sc_daily_xp_date_${userId}`;
 
   let currentStreak = 0;
   let lastLoginDate: string | null = null;
+  let dailyXpSyncedDate: string | null = null;
 
   try {
     const cachedStreak = localStorage.getItem(LS_STREAK);
     const cachedDate = localStorage.getItem(LS_LAST_LOGIN);
+    dailyXpSyncedDate = localStorage.getItem(LS_DAILY_XP_DATE);
     if (cachedStreak) currentStreak = parseInt(cachedStreak, 10) || 0;
     if (cachedDate) lastLoginDate = cachedDate;
   } catch {}
 
   // Fast return if already synced today for this user (prevents redundant SELECT + UPSERT storm on mounts)
   if (lastLoginDate === todayStr && currentStreak > 0) {
-    return currentStreak;
+    if (dailyXpSyncedDate === todayStr) {
+      return currentStreak;
+    }
   }
 
   try {
@@ -1757,10 +1775,16 @@ export async function syncDailyLoginStreak(userId: string): Promise<number> {
       if (res.ok) {
         const data = await res.json();
         const authoritativeStreak = Number(data?.streak_days || 0);
+        const authoritativeTotalXp =
+          typeof data?.total_xp === "number" ? data.total_xp : null;
         if (authoritativeStreak > 0) {
           try {
             localStorage.setItem(LS_STREAK, String(authoritativeStreak));
             localStorage.setItem(LS_LAST_LOGIN, todayStr);
+            localStorage.setItem(LS_DAILY_XP_DATE, todayStr);
+            if (authoritativeTotalXp !== null) {
+              localStorage.setItem(LS_TOTAL_XP, String(authoritativeTotalXp));
+            }
           } catch {}
           return authoritativeStreak;
         }
@@ -1905,27 +1929,42 @@ export async function fetchUserProgressStats(
 
   const streakDays = await syncDailyLoginStreak(userId);
 
-  const totalXP = (completedVideos * 25) + (questionsSolved * 50) + (completedRoadmaps * 50);
-  const XP_PER_LEVEL = 100;
-  const level = Math.floor(totalXP / XP_PER_LEVEL);
-  const currentLevelXP = totalXP % XP_PER_LEVEL;
-  const nextLevelXP = XP_PER_LEVEL;
-  const xpPercent = Math.min(100, Math.round((currentLevelXP / nextLevelXP) * 100));
+  const localTotalXP = (completedVideos * 25) + (questionsSolved * 50) + (completedRoadmaps * 50);
+  let totalXP = localTotalXP;
+  const cachedTotalXp = getCachedDailyTotalXp(userId);
+  if (cachedTotalXp !== null) {
+    totalXP = Math.max(totalXP, cachedTotalXp);
+  }
 
   // Level/XP recomputation is enforced authoritatively on the backend (P1-07)
   try {
     const { token } = await ensureFreshSession();
     if (token) {
-      await fetch(`${API_BASE}/api/auth/sync-streak`, {
+      const syncRes = await fetch(`${API_BASE}/api/auth/sync-streak`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
         body: JSON.stringify({ sync_level: true }),
-      }).catch(() => {});
+      }).catch(() => null);
+      if (syncRes && syncRes.ok) {
+        const syncData = await syncRes.json().catch(() => null);
+        if (typeof syncData?.total_xp === "number") {
+          totalXP = Math.max(totalXP, syncData.total_xp);
+          try {
+            localStorage.setItem(`sc_total_xp_${userId}`, String(totalXP));
+          } catch {}
+        }
+      }
     }
   } catch {}
+
+  const XP_PER_LEVEL = 100;
+  const level = Math.floor(totalXP / XP_PER_LEVEL);
+  const currentLevelXP = totalXP % XP_PER_LEVEL;
+  const nextLevelXP = XP_PER_LEVEL;
+  const xpPercent = Math.min(100, Math.round((currentLevelXP / nextLevelXP) * 100));
 
   const badges: BadgeItem[] = [
     {

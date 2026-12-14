@@ -14,7 +14,7 @@ Guarantees:
 
 import logging
 from datetime import datetime, timezone, timedelta
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status, Depends
 from pydantic import BaseModel, Field
 
@@ -262,8 +262,85 @@ def get_auth_me(current_user: dict = Depends(require_authenticated_user)):
     }
 
 
+DAILY_LOGIN_XP = 10
+XP_PER_LEVEL = 100
+
+
 class SyncStreakRequest(BaseModel):
     sync_level: bool = False
+
+
+def _read_user_progress_row(sb: Any, user_id: str) -> Optional[Dict[str, Any]]:
+    """Reads existing user_progress row safely across live Supabase and unit-test mocks."""
+    try:
+        res = (
+            sb.table("user_progress")
+            .select("streak_days, last_login_date, total_xp, level")
+            .eq("user_id", user_id)
+            .limit(1)
+            .execute()
+        )
+        rows = getattr(res, "data", None)
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            return rows[0]
+    except Exception:
+        pass
+    return None
+
+
+def _award_daily_login_xp_if_needed(
+    sb: Any,
+    user_id: str,
+    today_iso: str,
+    pre_row: Optional[Dict[str, Any]],
+) -> Tuple[int, Optional[int], Optional[int]]:
+    """
+    Compare-and-set fallback that awards DAILY_LOGIN_XP once per UTC day when
+    running against an older record_daily_login RPC that lacks xp_awarded.
+    """
+    post_row = _read_user_progress_row(sb, user_id)
+    if post_row is None:
+        return 0, None, None
+
+    pre_date = str(pre_row.get("last_login_date") or "").strip()[:10] if pre_row else ""
+    base_xp = int(post_row.get("total_xp") or 0)
+    cur_lvl = post_row.get("level")
+    should_award = (pre_row is None) or (pre_date != today_iso) or (base_xp == 0)
+
+    if not should_award:
+        return 0, base_xp, int(cur_lvl) if cur_lvl is not None else (base_xp // XP_PER_LEVEL)
+
+    new_xp = base_xp + DAILY_LOGIN_XP
+    new_level = new_xp // XP_PER_LEVEL
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        upd = (
+            sb.table("user_progress")
+            .update({
+                "total_xp": new_xp,
+                "level": new_level,
+                "updated_at": now_iso,
+            })
+            .eq("user_id", user_id)
+            .eq("total_xp", base_xp)
+            .execute()
+        )
+        upd_rows = getattr(upd, "data", None)
+        if isinstance(upd_rows, list) and upd_rows:
+            row0 = upd_rows[0] if isinstance(upd_rows[0], dict) else {}
+            saved_xp = int(row0.get("total_xp") if row0.get("total_xp") is not None else new_xp)
+            saved_lvl = int(row0.get("level") if row0.get("level") is not None else (saved_xp // XP_PER_LEVEL))
+            return DAILY_LOGIN_XP, saved_xp, saved_lvl
+
+        refreshed = _read_user_progress_row(sb, user_id)
+        if refreshed:
+            ref_xp = int(refreshed.get("total_xp") or 0)
+            ref_lvl = int(refreshed.get("level") if refreshed.get("level") is not None else (ref_xp // XP_PER_LEVEL))
+            return 0, ref_xp, ref_lvl
+    except Exception as xp_err:
+        logger.warning(f"Daily login XP compare-and-set notice for {user_id}: {xp_err}")
+
+    return 0, base_xp, int(cur_lvl) if cur_lvl is not None else (base_xp // XP_PER_LEVEL)
 
 
 @router.post(
@@ -276,25 +353,31 @@ def sync_daily_streak_endpoint(
     current_user: dict = Depends(require_authenticated_user),
 ):
     """
-    Authoritative backend endpoint for daily login streak & level synchronization (P1-07).
-    Derives user_id exclusively from verified JWT and executes service-role RPCs
-    `record_daily_login` / `recalculate_user_level`, preventing client PostgREST spoofing.
+    Authoritative backend endpoint for daily login streak, daily +10 XP reward,
+    and level synchronization (P1-07). Derives user_id exclusively from verified JWT
+    and executes service-role RPCs `record_daily_login` / `recalculate_user_level`.
     """
     user_id = current_user.get("user_id", "")
     sync_level = bool(payload.sync_level) if payload else False
+    today_d = datetime.now(timezone.utc).date()
+    today_iso = today_d.isoformat()
 
     sb = get_supabase()
     if not sb or not is_valid_uuid(user_id):
         return {
             "success": True,
             "streak_days": 1,
-            "last_login_date": datetime.now(timezone.utc).date().isoformat(),
+            "last_login_date": today_iso,
+            "xp_awarded": 0,
         }
 
     streak_days = 1
-    last_login_date = datetime.now(timezone.utc).date().isoformat()
-    total_xp = None
-    level = None
+    last_login_date = today_iso
+    xp_awarded = 0
+    total_xp: Optional[int] = None
+    level: Optional[int] = None
+
+    pre_row = _read_user_progress_row(sb, user_id)
 
     try:
         rpc_res = sb.rpc("record_daily_login", {"p_user_id": user_id}).execute()
@@ -305,43 +388,63 @@ def sync_daily_streak_endpoint(
             streak_days = max(1, int(rpc_data.get("streak_days") or 1))
             if rpc_data.get("last_login_date"):
                 last_login_date = str(rpc_data["last_login_date"])
+            if "xp_awarded" in rpc_data:
+                xp_awarded = int(rpc_data.get("xp_awarded") or 0)
+                if rpc_data.get("total_xp") is not None:
+                    total_xp = int(rpc_data["total_xp"])
+                if rpc_data.get("level") is not None:
+                    level = int(rpc_data["level"])
+            else:
+                xp_awarded, total_xp, level = _award_daily_login_xp_if_needed(
+                    sb, user_id, today_iso, pre_row
+                )
     except Exception as rpc_err:
         logger.warning(f"record_daily_login RPC fallback for {user_id}: {rpc_err}")
         try:
-            today_d = datetime.now(timezone.utc).date()
             yesterday_iso = (today_d - timedelta(days=1)).isoformat()
-            today_iso = today_d.isoformat()
             last_login_date = today_iso
-
-            existing = (
-                sb.table("user_progress")
-                .select("streak_days, last_login_date")
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
             now_iso = datetime.now(timezone.utc).isoformat()
-            if existing.data:
-                cur_streak = int(existing.data[0].get("streak_days") or 0)
-                prev_date = str(existing.data[0].get("last_login_date") or "").strip()
+            existing = _read_user_progress_row(sb, user_id)
+
+            if existing:
+                cur_streak = int(existing.get("streak_days") or 0)
+                prev_date = str(existing.get("last_login_date") or "").strip()[:10]
+                cur_xp = int(existing.get("total_xp") or 0)
+
                 if prev_date == today_iso:
                     streak_days = max(1, cur_streak)
                 elif prev_date == yesterday_iso:
                     streak_days = max(0, cur_streak) + 1
                 else:
                     streak_days = 1
+
+                if prev_date != today_iso or cur_xp == 0:
+                    xp_awarded = DAILY_LOGIN_XP
+                    total_xp = cur_xp + DAILY_LOGIN_XP
+                else:
+                    xp_awarded = 0
+                    total_xp = cur_xp
+                level = total_xp // XP_PER_LEVEL
+
                 sb.table("user_progress").update({
                     "streak_days": streak_days,
                     "last_login_date": today_iso,
+                    "total_xp": total_xp,
+                    "level": level,
                     "last_active_at": now_iso,
                     "updated_at": now_iso,
                 }).eq("user_id", user_id).execute()
             else:
                 streak_days = 1
+                xp_awarded = DAILY_LOGIN_XP
+                total_xp = DAILY_LOGIN_XP
+                level = total_xp // XP_PER_LEVEL
                 sb.table("user_progress").insert({
                     "user_id": user_id,
                     "streak_days": 1,
                     "last_login_date": today_iso,
+                    "total_xp": total_xp,
+                    "level": level,
                     "last_active_at": now_iso,
                     "updated_at": now_iso,
                 }).execute()
@@ -349,14 +452,35 @@ def sync_daily_streak_endpoint(
             logger.warning(f"user_progress server fallback failed for {user_id}: {fb_err}")
 
     if sync_level:
+        xp_before_recalc = total_xp
         try:
             lvl_res = sb.rpc("recalculate_user_level", {"p_user_id": user_id}).execute()
             lvl_data = lvl_res.data
             if isinstance(lvl_data, list) and lvl_data:
                 lvl_data = lvl_data[0]
             if isinstance(lvl_data, dict):
-                total_xp = lvl_data.get("total_xp")
-                level = lvl_data.get("level")
+                recalc_xp = lvl_data.get("total_xp")
+                recalc_level = lvl_data.get("level")
+                # Legacy recalculate_user_level SQL omits daily_login_xp; preserve earned login XP.
+                if (
+                    "daily_login_xp" not in lvl_data
+                    and xp_before_recalc is not None
+                    and recalc_xp is not None
+                    and int(recalc_xp) < xp_before_recalc
+                ):
+                    total_xp = xp_before_recalc
+                    level = total_xp // XP_PER_LEVEL
+                    try:
+                        sb.table("user_progress").update({
+                            "total_xp": total_xp,
+                            "level": level,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        }).eq("user_id", user_id).execute()
+                    except Exception:
+                        pass
+                else:
+                    total_xp = recalc_xp
+                    level = recalc_level
         except Exception as lvl_err:
             logger.debug(f"recalculate_user_level RPC notice for {user_id}: {lvl_err}")
 
@@ -364,6 +488,7 @@ def sync_daily_streak_endpoint(
         "success": True,
         "streak_days": streak_days,
         "last_login_date": last_login_date,
+        "xp_awarded": xp_awarded,
     }
     if total_xp is not None:
         resp["total_xp"] = total_xp
