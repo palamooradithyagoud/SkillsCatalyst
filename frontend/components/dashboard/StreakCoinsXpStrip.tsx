@@ -25,7 +25,7 @@ function StreakMascotCornerArt() {
     <svg
       viewBox="0 0 220 248"
       aria-hidden="true"
-      className="pointer-events-none select-none absolute bottom-0 right-1 w-[52px] h-[58px] sm:w-[64px] sm:h-[70px] transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+      className="pointer-events-none select-none absolute bottom-0 right-1 w-[52px] h-[58px] sm:w-[64px] sm:h-[70px] lg:w-[80px] lg:h-[88px] lg:right-1.5 transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5 motion-reduce:transition-none"
     >
       <defs>
         <linearGradient id={fillId} x1=".15" y1=".9" x2=".83" y2=".08">
@@ -80,7 +80,7 @@ function CoinsStackCornerArt() {
     <svg
       viewBox="0 0 112 104"
       aria-hidden="true"
-      className="pointer-events-none select-none absolute -bottom-1 -right-1.5 w-[58px] h-[54px] sm:w-[70px] sm:h-[66px]"
+      className="pointer-events-none select-none absolute -bottom-1 -right-1.5 w-[58px] h-[54px] sm:w-[70px] sm:h-[66px] lg:w-[88px] lg:h-[82px]"
     >
       <defs>
         <linearGradient id={faceId} x1="0" y1="0" x2="1" y2="1">
@@ -207,7 +207,7 @@ function XpBoltCornerArt() {
     <svg
       viewBox="0 0 100 108"
       aria-hidden="true"
-      className="pointer-events-none select-none absolute -bottom-1 -right-1 w-[56px] h-[60px] sm:w-[68px] sm:h-[72px]"
+      className="pointer-events-none select-none absolute -bottom-1 -right-1 w-[56px] h-[60px] sm:w-[68px] sm:h-[72px] lg:w-[82px] lg:h-[88px]"
     >
       <defs>
         <linearGradient id={frontId} x1="0.1" y1="0" x2="0.9" y2="1">
@@ -271,15 +271,15 @@ export default function StreakCoinsXpStrip({
   const safeXp = Math.max(0, Math.floor(Number.isFinite(xp) ? xp : 0));
 
   const cardShell =
-    "relative overflow-hidden rounded-[20px] sm:rounded-[22px] bg-white dark:bg-[#18191E] border border-slate-200/90 dark:border-[#262830] h-[84px] sm:h-[96px] px-3.5 sm:px-4 py-3 text-left flex flex-col justify-start";
+    "relative w-full min-w-0 overflow-hidden rounded-[20px] sm:rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200/90 dark:border-[#262830] h-[86px] sm:h-[104px] lg:h-[124px] px-3.5 sm:px-4 lg:px-5 py-3 lg:py-3.5 text-left flex flex-col justify-start";
 
   const streakContent = (
     <>
       <div className="relative z-10 min-w-0">
-        <p className="text-[22px] sm:text-[26px] font-black tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
+        <p className="text-[22px] sm:text-[26px] lg:text-[30px] font-black tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
           {safeStreak.toLocaleString()}
         </p>
-        <p className="mt-1.5 text-[10px] sm:text-[11px] font-bold tracking-[0.06em] uppercase text-slate-500 dark:text-neutral-400">
+        <p className="mt-1.5 text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-[0.06em] uppercase text-slate-500 dark:text-neutral-400">
           STREAK
         </p>
       </div>
@@ -288,8 +288,8 @@ export default function StreakCoinsXpStrip({
   );
 
   return (
-    <section aria-label="Streak, Coins, and XP progress">
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+    <section className="w-full" aria-label="Streak, Coins, and XP progress">
+      <div className="grid grid-cols-3 w-full gap-2.5 sm:gap-3.5">
         {/* 1. Streak Card featuring Brand Flame Mascot */}
         {onStreakClick ? (
           <button
@@ -307,10 +307,10 @@ export default function StreakCoinsXpStrip({
         {/* 2. Coins Card (Frontend Design Preview — Backend Wiring Pending) */}
         <div className={cardShell} aria-label={`${safeCoins.toLocaleString()} coins`}>
           <div className="relative z-10 min-w-0">
-            <p className="text-[22px] sm:text-[26px] font-black tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
+            <p className="text-[22px] sm:text-[26px] lg:text-[30px] font-black tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
               {safeCoins.toLocaleString()}
             </p>
-            <p className="mt-1.5 text-[10px] sm:text-[11px] font-bold tracking-[0.06em] uppercase text-slate-500 dark:text-neutral-400">
+            <p className="mt-1.5 text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-[0.06em] uppercase text-slate-500 dark:text-neutral-400">
               COINS
             </p>
           </div>
@@ -320,10 +320,10 @@ export default function StreakCoinsXpStrip({
         {/* 3. XP Card (Frontend Design Preview — Backend Wiring Pending) */}
         <div className={cardShell} aria-label={`${safeXp.toLocaleString()} XP`}>
           <div className="relative z-10 min-w-0">
-            <p className="text-[22px] sm:text-[26px] font-black tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
+            <p className="text-[22px] sm:text-[26px] lg:text-[30px] font-black tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
               {safeXp.toLocaleString()}
             </p>
-            <p className="mt-1.5 text-[10px] sm:text-[11px] font-bold tracking-[0.06em] uppercase text-slate-500 dark:text-neutral-400">
+            <p className="mt-1.5 text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-[0.06em] uppercase text-slate-500 dark:text-neutral-400">
               XP
             </p>
           </div>
