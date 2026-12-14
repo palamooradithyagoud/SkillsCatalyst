@@ -36,7 +36,7 @@ export interface NotificationItem {
   description: string;
   time: string;
   isRead: boolean;
-  type: "streak" | "event" | "scholarship" | "mentor" | "resume" | "general";
+  type: "streak" | "event" | "scholarship" | "mentor" | "resume" | "profile_view" | "general";
   link?: string;
   createdAt?: number;
   metadata?: Record<string, any>;
@@ -214,14 +214,32 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     };
   }, [loadUserData]);
 
-  // Periodic background refresh if user is active
+  // Periodic background refresh & instant visibility wakeup when returning to tab
   useEffect(() => {
     if (!userId) return;
+    let lastRefreshAt = Date.now();
     const interval = setInterval(() => {
+      lastRefreshAt = Date.now();
       loadUserData();
     }, 60000); // 60 seconds
 
-    return () => clearInterval(interval);
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastRefreshAt >= 15000) {
+        lastRefreshAt = now;
+        loadUserData();
+      }
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
   }, [userId, loadUserData]);
 
   const markAllAsRead = useCallback(async () => {

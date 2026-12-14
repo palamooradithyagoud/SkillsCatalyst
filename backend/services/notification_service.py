@@ -256,6 +256,26 @@ def send_notification(
                 if existing.data and len(existing.data) > 0:
                     logger.info(f"Deduplication: Streak milestone {milestone_day} already notified to user {user_id}. Skipping.")
                     return None
+
+        elif notification_type == NotificationType.PROFILE_VIEW.value:
+            viewer_id = meta.get("viewer_id")
+            view_date = meta.get("view_date")
+            if viewer_id and view_date:
+                existing = (
+                    sb.table("notifications")
+                    .select("id")
+                    .eq("user_id", user_id)
+                    .eq("type", notification_type)
+                    .filter("metadata->>viewer_id", "eq", str(viewer_id))
+                    .filter("metadata->>view_date", "eq", str(view_date))
+                    .limit(1)
+                    .execute()
+                )
+                if existing.data and len(existing.data) > 0:
+                    logger.info(
+                        f"Deduplication: profile_view from {viewer_id} to {user_id} on {view_date} already exists. Skipping."
+                    )
+                    return None
     except Exception as e:
         logger.warning(f"Error checking notification deduplication (proceeding with caution): {e}")
 
@@ -496,13 +516,141 @@ def send_bulk_notifications(
 # 4. IN-APP NOTIFICATION CENTER QUERIES & MUTATIONS
 # =====================================================================
 
+def _extract_source_id(item: Dict[str, Any], prefix: str) -> str:
+    """Resolves a referenced record UUID from notification metadata or url query string."""
+    meta = item.get("metadata") or {}
+    sid = str(meta.get("source_id") or "").strip()
+    if sid:
+        return sid
+    raw_url = str(item.get("url") or "")
+    marker = f"{prefix}="
+    if marker in raw_url:
+        return raw_url.split(marker, 1)[1].split("&", 1)[0].strip()
+    return ""
+
+
+def _hydrate_notification_media(sb, items: List[Dict[str, Any]]) -> None:
+    """Batches real event banners, scholarship thumbnails, and peer avatars onto notifications."""
+    if not items or not sb:
+        return
+
+    event_ids: List[str] = []
+    scholarship_ids: List[str] = []
+    actor_ids: List[str] = []
+
+    for item in items:
+        meta = dict(item.get("metadata") or {})
+        item["metadata"] = meta
+        ntype = str(item.get("type") or "")
+
+        if (ntype == NotificationType.EVENT.value or meta.get("source_type") == "event") and not meta.get("image_url"):
+            eid = _extract_source_id(item, "eventId")
+            if eid and eid not in event_ids:
+                event_ids.append(eid)
+
+        if (ntype == NotificationType.SCHOLARSHIP.value or meta.get("source_type") == "scholarship") and not meta.get("image_url"):
+            sid = _extract_source_id(item, "scholarshipId")
+            if sid and sid not in scholarship_ids:
+                scholarship_ids.append(sid)
+
+        actor_id = str(
+            meta.get("viewer_id") or meta.get("follower_id") or meta.get("sender_id") or ""
+        ).strip()
+        if actor_id and not (meta.get("actor_avatar_url") or meta.get("viewer_avatar_url")):
+            if actor_id not in actor_ids:
+                actor_ids.append(actor_id)
+
+    event_map: Dict[str, Dict[str, Any]] = {}
+    scholarship_map: Dict[str, Dict[str, Any]] = {}
+    actor_map: Dict[str, Dict[str, Any]] = {}
+
+    if event_ids:
+        try:
+            ev_res = (
+                sb.table("events")
+                .select("id, event_name, banner_url, mobile_banner_url, is_hackathon")
+                .in_("id", event_ids)
+                .execute()
+            )
+            for row in ev_res.data or []:
+                rid = str(row.get("id") or "")
+                if rid:
+                    event_map[rid] = row
+        except Exception as ev_err:
+            logger.debug(f"Notification event media hydration skipped: {ev_err}")
+
+    if scholarship_ids:
+        try:
+            sc_res = (
+                sb.table("scholarships")
+                .select("id, name, image_url")
+                .in_("id", scholarship_ids)
+                .execute()
+            )
+            for row in sc_res.data or []:
+                rid = str(row.get("id") or "")
+                if rid:
+                    scholarship_map[rid] = row
+        except Exception as sc_err:
+            logger.debug(f"Notification scholarship media hydration skipped: {sc_err}")
+
+    if actor_ids:
+        try:
+            ac_res = (
+                sb.table("profiles")
+                .select("id, full_name, avatar_url")
+                .in_("id", actor_ids)
+                .execute()
+            )
+            for row in ac_res.data or []:
+                rid = str(row.get("id") or "")
+                if rid:
+                    actor_map[rid] = row
+        except Exception as ac_err:
+            logger.debug(f"Notification actor avatar hydration skipped: {ac_err}")
+
+    for item in items:
+        meta = item.get("metadata") or {}
+        ntype = str(item.get("type") or "")
+
+        if (ntype == NotificationType.EVENT.value or meta.get("source_type") == "event") and not meta.get("image_url"):
+            eid = _extract_source_id(item, "eventId")
+            ev = event_map.get(eid)
+            if ev:
+                img = (ev.get("banner_url") or ev.get("mobile_banner_url") or "").strip()
+                if img:
+                    meta["image_url"] = img
+                if ev.get("is_hackathon") is not None:
+                    meta["is_hackathon"] = bool(ev.get("is_hackathon"))
+                if ev.get("event_name") and not meta.get("event_name"):
+                    meta["event_name"] = ev.get("event_name")
+
+        if (ntype == NotificationType.SCHOLARSHIP.value or meta.get("source_type") == "scholarship") and not meta.get("image_url"):
+            sid = _extract_source_id(item, "scholarshipId")
+            sc = scholarship_map.get(sid)
+            if sc and (sc.get("image_url") or "").strip():
+                meta["image_url"] = str(sc["image_url"]).strip()
+
+        actor_id = str(
+            meta.get("viewer_id") or meta.get("follower_id") or meta.get("sender_id") or ""
+        ).strip()
+        if actor_id and actor_id in actor_map:
+            arow = actor_map[actor_id]
+            if (arow.get("avatar_url") or "").strip():
+                meta.setdefault("actor_avatar_url", str(arow["avatar_url"]).strip())
+                if ntype == NotificationType.PROFILE_VIEW.value:
+                    meta.setdefault("viewer_avatar_url", str(arow["avatar_url"]).strip())
+            if (arow.get("full_name") or "").strip():
+                meta.setdefault("actor_name", str(arow["full_name"]).strip())
+
+
 def get_user_notifications(
     user_id: str,
     limit: int = 50,
     offset: int = 0,
     unread_only: bool = False,
 ) -> Dict[str, Any]:
-    """Fetches user notifications with pagination and unread counts."""
+    """Fetches user notifications with pagination, real media hydration, and unread counts."""
     sb = get_supabase()
     if not sb:
         return {"total": 0, "unread_count": 0, "notifications": []}
@@ -534,6 +682,7 @@ def get_user_notifications(
         )
 
         items = res.data or []
+        _hydrate_notification_media(sb, items)
         total = res.count if res.count is not None else len(items)
 
         return {
@@ -597,37 +746,51 @@ def notify_new_event(
     event_title: str,
     event_category: str = "Hackathons",
     custom_message: Optional[str] = None,
+    image_url: Optional[str] = None,
+    is_hackathon: Optional[bool] = None,
 ) -> int:
     """
     Triggered when an event transitions to PUBLISHED.
-    Broadcasts notifications to users who have events_enabled = True.
+    Broadcasts notifications to users who have events_enabled = True, embedding event artwork.
     """
     sb = get_supabase()
     if not sb:
         return 0
 
-    # Determine category label and emoji
+    resolved_image = (image_url or "").strip()
+    resolved_hackathon = is_hackathon
+    if event_id and (not resolved_image or resolved_hackathon is None):
+        try:
+            ev_res = (
+                sb.table("events")
+                .select("banner_url, mobile_banner_url, is_hackathon")
+                .eq("id", str(event_id))
+                .limit(1)
+                .execute()
+            )
+            ev_row = (ev_res.data or [{}])[0] or {}
+            if not resolved_image:
+                resolved_image = str(ev_row.get("banner_url") or ev_row.get("mobile_banner_url") or "").strip()
+            if resolved_hackathon is None and ev_row.get("is_hackathon") is not None:
+                resolved_hackathon = bool(ev_row.get("is_hackathon"))
+        except Exception as lookup_err:
+            logger.debug(f"Could not lookup event artwork for {event_id}: {lookup_err}")
+
     cat_lower = str(event_category).lower()
-    if "hackathon" in cat_lower:
+    if resolved_hackathon or "hackathon" in cat_lower:
         cat_label = "Hackathon"
-        emoji = "🚀"
     elif "workshop" in cat_lower:
         cat_label = "Workshop"
-        emoji = "💡"
     elif "competition" in cat_lower:
         cat_label = "Competition"
-        emoji = "🏆"
     elif "conference" in cat_lower:
         cat_label = "Conference"
-        emoji = "🎤"
     elif "internship" in cat_lower:
         cat_label = "Internship"
-        emoji = "💼"
     else:
         cat_label = "Event"
-        emoji = "🚀"
 
-    title = f"{emoji} New {cat_label} Added"
+    title = f"New {cat_label} Added"
     body = custom_message or f"{event_title} is now available on SkillsCatalyst."
     url = f"/explore?tab=events&eventId={event_id}"
 
@@ -650,6 +813,16 @@ def notify_new_event(
                 break
             offset += page_size
 
+        meta: Dict[str, Any] = {
+            "source_type": "event",
+            "source_id": str(event_id),
+            "category": event_category,
+        }
+        if resolved_image:
+            meta["image_url"] = resolved_image
+        if resolved_hackathon is not None:
+            meta["is_hackathon"] = bool(resolved_hackathon)
+
         logger.info(f"Broadcasting event notification '{event_title}' to {len(target_uids)} users...")
         return send_bulk_notifications(
             user_ids=target_uids,
@@ -657,11 +830,7 @@ def notify_new_event(
             title=title,
             body=body,
             url=url,
-            metadata={
-                "source_type": "event",
-                "source_id": str(event_id),
-                "category": event_category,
-            },
+            metadata=meta,
             check_preferences=False,
         )
     except Exception as e:
@@ -683,7 +852,7 @@ def notify_new_scholarship(
     if not sb:
         return 0
 
-    title = "🎓 New Scholarship Available"
+    title = "New Scholarship Available"
     body = f"{scholarship_title} is now available. Check your eligibility."
     url = f"/explore?tab=scholarships&scholarshipId={scholarship_id}"
 
@@ -725,6 +894,14 @@ def notify_new_scholarship(
                 break
             offset += page_size
 
+        meta: Dict[str, Any] = {
+            "source_type": "scholarship",
+            "source_id": str(scholarship_id),
+        }
+        sc_img = str((scholarship_data or {}).get("image_url") or "").strip()
+        if sc_img:
+            meta["image_url"] = sc_img
+
         logger.info(f"Broadcasting scholarship notification '{scholarship_title}' to {len(eligible_uids)} eligible users...")
         return send_bulk_notifications(
             user_ids=eligible_uids,
@@ -732,10 +909,7 @@ def notify_new_scholarship(
             title=title,
             body=body,
             url=url,
-            metadata={
-                "source_type": "scholarship",
-                "source_id": str(scholarship_id),
-            },
+            metadata=meta,
             check_preferences=False,
         )
     except Exception as e:
@@ -794,7 +968,7 @@ def process_streak_reminders(target_date_str: Optional[str] = None) -> Dict[str,
             if last_login == today_str:
                 # Check for milestone congratulations if completed today
                 if streak_days in STREAK_MILESTONES:
-                    m_title = f"🏆 {streak_days}-Day Streak!"
+                    m_title = f"{streak_days}-Day Streak!"
                     m_body = f"You've completed your learning goal for {streak_days} consecutive days."
                     res = send_notification(
                         user_id=user_id,
@@ -814,7 +988,7 @@ def process_streak_reminders(target_date_str: Optional[str] = None) -> Dict[str,
                 continue
 
             # User has NOT completed today's goal yet -> Streak is at risk!
-            title = f"🔥 Your {streak_days}-day streak is at risk"
+            title = f"Your {streak_days}-day streak is at risk"
             body = "Complete today's learning goal before the day ends to keep your streak alive."
             res = send_notification(
                 user_id=user_id,

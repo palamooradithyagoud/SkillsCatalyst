@@ -6,7 +6,9 @@ import type {
   FollowActionResponse,
   FriendsListResponse,
   NudgeResponse,
+  PublicFocusDayItem,
   PublicProfileDetail,
+  RecommendedPeersResponse,
   SocialPrivacySettings,
   SocialPrivacyUpdatePayload,
 } from "@/types/social";
@@ -120,4 +122,28 @@ export async function updateSocialPrivacySettings(
     body: JSON.stringify(payload),
   });
   return parseSocialResponse<SocialPrivacySettings>(res, "Failed to update privacy settings");
+}
+
+/** Fetches real daily Aptitude, Reasoning, and Verbal Ability focus sessions for the current user. */
+export async function fetchPracticeFocusActivity(
+  days: number = 90
+): Promise<{ days: PublicFocusDayItem[] }> {
+  const authHeaders = await getAuthHeaders();
+  const res = await apiFetch(
+    `${API_BASE}/api/practice/focus-activity?days=${encodeURIComponent(String(days))}`,
+    { headers: { ...authHeaders } }
+  );
+  return parseSocialResponse<{ days: PublicFocusDayItem[] }>(res, "Failed to load practice focus history");
+}
+
+/** Fetches skill-matched friend recommendations for the dashboard below TechNews. */
+export async function fetchRecommendedPeers(
+  limit: number = 4
+): Promise<RecommendedPeersResponse> {
+  const authHeaders = await getAuthHeaders();
+  const res = await apiFetch(
+    `${API_BASE}/api/social/recommendations?limit=${encodeURIComponent(String(limit))}`,
+    { headers: { ...authHeaders } }
+  );
+  return parseSocialResponse<RecommendedPeersResponse>(res, "Failed to load recommended friends");
 }

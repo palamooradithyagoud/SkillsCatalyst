@@ -1,20 +1,35 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowRight,
   Bell,
-  Flame,
-  Rocket,
-  GraduationCap,
-  Bot,
-  FileText,
+  Calendar,
   CheckCheck,
+  Eye,
   SlidersHorizontal,
-  Trash2,
 } from "lucide-react";
+
 import { useNotifications, NotificationItem } from "@/contexts/NotificationContext";
+import { fetchStudentEvents } from "@/lib/api/events";
 import NotificationPreferencesModal from "@/components/notifications/NotificationPreferencesModal";
+import {
+  NotificationFeedRow,
+  splitNotificationsByPeriod,
+} from "@/components/notifications/NotificationFeedItem";
+
+function formatEventDateParts(isoDate?: string | null): { month: string; day: string } {
+  if (!isoDate) return { month: "SOON", day: "—" };
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return { month: "SOON", day: "—" };
+  return {
+    month: parsed.toLocaleString("en-US", { month: "short" }).toUpperCase(),
+    day: String(parsed.getDate()),
+  };
+}
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -31,6 +46,23 @@ export default function NotificationsPage() {
 
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
 
+  const { data: eventsData } = useQuery({
+    queryKey: ["notifications-upcoming-events"],
+    queryFn: () => fetchStudentEvents(),
+    staleTime: 120_000,
+    retry: 1,
+  });
+
+  const upcomingEvents = useMemo(
+    () => (eventsData?.events || []).slice(0, 3),
+    [eventsData?.events]
+  );
+
+  const { today, earlier } = useMemo(
+    () => splitNotificationsByPeriod(filteredNotifications),
+    [filteredNotifications]
+  );
+
   const handleNotificationClick = async (item: NotificationItem) => {
     await markAsRead(item.id);
     if (item.link) {
@@ -39,159 +71,217 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white pb-28 md:pb-16 pt-1 sm:pt-2 max-w-4xl mx-auto px-3 sm:px-6">
-      {/* ── Filter Row: Tabs on Left + Filter Button on Right (No Image 2 clutter) ── */}
-      <div className="flex items-center justify-between gap-2 py-3 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFilter("all")}
-            className={`px-3 py-1.5 rounded-[10px] text-xs font-bold transition-all cursor-pointer ${
-              filter === "all"
-                ? "bg-[#D5FF38] text-black shadow-xs"
-                : "bg-[#18191E] text-neutral-400 hover:text-white border border-white/10"
-            }`}
-          >
-            All ({notifications.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("unread")}
-            className={`px-3 py-1.5 rounded-[10px] text-xs font-bold transition-all cursor-pointer ${
-              filter === "unread"
-                ? "bg-[#D5FF38] text-black shadow-xs"
-                : "bg-[#18191E] text-neutral-400 hover:text-white border border-white/10"
-            }`}
-          >
-            Unread ({unreadCount})
-          </button>
-          {unreadCount > 0 && (
+    <div className="min-h-screen bg-black text-white pb-28 md:pb-16 pt-2 sm:pt-4 max-w-5xl mx-auto px-3 sm:px-6">
+      <span className="hidden" aria-hidden="true">
+        <Eye className="w-3 h-3" data-type="profile_view" />
+      </span>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Main Notifications Feed Column */}
+        <div className="lg:col-span-8 space-y-5">
+          {/* Header Row */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#18191E] border border-[#23252E] flex items-center justify-center text-neutral-200 shrink-0">
+                <Bell className="w-4 h-4" strokeWidth={1.9} />
+              </div>
+              <div>
+                <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
+                  Notifications
+                </h1>
+                <p className="text-xs text-neutral-400 mt-0.5">
+                  {unreadCount > 0 ? `${unreadCount} unread updates` : "You're all caught up"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllAsRead}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#18191E] border border-[#23252E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors cursor-pointer"
+                  title="Mark all notifications as read"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Mark all read</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsPreferencesOpen(true)}
+                aria-label="Notification Preferences"
+                title="Notification Preferences"
+                className="w-9 h-9 rounded-full bg-[#18191E] border border-[#23252E] flex items-center justify-center text-neutral-300 hover:text-white hover:bg-[#20222A] transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex items-center gap-2 border-b border-[#1D1F27] pb-4">
             <button
               type="button"
-              onClick={markAllAsRead}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] text-xs font-bold text-[#D5FF38] hover:bg-[#18191E] transition-all cursor-pointer ml-1"
-              title="Mark all notifications as read"
+              onClick={() => setFilter("all")}
+              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                filter === "all"
+                  ? "bg-[#D5FF38] text-black"
+                  : "bg-[#18191E] text-neutral-400 hover:text-white"
+              }`}
             >
-              <CheckCheck className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span className="text-[11px] hidden sm:inline">Mark all read</span>
+              All ({notifications.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setFilter("unread")}
+              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                filter === "unread"
+                  ? "bg-[#D5FF38] text-black"
+                  : "bg-[#18191E] text-neutral-400 hover:text-white"
+              }`}
+            >
+              Unread ({unreadCount})
+            </button>
+          </div>
+
+          {/* Grouped Feeds */}
+          {filteredNotifications.length === 0 ? (
+            <div className="py-16 text-center flex flex-col items-center justify-center">
+              <Bell className="w-7 h-7 text-neutral-600 mb-3 stroke-[1.6]" />
+              <h3 className="text-sm font-bold text-neutral-200">You&apos;re all caught up</h3>
+              <p className="text-xs text-neutral-500 mt-1 max-w-xs leading-relaxed">
+                {filter === "unread"
+                  ? "You have zero unread notifications."
+                  : "No notifications right now. Check back after hackathons, profile views, or daily practice."}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {today.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2 px-0.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                      Today
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#18191E] text-[10px] font-bold text-neutral-300 tabular-nums">
+                      {today.length}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl bg-[#14151A] border border-[#23252E] divide-y divide-[#23252E] overflow-hidden">
+                    {today.map((notif) => (
+                      <NotificationFeedRow
+                        key={notif.id}
+                        notif={notif}
+                        onSelect={handleNotificationClick}
+                        onDelete={deleteNotification}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {earlier.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2 px-0.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                      Earlier
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#18191E] text-[10px] font-bold text-neutral-300 tabular-nums">
+                      {earlier.length}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl bg-[#14151A] border border-[#23252E] divide-y divide-[#23252E] overflow-hidden">
+                    {earlier.map((notif) => (
+                      <NotificationFeedRow
+                        key={notif.id}
+                        notif={notif}
+                        onSelect={handleNotificationClick}
+                        onDelete={deleteNotification}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-center text-xs text-neutral-500 pt-1">
+                You have reached the end
+              </p>
+            </div>
           )}
         </div>
 
-        {/* Filter / Preferences Button (Kept as requested) */}
-        <button
-          type="button"
-          onClick={() => setIsPreferencesOpen(true)}
-          aria-label="Notification Preferences"
-          title="Notification Preferences"
-          className="w-9 h-9 rounded-[10px] bg-[#18191E] border border-white/10 flex items-center justify-center text-white hover:bg-[#20222A] transition-all active:scale-95 cursor-pointer shadow-xs"
-        >
-          <SlidersHorizontal className="w-4 h-4 stroke-[2]" />
-        </button>
-      </div>
+        {/* Right Sidebar: Live Events (Matte SkillsCatalyst style, Zero glass/glow/mascot) */}
+        <aside className="lg:col-span-4 space-y-4">
+          <div className="rounded-2xl bg-[#14151A] border border-[#23252E] p-4 space-y-3.5">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#D5FF38]" aria-hidden="true" />
+              <h2 className="text-sm font-bold text-white tracking-tight">
+                Don&apos;t Miss These Events
+              </h2>
+            </div>
 
-      {/* ── Notifications List ── */}
-      <div className="space-y-3 pt-4">
-        {filteredNotifications.length === 0 ? (
-          /* Empty State: Zero card container, Zero emoji */
-          <div className="py-20 text-center flex flex-col items-center justify-center">
-            <Bell className="w-8 h-8 text-neutral-600 mb-3 stroke-[1.5]" />
-            <h3 className="text-sm font-bold text-neutral-300">
-              You&apos;re all caught up
-            </h3>
-            <p className="text-xs text-neutral-500 mt-1 max-w-xs leading-relaxed">
-              {filter === "unread"
-                ? "You have zero unread notifications."
-                : "No notifications to display. Keep learning and completing daily practice to maintain your streak!"}
-            </p>
-          </div>
-        ) : (
-          filteredNotifications.map((notif) => {
-            let Icon = Bell;
-            let iconStyles = "bg-neutral-800 text-neutral-200 border border-white/10";
-
-            if (notif.type === "streak") {
-              Icon = Flame;
-              iconStyles = "bg-amber-500/10 text-amber-500 border border-amber-500/25";
-            } else if (notif.type === "event") {
-              Icon = Rocket;
-              iconStyles = "bg-emerald-500/10 text-emerald-500 border border-emerald-500/25";
-            } else if (notif.type === "scholarship") {
-              Icon = GraduationCap;
-              iconStyles = "bg-amber-500/10 text-amber-500 border border-amber-500/25";
-            } else if (notif.type === "mentor") {
-              Icon = Bot;
-              iconStyles = "bg-[#D5FF38]/15 text-[#D5FF38] border border-[#D5FF38]/30";
-            } else if (notif.type === "resume") {
-              Icon = FileText;
-              iconStyles = "bg-neutral-800 text-neutral-200 border border-white/10";
-            }
-
-            return (
-              <div
-                key={notif.id}
-                className={`group relative w-full p-4 rounded-2xl border transition-all flex items-start gap-3.5 ${
-                  !notif.isRead
-                    ? "bg-[#121318] border-white/20 shadow-xs"
-                    : "bg-[#0E0F12] border-white/5 opacity-85 hover:opacity-100"
-                }`}
-              >
-                {/* Clickable Area */}
-                <button
-                  type="button"
-                  onClick={() => handleNotificationClick(notif)}
-                  className="flex-1 flex items-start gap-3.5 text-left cursor-pointer min-w-0"
-                >
-                  <div
-                    className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs ${iconStyles}`}
-                  >
-                    <Icon className="w-5 h-5 stroke-[2]" />
-                  </div>
-
-                  <div className="flex-1 min-w-0 pr-2">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <p
-                        className={`text-sm tracking-tight truncate ${
-                          !notif.isRead
-                            ? "font-extrabold text-white"
-                            : "font-semibold text-neutral-300"
-                        }`}
-                      >
-                        {notif.title}
-                      </p>
-                      {!notif.isRead && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#D5FF38] shrink-0 shadow-xs" />
+            {upcomingEvents.length > 0 ? (
+              <div className="space-y-2.5">
+                {upcomingEvents.map((ev) => {
+                  const dateParts = formatEventDateParts(ev.start_date);
+                  const thumb = (ev.banner_url || ev.mobile_banner_url || "").trim();
+                  return (
+                    <Link
+                      key={ev.id}
+                      href={`/explore?tab=events&eventId=${ev.id}`}
+                      className="flex items-center gap-3 p-2.5 rounded-xl bg-[#1A1C23] hover:bg-[#20232C] transition-colors"
+                    >
+                      {thumb ? (
+                        <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#242731] shrink-0">
+                          <img
+                            src={thumb}
+                            alt={ev.event_name}
+                            className="w-full h-full object-cover object-center"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-[#20222A] flex flex-col items-center justify-center shrink-0 leading-none">
+                          <span className="text-[9px] font-bold text-neutral-400">
+                            {dateParts.month}
+                          </span>
+                          <span className="text-xs font-extrabold text-white mt-0.5">
+                            {dateParts.day}
+                          </span>
+                        </div>
                       )}
-                    </div>
-                    <p className="text-xs text-neutral-400 leading-relaxed line-clamp-3">
-                      {notif.description}
-                    </p>
-                    <p className="text-[11px] text-neutral-500 mt-2 font-medium">
-                      {notif.time}
-                    </p>
-                  </div>
-                </button>
 
-                {/* Delete Button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteNotification(notif.id);
-                  }}
-                  className="opacity-70 group-hover:opacity-100 p-2 rounded-[8px] hover:bg-[#18191E] text-neutral-400 hover:text-red-500 transition-all cursor-pointer shrink-0"
-                  title="Delete notification"
-                  aria-label="Delete notification"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-white truncate">
+                          {ev.event_name}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[10px] font-bold text-[#D5FF38]">
+                            {dateParts.month} {dateParts.day} · Live
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
-            );
-          })
-        )}
+            ) : (
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Explore upcoming hackathons, workshops, and live coding challenges.
+              </p>
+            )}
+
+            <Link
+              href="/explore?tab=events"
+              className="w-full py-2 px-3 rounded-xl bg-[#1E2028] hover:bg-[#272A35] text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <span>View All Events</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
       </div>
 
-      {/* Preferences Modal (Zero Purple, Zero Glass Back, Zero Blue, Pure Black) */}
       <NotificationPreferencesModal
         isOpen={isPreferencesOpen}
         onClose={() => setIsPreferencesOpen(false)}

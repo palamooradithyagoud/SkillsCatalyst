@@ -471,6 +471,8 @@ def create_admin_event(
             event_id=created.get("id"),
             event_title=created.get("event_name", payload.event_name),
             event_category=created.get("category", "Hackathons"),
+            image_url=created.get("banner_url") or created.get("mobile_banner_url"),
+            is_hackathon=created.get("is_hackathon"),
         )
     return {
         "success": True,
@@ -509,6 +511,8 @@ def publish_admin_event(
             event_id=event_id,
             event_title=published.get("event_name", "New Event"),
             event_category=published.get("category", "Hackathons"),
+            image_url=published.get("banner_url") or published.get("mobile_banner_url"),
+            is_hackathon=published.get("is_hackathon"),
         )
     return {
         "success": True,

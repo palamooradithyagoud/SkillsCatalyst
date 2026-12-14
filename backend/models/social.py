@@ -47,6 +47,7 @@ class PublicUserSummary(BaseModel):
     country: str = ""
     streak_days: int = 0
     total_xp: int = 0
+    level: int = 1
     problems_solved: int = 0
     is_following: bool = False
     follows_you: bool = False
@@ -143,6 +144,24 @@ class PublicStatsSummary(BaseModel):
     problems_solved: int = 0
 
 
+class PublicFocusSessionItem(BaseModel):
+    """Single daily practice session block rendered in FocusCity."""
+
+    id: str
+    title: str
+    minutes: int = 0
+    startedAt: str = ""
+    category: str = ""
+    questions: int = 0
+
+
+class PublicFocusDayItem(BaseModel):
+    """One calendar day of Aptitude/Reasoning/Verbal focus sessions."""
+
+    date: str
+    sessions: List[PublicFocusSessionItem] = Field(default_factory=list)
+
+
 class PublicProfileDetail(BaseModel):
     """Full peer profile view returned for /api/u/{username}."""
 
@@ -158,6 +177,7 @@ class PublicProfileDetail(BaseModel):
     saved_playlists: List[PublicSavedPlaylistItem] = Field(default_factory=list)
     currently_learning: List[str] = Field(default_factory=list)
     projects: List[PublicProjectItem] = Field(default_factory=list)
+    focus_days: List[PublicFocusDayItem] = Field(default_factory=list)
     nudged_today: bool = False
 
 
@@ -182,6 +202,32 @@ class DiscoverPeersResponse(BaseModel):
     scope: str = "all"
     total: int = 0
     peers: List[PublicUserSummary] = Field(default_factory=list)
+
+
+class PublicMutualPreview(BaseModel):
+    """Minimal allowlisted preview for overlapping mutual connection avatar stacks."""
+
+    id: str
+    full_name: str = ""
+    avatar_url: str = ""
+
+
+class RecommendedPeerItem(PublicUserSummary):
+    """Skill-matched peer recommendation shown directly on the student dashboard."""
+
+    match_percent: int = 0
+    match_label: str = "Active Peer"
+    shared_skills: List[str] = Field(default_factory=list)
+    top_skills: List[str] = Field(default_factory=list)
+    mutual_count: int = 0
+    mutual_avatars: List[PublicMutualPreview] = Field(default_factory=list)
+
+
+class RecommendedPeersResponse(BaseModel):
+    """Recommended peers matched by skills, career goals, and activity."""
+
+    viewer_skills_count: int = 0
+    peers: List[RecommendedPeerItem] = Field(default_factory=list)
 
 
 class FollowActionResponse(BaseModel):

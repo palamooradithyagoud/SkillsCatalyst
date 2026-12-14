@@ -5,6 +5,7 @@ import MetricCards from "@/components/MetricCards";
 import QuickHubNav from "@/components/QuickHubNav";
 import EventHeroCard from "@/components/EventHeroCard";
 import { TechNewsStories } from "@/components/tech-news/TechNewsStories";
+import RecommendedFriendsStrip from "@/components/social/RecommendedFriendsStrip";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDashboardData, syncDailyLoginStreak } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -276,6 +277,8 @@ export default function DashboardPage() {
         >
           {/* TechNews Strip (Directly on canvas, at start of right column on desktop) */}
           <TechNewsStories />
+          {/* Skill-Matched Friend Recommendations */}
+          <RecommendedFriendsStrip />
           {/* Trending Skills */}
           <MetricCards metrics={data?.metrics} hideEventCard={true} showOnly="trending-skills" />
         </motion.div>

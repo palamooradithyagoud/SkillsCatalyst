@@ -14,6 +14,8 @@ class NotificationType(str, Enum):
     SCHOLARSHIP = "scholarship"
     MENTOR = "mentor"
     RESUME = "resume"
+    PROFILE_VIEW = "profile_view"
+    GENERAL = "general"
 
 
 class PushSubscriptionKeys(BaseModel):

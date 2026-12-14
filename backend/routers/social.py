@@ -14,6 +14,7 @@ from backend.models.social import (
     FriendsListResponse,
     NudgeResponse,
     PublicProfileDetail,
+    RecommendedPeersResponse,
     SocialPrivacySettings,
     SocialPrivacyUpdateRequest,
 )
@@ -56,6 +57,20 @@ def discover_peers_endpoint(
         scope=scope,
         limit=limit,
     )
+
+
+@router.get(
+    "/recommendations",
+    response_model=RecommendedPeersResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(enforce_rate_limit(max_requests=45))],
+)
+def recommend_peers_endpoint(
+    limit: int = Query(default=4, ge=1, le=12),
+    viewer_id: Optional[str] = Depends(get_optional_user_id),
+):
+    """Recommends public peers ranked by skill & goal alignment for the dashboard."""
+    return social_service.get_recommended_peers(viewer_id=viewer_id, limit=limit)
 
 
 @router.get(

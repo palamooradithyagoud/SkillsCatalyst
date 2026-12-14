@@ -20,6 +20,7 @@ from backend.services.auth_service import get_session_or_user_id, require_authen
 from backend.models.subscription import FeatureKey
 from backend.dependencies.subscription import require_entitlement
 from backend.services.supabase_service import get_supabase
+from backend.services.prep_activity_service import fetch_user_prep_focus_days
 from backend.services.rate_limiter import enforce_rate_limit
 
 logger = logging.getLogger(__name__)
@@ -437,6 +438,22 @@ def record_aptitude_attempt(
         "message": "User question attempt and time taken successfully recorded in SQL schema",
         "attempt": attempt_response_data,
     }
+
+
+@router.get("/focus-activity")
+def get_my_prep_focus_activity(
+    days: int = Query(90, ge=7, le=180, description="Lookback window in calendar days"),
+    user_id: str = Depends(require_authenticated_user),
+):
+    """Returns daily Aptitude, Reasoning, and Verbal Ability focus sessions for Analytics FocusCity."""
+    sb = get_supabase()
+    if not sb:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Practice focus service unavailable.",
+        )
+    focus_days = fetch_user_prep_focus_days(sb, user_id, days_back=days)
+    return {"days": focus_days}
 
 
 if __name__ == "__main__":

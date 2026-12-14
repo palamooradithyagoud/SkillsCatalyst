@@ -207,4 +207,31 @@ describe("Notifications System & Desktop/Mobile Parity Suite", () => {
     assert.ok(bannerSrc.includes("Not now"), "Must have Not now button");
     assert.ok(bannerSrc.includes("rounded-[32px]"), "Card must use rounded-[32px]");
   });
+
+  it("12. supports profile_view notification type with Eye icon across NotificationPanel and /notifications", () => {
+    const contextSrc = fs.readFileSync(path.resolve(__dirname, "../contexts/NotificationContext.tsx"), "utf-8");
+    const panelSrc = fs.readFileSync(path.resolve(__dirname, "../components/notifications/NotificationPanel.tsx"), "utf-8");
+    const pageSrc = fs.readFileSync(path.resolve(__dirname, "../app/notifications/page.tsx"), "utf-8");
+
+    assert.ok(contextSrc.includes('"profile_view"'), "NotificationContext must support profile_view notifications");
+    assert.ok(panelSrc.includes("profile_view") && panelSrc.includes("Eye"), "NotificationPanel must render Eye icon for profile views");
+    assert.ok(pageSrc.includes("profile_view") && pageSrc.includes("Eye"), "NotificationsPage must render Eye icon for profile views");
+  });
+
+  it("13. eliminates translucent green/amber glass boxes, removes AI emojis, renders hackathon images & routes Desktop bell to /notifications", () => {
+    const feedItemSrc = fs.readFileSync(path.resolve(__dirname, "../components/notifications/NotificationFeedItem.tsx"), "utf-8");
+    const panelSrc = fs.readFileSync(path.resolve(__dirname, "../components/notifications/NotificationPanel.tsx"), "utf-8");
+    const pageSrc = fs.readFileSync(path.resolve(__dirname, "../app/notifications/page.tsx"), "utf-8");
+    const topNavSrc = fs.readFileSync(path.resolve(__dirname, "../components/TopNavbar.tsx"), "utf-8");
+
+    for (const src of [feedItemSrc, panelSrc, pageSrc]) {
+      assert.ok(!src.includes("bg-emerald-500/10"), "Notifications must not render translucent green glass backgrounds");
+      assert.ok(!src.includes("bg-amber-500/10"), "Notifications must not render translucent amber glass backgrounds");
+      assert.ok(!src.includes("bg-[#D5FF38]/15"), "Notifications must not render translucent neon glass backgrounds");
+      assert.ok(!src.includes("backdrop-blur"), "Notifications must not use glass backdrop-blur");
+    }
+    assert.ok(feedItemSrc.includes("stripLeadingEmoji") && feedItemSrc.includes("imageUrl"), "NotificationFeedItem must strip emojis and render hackathon image_url logos");
+    assert.ok(pageSrc.includes("splitNotificationsByPeriod") && pageSrc.includes("You have reached the end"), "NotificationsPage must group Today/Earlier feeds cleanly");
+    assert.ok(topNavSrc.includes('router.push("/notifications")'), "Desktop bell in TopNavbar must route directly to /notifications view");
+  });
 });

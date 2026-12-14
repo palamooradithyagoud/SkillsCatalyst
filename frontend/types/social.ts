@@ -30,6 +30,7 @@ export interface PublicUserSummary {
   country: string;
   streak_days: number;
   total_xp: number;
+  level?: number;
   problems_solved: number;
   is_following: boolean;
   follows_you: boolean;
@@ -112,6 +113,20 @@ export interface PublicStatsSummary {
   problems_solved: number;
 }
 
+export interface PublicFocusSessionItem {
+  id: string;
+  title: string;
+  minutes: number;
+  startedAt?: string;
+  category?: string;
+  questions?: number;
+}
+
+export interface PublicFocusDayItem {
+  date: string;
+  sessions: PublicFocusSessionItem[];
+}
+
 export interface PublicProfileDetail {
   profile: PublicProfileIdentity;
   privacy: SocialPrivacySettings;
@@ -125,6 +140,7 @@ export interface PublicProfileDetail {
   saved_playlists: PublicSavedPlaylistItem[];
   currently_learning: string[];
   projects: PublicProjectItem[];
+  focus_days?: PublicFocusDayItem[];
   nudged_today: boolean;
 }
 
@@ -145,6 +161,26 @@ export interface DiscoverPeersResponse {
   scope: "all" | "college";
   total: number;
   peers: PublicUserSummary[];
+}
+
+export interface PublicMutualPreview {
+  id: string;
+  full_name: string;
+  avatar_url: string;
+}
+
+export interface RecommendedPeerItem extends PublicUserSummary {
+  match_percent: number;
+  match_label: string;
+  shared_skills: string[];
+  top_skills: string[];
+  mutual_count?: number;
+  mutual_avatars?: PublicMutualPreview[];
+}
+
+export interface RecommendedPeersResponse {
+  viewer_skills_count: number;
+  peers: RecommendedPeerItem[];
 }
 
 export interface FollowActionResponse {

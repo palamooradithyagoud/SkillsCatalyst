@@ -8,6 +8,8 @@ interface PeerAvatarProps {
   sizeClass?: string;
   shape?: "circle" | "rounded";
   textClass?: string;
+  tone?: "lime" | "neutral";
+  borderless?: boolean;
 }
 
 function computeInitials(name?: string | null): string {
@@ -40,14 +42,25 @@ export default function PeerAvatar({
   sizeClass = "w-11 h-11",
   shape = "circle",
   textClass = "text-sm",
+  tone = "lime",
+  borderless = false,
 }: PeerAvatarProps) {
   const radiusClass = shape === "rounded" ? "rounded-2xl" : "rounded-full";
   const initials = computeInitials(name);
+  const imageBorderClass = borderless ? "" : "border border-slate-200 dark:border-[#2A2C34]";
+  const fallbackToneClass =
+    tone === "neutral"
+      ? borderless
+        ? "bg-slate-200 dark:bg-[#1E2028] text-slate-800 dark:text-neutral-200"
+        : "bg-slate-200 dark:bg-[#1E2028] border border-slate-300 dark:border-[#2C2F3A] text-slate-800 dark:text-neutral-200"
+      : borderless
+      ? "bg-lime-100 dark:bg-[#1E2411] text-slate-900 dark:text-[#D5FF38]"
+      : "bg-lime-100 dark:bg-[#1E2411] border border-lime-300 dark:border-[#3E4C1B] text-slate-900 dark:text-[#D5FF38]";
 
   if (isRenderableImage(src)) {
     return (
       <div
-        className={`${sizeClass} ${radiusClass} overflow-hidden bg-[#141519] border border-slate-200 dark:border-[#2A2C34] shrink-0`}
+        className={`${sizeClass} ${radiusClass} overflow-hidden bg-[#141519] ${imageBorderClass} shrink-0`}
       >
         <img
           src={src}
@@ -61,7 +74,7 @@ export default function PeerAvatar({
   return (
     <div
       aria-label={name || "Peer initials"}
-      className={`${sizeClass} ${radiusClass} bg-lime-100 dark:bg-[#1E2411] border border-lime-300 dark:border-[#3E4C1B] text-slate-900 dark:text-[#D5FF38] font-black flex items-center justify-center shrink-0 select-none ${textClass}`}
+      className={`${sizeClass} ${radiusClass} ${fallbackToneClass} font-bold flex items-center justify-center shrink-0 select-none ${textClass}`}
     >
       {initials}
     </div>

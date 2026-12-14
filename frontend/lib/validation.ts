@@ -187,3 +187,8 @@ export function deriveDisplayHandle(
   return `learner_${uidSuffix}`;
 }
 
+/** Builds a canonical /u/[identifier] route path using claimed username when available, else UUID. */
+export function publicProfilePath(user: { id: string; username?: string | null }): string {
+  return `/u/${encodeURIComponent(user.username || user.id)}`;
+}
+

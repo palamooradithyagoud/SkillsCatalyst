@@ -10,10 +10,11 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { fetchDashboardData, fetchSavedPlaylists, fetchProfileData } from "@/lib/api";
+import { fetchDashboardData, fetchSavedPlaylists, fetchProfileData, fetchPracticeFocusActivity } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { ALL_PROBLEMS_MAP } from "@/data/practice/topicProblems";
+import { FocusCity } from "@/components/ui/focus-city";
 
 const TOPIC_TOTALS: Record<string, number> = {
   "Two Pointers": 21,
@@ -322,6 +323,13 @@ export default function AnalyticsPage() {
   const { data: profileData } = useQuery({
     queryKey: ["profile-summary", userId],
     queryFn: () => fetchProfileData(),
+    enabled: !!session?.user_id,
+  });
+
+  // Query real Aptitude, Reasoning & Verbal Ability daily focus history
+  const { data: focusActivityData } = useQuery({
+    queryKey: ["practice-focus-activity", userId],
+    queryFn: () => fetchPracticeFocusActivity(90),
     enabled: !!session?.user_id,
   });
 
@@ -799,6 +807,13 @@ export default function AnalyticsPage() {
           </div>
         </motion.div>
       </div>
+
+      {/* ── PLACEMENT PREP FOCUS CITY (APTITUDE, REASONING & VERBAL ABILITY) ── */}
+      <FocusCity
+        days={focusActivityData?.days || []}
+        title="Placement Prep Focus City"
+        description="Daily Aptitude, Reasoning & Verbal Ability practice"
+      />
 
       {/* ── ROW 3: COMPANY TARGET SOLVED OVERVIEW ──────────── */}
       <motion.div

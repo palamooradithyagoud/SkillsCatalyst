@@ -106,8 +106,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               isSkillBits
                 ? "p-0 overflow-hidden h-[100dvh] md:h-[calc(100dvh-3.5rem)]"
                 : isDashboard
-                ? "pb-28 md:pb-8 pt-0 md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-x-clip md:overflow-y-auto md:overflow-x-hidden"
-                : `${isEditProfile ? "pb-28 sm:pb-32 md:pb-28" : isCareer ? "pb-8" : "pb-28 md:pb-8"} pt-[62px] md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-y-auto overflow-x-hidden`
+                ? "pb-28 md:pb-8 pt-0 md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-x-clip"
+                : `${isEditProfile ? "pb-28 sm:pb-32 md:pb-28" : isCareer ? "pb-8" : "pb-28 md:pb-8"} pt-[62px] md:pt-8 px-3.5 sm:px-6 md:px-8 lg:px-10 overflow-x-clip`
             } max-w-full min-w-0`}
           >
             <ErrorBoundary>

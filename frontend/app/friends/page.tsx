@@ -2,8 +2,8 @@ import React, { Suspense } from "react";
 import FriendsHubView from "@/components/social/FriendsHubView";
 
 function FriendsPageContent({ tab }: { tab?: string }) {
-  const validTabs = ["discover", "mutual", "following", "followers", "leaderboard"] as const;
-  const resolved = validTabs.find((t) => t === tab) || "discover";
+  const validTabs = ["leaderboard", "discover", "mutual", "following", "followers"] as const;
+  const resolved = validTabs.find((t) => t === tab) || "leaderboard";
   return <FriendsHubView initialTab={resolved} />;
 }
 

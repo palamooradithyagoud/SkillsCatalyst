@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
   Settings,
@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   GraduationCap,
   Bell,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import ThemeSwitch from "@/components/ThemeSwitch";
@@ -27,8 +28,10 @@ interface TopNavbarProps {
 
 export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { session, isLoading, logout, isOwner, isAdmin, appMode, setAppMode } = useAuth();
   const { unreadCount } = useNotifications();
+  const isNotificationsPage = pathname === "/notifications";
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -176,36 +179,45 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
           <Search className="w-[18px] h-[18px]" strokeWidth={2} />
         </button>
 
-        {/* 2. Notification Symbol & Dropdown Panel */}
+        {/* 2. Notification Button (Navigates cleanly to full Notifications page / closes when active) */}
         <div className="relative">
           <button
             id="desktop-notifications-button"
             onClick={() => {
-              setIsNotificationOpen(!isNotificationOpen);
               setIsUserMenuOpen(false);
+              setIsNotificationOpen(false);
+              if (isNotificationsPage) {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/dashboard");
+                }
+              } else {
+                router.push("/notifications");
+              }
             }}
-            title="Notifications"
+            title={isNotificationsPage ? "Close notifications" : "Notifications"}
             aria-label="Open notifications"
             aria-expanded={isNotificationOpen}
             className={`relative p-1.5 rounded-lg transition-colors cursor-pointer group ${
-              isNotificationOpen
-                ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-neutral-900"
+              isNotificationsPage
+                ? "text-white bg-[#18191E]"
                 : "text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-900"
             }`}
           >
-            <Bell
-              className="w-[18px] h-[18px] transition-transform duration-200 group-hover:rotate-12"
-              strokeWidth={2}
-            />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#EAB308] ring-1.5 ring-white dark:ring-black" />
-              </span>
+            {isNotificationsPage ? (
+              <X className="w-[18px] h-[18px]" strokeWidth={2} />
+            ) : (
+              <Bell
+                className="w-[18px] h-[18px] transition-transform duration-200 group-hover:rotate-12"
+                strokeWidth={2}
+              />
+            )}
+            {!isNotificationsPage && unreadCount > 0 && (
+              <span className="absolute top-1 right-1 inline-flex rounded-full h-2 w-2 bg-[#D5FF38] ring-1.5 ring-white dark:ring-black" />
             )}
           </button>
 
-          {/* Notifications Dropdown Panel */}
           <NotificationPanel
             isOpen={isNotificationOpen}
             onClose={() => setIsNotificationOpen(false)}

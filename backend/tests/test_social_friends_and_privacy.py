@@ -31,7 +31,9 @@ class _FakeTable:
         self._eq_filters: dict = {}
         self._in_filters: dict = {}
         self._neq_filters: dict = {}
+        self._gte_filters: dict = {}
         self._ilike_filters: list = []
+        self._meta_filters: dict = {}
         self._or_filter: str = ""
         self._payload = None
 
@@ -48,6 +50,10 @@ class _FakeTable:
         self._neq_filters[col] = val
         return self
 
+    def gte(self, col: str, val):
+        self._gte_filters[col] = val
+        return self
+
     def in_(self, col: str, vals):
         self._in_filters[col] = set(vals)
         return self
@@ -60,13 +66,19 @@ class _FakeTable:
         self._or_filter = expr
         return self
 
-    def filter(self, *_args, **_kwargs):
+    def filter(self, col: str = "", op: str = "", val=None):
+        if isinstance(col, str) and col.startswith("metadata->>") and op == "eq":
+            self._meta_filters[col.split("metadata->>", 1)[1]] = str(val)
         return self
 
     def order(self, *_args, **_kwargs):
         return self
 
     def limit(self, *_args, **_kwargs):
+        return self
+
+    def range(self, start: int = 0, end: int = 50):
+        self._range = (start, end)
         return self
 
     def insert(self, payload: dict):
@@ -98,17 +110,26 @@ class _FakeTable:
         for col, vals in self._in_filters.items():
             if row.get(col) not in vals:
                 return False
+        for col, min_val in self._gte_filters.items():
+            raw_v = row.get(col)
+            if raw_v is None or str(raw_v) < str(min_val):
+                return False
         for col, pat in self._ilike_filters:
             needle = pat.replace("%", "").lower()
             if needle not in str(row.get(col) or "").lower():
                 return False
+        if self._meta_filters:
+            row_meta = row.get("metadata") or {}
+            for key, expected in self._meta_filters.items():
+                if str(row_meta.get(key)) != expected:
+                    return False
         return True
 
     def execute(self):
         rows = self._db.setdefault(self._name, [])
         if self._op == "select":
             matched = [dict(r) for r in rows if self._matches(r)]
-            return SimpleNamespace(data=matched)
+            return SimpleNamespace(data=matched, count=len(matched))
         if self._op == "insert":
             if self._name == "user_nudges":
                 for existing in rows:
@@ -308,7 +329,7 @@ def test_social_migration_rls_and_service_hygiene_invariants():
     assert "friends" in RESERVED_USERNAMES
 
     social_paths = [getattr(r, "path", "") for r in app.routes if "/api/social" in getattr(r, "path", "")]
-    assert len(social_paths) == 8
+    assert len(social_paths) == 9
 
 
 def test_public_profile_excludes_pii_sanitizes_urls_and_computes_stats():
@@ -476,3 +497,234 @@ def test_display_handle_fallback_when_username_missing():
 
         reserved = social_service.derive_display_handle(None, "Admin", UID_C)
         assert reserved.startswith("learner_")
+
+
+def test_leaderboard_includes_public_peers_and_excludes_private_strangers():
+    """Friends leaderboard ranks all public discoverable learners while keeping private non-friends hidden."""
+    db = _seed_db()
+    db["profiles"].extend(
+        [
+            {
+                "id": UID_C,
+                "username": "public_peer",
+                "full_name": "Public Peer",
+                "headline": "",
+                "avatar_url": "",
+                "college": "",
+                "city": "",
+                "state": "",
+                "country": "",
+                "about": "",
+                "is_public": True,
+                "show_saved_playlists": True,
+                "show_coding_stats": True,
+                "show_practice_stats": True,
+            },
+            {
+                "id": str(uuid.UUID("44444444-4444-4444-8444-444444444444")),
+                "username": "secret_peer",
+                "full_name": "Private NonFriend",
+                "headline": "",
+                "avatar_url": "",
+                "college": "",
+                "city": "",
+                "state": "",
+                "country": "",
+                "about": "",
+                "is_public": False,
+                "show_saved_playlists": True,
+                "show_coding_stats": True,
+                "show_practice_stats": True,
+            },
+        ]
+    )
+    with patch.object(social_service, "get_supabase", return_value=_FakeSupabase(db)):
+        hub = social_service.get_friends_hub(UID_B)
+        lb_ids = {entry.id for entry in hub.leaderboard}
+        assert UID_A in lb_ids
+        assert UID_B in lb_ids
+        assert UID_C in lb_ids
+        assert "44444444-4444-4444-8444-444444444444" not in lb_ids
+
+
+def test_prep_focus_days_aggregate_aptitude_reasoning_verbal():
+    """Real question_attempts & legacy attempts aggregate cleanly by day across Aptitude/Reasoning/Verbal."""
+    from datetime import datetime, timezone
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    db = _seed_db()
+    db["questions"] = [
+        {"id": "q-apt", "topic_id": "top-pct"},
+        {"id": "q-rsn", "topic_id": "top-bld"},
+        {"id": "q-vrb", "topic_id": "top-grm"},
+    ]
+    db["question_attempts"] = [
+        {"user_id": UID_A, "question_id": "q-apt", "is_correct": True, "time_taken_seconds": 180, "attempted_at": f"{today}T09:15:00+00:00"},
+        {"user_id": UID_A, "question_id": "q-rsn", "is_correct": True, "time_taken_seconds": 240, "attempted_at": f"{today}T10:30:00+00:00"},
+        {"user_id": UID_A, "question_id": "q-vrb", "is_correct": False, "time_taken_seconds": 120, "attempted_at": f"{today}T11:45:00+00:00"},
+    ]
+    with patch.object(social_service, "get_supabase", return_value=_FakeSupabase(db)):
+        detail = social_service.get_public_profile(UID_A, viewer_id=UID_B)
+        assert len(detail.focus_days) == 1
+        day = detail.focus_days[0]
+        assert day.date == today
+        cats = [s.category for s in day.sessions]
+        assert cats == ["aptitude", "reasoning", "verbal"]
+        assert day.sessions[0].title.startswith("Aptitude")
+        assert day.sessions[1].title.startswith("Reasoning")
+        assert day.sessions[2].title.startswith("Verbal Ability")
+
+        # Private practice toggle must suppress peer focus_days cleanly
+        db["profiles"][0]["show_practice_stats"] = False
+        hidden = social_service.get_public_profile(UID_A, viewer_id=UID_C)
+        assert hidden.focus_days == []
+
+
+def test_recommended_peers_ranks_skill_matches_above_unmatched():
+    """Dashboard peer recommendations prioritize overlapping skills & roles while excluding already-followed."""
+    db = _seed_db()
+    uid_unmatched = str(uuid.UUID("55555555-5555-4555-8555-555555555555"))
+    db["profiles"].append(
+        {
+            "id": uid_unmatched,
+            "username": "rust_peer",
+            "full_name": "Rust Peer",
+            "headline": "",
+            "avatar_url": "",
+            "college": "Other College",
+            "city": "",
+            "state": "",
+            "country": "",
+            "about": "",
+            "is_public": True,
+            "show_saved_playlists": True,
+            "show_coding_stats": True,
+            "show_practice_stats": True,
+        }
+    )
+    db["user_skills"].append({"user_id": uid_unmatched, "skill_name": "Rust"})
+
+    with patch.object(social_service, "get_supabase", return_value=_FakeSupabase(db)):
+        rec = social_service.get_recommended_peers(UID_B, limit=4)
+        assert len(rec.peers) >= 2
+        assert rec.peers[0].id == UID_A
+        assert rec.peers[0].match_percent > rec.peers[1].match_percent
+        assert "Java" in rec.peers[0].shared_skills
+
+
+def test_profile_view_triggers_daily_deduplicated_notification():
+    """Viewing another learner's profile notifies them who visited, without spamming repeat visits or self-views."""
+    from backend.services import notification_service
+
+    db = _seed_db()
+    fake_sb = _FakeSupabase(db)
+    with patch.object(social_service, "get_supabase", return_value=fake_sb), patch.object(
+        notification_service, "get_supabase", return_value=fake_sb
+    ):
+        # Viewing own profile or anonymous visit must NOT notify
+        social_service.get_public_profile(UID_A, viewer_id=UID_A)
+        social_service.get_public_profile(UID_A, viewer_id=None)
+        assert len(db.get("notifications", [])) == 0
+
+        # Peer view notifies target with viewer identity & link
+        social_service.get_public_profile(UID_A, viewer_id=UID_B)
+        notifs = db.get("notifications", [])
+        assert len(notifs) == 1
+        assert notifs[0]["user_id"] == UID_A
+        assert notifs[0]["type"] == "profile_view"
+        assert "Alex Student" in notifs[0]["body"]
+        assert "@viewer_alex" in notifs[0]["body"]
+        assert notifs[0]["url"] == "/u/viewer_alex"
+
+        # Same-day repeat visit deduplicates cleanly
+        social_service.get_public_profile(UID_A, viewer_id=UID_B)
+        assert len(db.get("notifications", [])) == 1
+
+        # Visiting a private profile also notifies the owner who checked it
+        db["profiles"][0]["is_public"] = False
+        social_service.get_public_profile(UID_A, viewer_id=UID_B)
+        assert len(db.get("notifications", [])) == 1
+
+
+def test_recommended_peers_hydrates_mutual_connection_previews():
+    """Mutual friend counts and avatar previews hydrate in bulk for recommended peers."""
+    db = _seed_db()
+    uid_mutual = str(uuid.UUID("66666666-6666-4666-8666-666666666666"))
+    db["profiles"].append(
+        {
+            "id": uid_mutual,
+            "username": "mutual_peer",
+            "full_name": "Mutual Peer",
+            "headline": "",
+            "avatar_url": "https://example.com/m.png",
+            "college": "CBIT",
+            "city": "",
+            "state": "",
+            "country": "",
+            "about": "",
+            "is_public": True,
+            "show_saved_playlists": True,
+            "show_coding_stats": True,
+            "show_practice_stats": True,
+        }
+    )
+    # Viewer UID_B follows uid_mutual, and UID_A also follows uid_mutual -> 1 mutual connection for UID_A
+    db["user_follows"].append({"follower_id": UID_B, "following_id": uid_mutual})
+    db["user_follows"].append({"follower_id": UID_A, "following_id": uid_mutual})
+
+    with patch.object(social_service, "get_supabase", return_value=_FakeSupabase(db)):
+        rec = social_service.get_recommended_peers(UID_B, limit=4)
+        by_id = {p.id: p for p in rec.peers}
+        assert by_id[UID_A].mutual_count == 1
+        assert len(by_id[UID_A].mutual_avatars) == 1
+        assert by_id[UID_A].mutual_avatars[0].full_name == "Mutual Peer"
+
+
+def test_notifications_hydrate_hackathon_images_and_viewer_avatars():
+    """Fetching notifications hydrates hackathon banners onto event items and viewer avatars onto profile views."""
+    from backend.services import notification_service
+
+    db = _seed_db()
+    ev_id = "ev-hack-1"
+    db["events"] = [
+        {
+            "id": ev_id,
+            "event_name": "Yugmora 24 hr Hackathon",
+            "banner_url": "https://cdn.example.com/yugmora-banner.png",
+            "mobile_banner_url": "",
+            "is_hackathon": True,
+        }
+    ]
+    db["notifications"] = [
+        {
+            "id": "notif-ev-1",
+            "user_id": UID_A,
+            "type": "event",
+            "title": "New Hackathon Added",
+            "body": "Yugmora 24 hr Hackathon is now available on SkillsCatalyst.",
+            "url": f"/explore?tab=events&eventId={ev_id}",
+            "metadata": {"source_type": "event", "source_id": ev_id},
+            "is_read": False,
+            "created_at": "2026-12-14T10:00:00+00:00",
+        },
+        {
+            "id": "notif-pv-1",
+            "user_id": UID_A,
+            "type": "profile_view",
+            "title": "Profile View",
+            "body": "Alex Student (@viewer_alex) viewed your profile.",
+            "url": "/u/viewer_alex",
+            "metadata": {"kind": "profile_view", "viewer_id": UID_B},
+            "is_read": False,
+            "created_at": "2026-12-14T09:00:00+00:00",
+        },
+    ]
+
+    with patch.object(notification_service, "get_supabase", return_value=_FakeSupabase(db)):
+        res = notification_service.get_user_notifications(UID_A, limit=10, offset=0, unread_only=False)
+        assert res["unread_count"] == 2
+        ev_item = res["notifications"][0]
+        assert ev_item["metadata"]["image_url"] == "https://cdn.example.com/yugmora-banner.png"
+        assert ev_item["metadata"]["is_hackathon"] is True
+        pv_item = res["notifications"][1]
+        assert pv_item["metadata"]["actor_name"] == "Alex Student"

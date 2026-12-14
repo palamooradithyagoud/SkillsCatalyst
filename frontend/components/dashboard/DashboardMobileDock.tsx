@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Plus,
+  Users,
   X,
 } from "lucide-react";
 import Home3DIcon from "@/components/icons/Home3DIcon";
@@ -33,6 +34,7 @@ const DOCK_ITEMS: DockItem[] = [
   { id: "skillbits", name: "SkillBits", url: "/skillbits", icon: SkillBitsIcon },
   { id: "catalog", name: "Catalog", url: "/roadmaps", icon: CatalogIcon },
   { id: "explore", name: "Explore", url: "/explore", icon: ExploreIcon },
+  { id: "friends", name: "Friends", url: "/friends", icon: Users },
 ];
 
 function AiMentorCardArt() {
@@ -161,6 +163,9 @@ export default function DashboardMobileDock({ className = "" }: { className?: st
     }
     if (item.id === "catalog" || item.id === "career") {
       return pathname.startsWith("/career") || pathname.startsWith("/roadmaps");
+    }
+    if (item.id === "friends") {
+      return pathname.startsWith("/friends") || pathname.startsWith("/u/");
     }
     return pathname.startsWith(item.url);
   };

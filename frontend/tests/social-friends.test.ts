@@ -37,6 +37,12 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
     const publicProfilePage = path.resolve(__dirname, "../app/u/[username]/page.tsx");
     const showcasePath = path.resolve(__dirname, "../components/social/PublicProfileShowcase.tsx");
     const hubPath = path.resolve(__dirname, "../components/social/FriendsHubView.tsx");
+    const leaderboardPath = path.resolve(__dirname, "../components/social/LeaderboardBoard.tsx");
+    const idCardPath = path.resolve(__dirname, "../components/social/InteractiveIdCard.tsx");
+    const recommendedStripPath = path.resolve(__dirname, "../components/social/RecommendedFriendsStrip.tsx");
+    const dashboardPagePath = path.resolve(__dirname, "../app/dashboard/page.tsx");
+    const focusCityPath = path.resolve(__dirname, "../components/ui/focus-city.tsx");
+    const analyticsPagePath = path.resolve(__dirname, "../app/analytics/page.tsx");
     const followBtnPath = path.resolve(__dirname, "../components/social/FollowButton.tsx");
     const sidebarPath = path.resolve(__dirname, "../components/Sidebar.tsx");
     const mobileNavPath = path.resolve(__dirname, "../components/MobileNav.tsx");
@@ -47,6 +53,12 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
       publicProfilePage,
       showcasePath,
       hubPath,
+      leaderboardPath,
+      idCardPath,
+      recommendedStripPath,
+      dashboardPagePath,
+      focusCityPath,
+      analyticsPagePath,
       followBtnPath,
       sidebarPath,
       mobileNavPath,
@@ -79,22 +91,68 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
     const leetcodePos = showcaseSrc.indexOf("LeetCode Total");
     const prepPos = showcaseSrc.indexOf("Verbal Ability");
     assert.ok(leetcodePos !== -1 && prepPos !== -1 && leetcodePos < prepPos, "LeetCode breakdown must render before Aptitude/Reasoning/Verbal Ability");
-    for (const fileSrc of [showcaseSrc, fs.readFileSync(hubPath, "utf-8")]) {
-      assert.ok(!fileSrc.includes("backdrop-blur"), "Social components must not use glass backdrop-blur backgrounds");
+    const hubSrc = fs.readFileSync(hubPath, "utf-8");
+    const leaderboardSrc = fs.readFileSync(leaderboardPath, "utf-8");
+    const idCardSrc = fs.readFileSync(idCardPath, "utf-8");
+    const recommendedSrc = fs.readFileSync(recommendedStripPath, "utf-8");
+    const dashboardSrc = fs.readFileSync(dashboardPagePath, "utf-8");
+    const focusCitySrc = fs.readFileSync(focusCityPath, "utf-8");
+    const analyticsSrc = fs.readFileSync(analyticsPagePath, "utf-8");
+    for (const fileSrc of [showcaseSrc, hubSrc, leaderboardSrc, idCardSrc, recommendedSrc, focusCitySrc]) {
+      assert.ok(!fileSrc.includes("backdrop-blur"), "Social & FocusCity components must not use glass backdrop-blur backgrounds");
       assert.ok(!fileSrc.includes("bg-black/40"), "Social components must use solid surfaces instead of translucent dark glass");
       assert.ok(!fileSrc.includes("bg-white/["), "Social components must use solid surfaces instead of translucent white glass");
     }
 
-    const hubSrc = fs.readFileSync(hubPath, "utf-8");
-    for (const feature of ["Mutual Friends", "Following", "Followers", "Streak Leaderboard", "discoverPeers", "deriveDisplayHandle"]) {
+    assert.ok(dashboardSrc.includes("RecommendedFriendsStrip"), "Dashboard must render RecommendedFriendsStrip below TechNews");
+    assert.ok(
+      recommendedSrc.includes("fetchRecommendedPeers") &&
+        recommendedSrc.includes("overflow-x-auto") &&
+        recommendedSrc.includes('tone="neutral"') &&
+        recommendedSrc.includes("borderless={true}") &&
+        recommendedSrc.includes("bg-[#D5FF38]") &&
+        recommendedSrc.includes("Follow") &&
+        recommendedSrc.includes("mutuals") &&
+        !recommendedSrc.includes("border-"),
+      "RecommendedFriendsStrip must render a borderless horizontal side-scroll card carousel with neutral profile, mutuals/skills subtitle, and flat Acid Lime Follow CTA"
+    );
+
+    assert.ok(analyticsSrc.includes("FocusCity") && analyticsSrc.includes("fetchPracticeFocusActivity"), "Analytics page must render FocusCity with real practice focus history");
+    assert.ok(showcaseSrc.includes("FocusCity") && showcaseSrc.includes("focus_days"), "PublicProfileShowcase must embed peer FocusCity activity");
+    for (const cat of ["Aptitude", "Reasoning", "Verbal Ability"]) {
+      assert.ok(focusCitySrc.includes(cat), `FocusCity must support ${cat} category filter`);
+    }
+
+    for (const feature of ["Mutual Friends", "Following", "Followers", "Streak Leaderboard", "discoverPeers", "deriveDisplayHandle", "View Profile", "items-center text-center", "LeaderboardBoard"]) {
       assert.ok(hubSrc.includes(feature), `FriendsHubView must include ${feature}`);
+    }
+    const lbTabPos = hubSrc.indexOf('{ id: "leaderboard"');
+    const discTabPos = hubSrc.indexOf('{ id: "discover"');
+    assert.ok(lbTabPos !== -1 && discTabPos !== -1 && lbTabPos < discTabPos, "FriendsHubView must list Streak Leaderboard tab first");
+    assert.ok(hubSrc.includes('initialTab = "leaderboard"'), "FriendsHubView must default to leaderboard tab");
+    const friendsPageSrc = fs.readFileSync(friendsPage, "utf-8");
+    assert.ok(friendsPageSrc.includes('|| "leaderboard"'), "FriendsPage must default route to leaderboard tab");
+    const appShellPath = path.resolve(__dirname, "../components/AppShell.tsx");
+    const appShellSrc = fs.readFileSync(appShellPath, "utf-8");
+    assert.ok(appShellSrc.includes("overflow-x-clip") && !appShellSrc.includes("overflow-y-auto overflow-x-hidden"), "AppShell main container must use overflow-x-clip so sticky leaderboard ID card pins on scroll");
+
+    for (const feature of ["#F5B301", "#B4BBC6", "#D08A4E", "Solved Qs", "Total XP", "InteractiveIdCard", "IntersectionObserver", "Scroll to top", "useReducedMotion", "scaleY"]) {
+      assert.ok(leaderboardSrc.includes(feature), `LeaderboardBoard must include Podium, Auto-Paging, Sticky Card & InteractiveIdCard feature ${feature}`);
+    }
+    for (const feature of ["dragSnapToOrigin", "rotateY", "Flip ID", "Open Public Card"]) {
+      assert.ok(idCardSrc.includes(feature), `InteractiveIdCard must implement 3D lanyard physics/flip feature ${feature}`);
     }
     assert.ok(showcaseSrc.includes("deriveDisplayHandle"), "PublicProfileShowcase must always resolve display handle under full name");
 
     const sidebarSrc = fs.readFileSync(sidebarPath, "utf-8");
     const mobileNavSrc = fs.readFileSync(mobileNavPath, "utf-8");
+    const dockPath = path.resolve(__dirname, "../components/dashboard/DashboardMobileDock.tsx");
+    const dockSrc = fs.readFileSync(dockPath, "utf-8");
     assert.ok(sidebarSrc.includes('href: "/friends"'), "Sidebar must link to /friends");
     assert.ok(mobileNavSrc.includes('href: "/friends"'), "MobileNav must link to /friends");
+    const exploreIdx = dockSrc.indexOf('{ id: "explore"');
+    const friendsIdx = dockSrc.indexOf('{ id: "friends"');
+    assert.ok(exploreIdx !== -1 && friendsIdx > exploreIdx && dockSrc.includes('url: "/friends"'), "DashboardMobileDock must place Friends after Explore");
 
     const profileSrc = fs.readFileSync(profilePagePath, "utf-8");
     assert.ok(profileSrc.includes("fetchFriendsHub"), "Profile page must load real follower/following counts");

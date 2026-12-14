@@ -39,6 +39,7 @@ import type {
 } from "@/types/social";
 import PeerAvatar from "./PeerAvatar";
 import FollowButton from "./FollowButton";
+import { FocusCity } from "@/components/ui/focus-city";
 
 type ProfileTab = "overview" | "coding" | "videos" | "projects";
 
@@ -303,7 +304,7 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
     );
   }
 
-  const { profile, relationship, stats, vibe_match, solved_breakdown, coding_profiles, saved_playlists, currently_learning, projects } = data;
+  const { profile, relationship, stats, vibe_match, solved_breakdown, coding_profiles, saved_playlists, currently_learning, projects, focus_days } = data;
   const displayHandle = deriveDisplayHandle(profile.username, profile.full_name, profile.id, profile.handle);
   const locationText = [profile.city, profile.state, profile.country].filter(Boolean).join(", ");
   const hasLongAbout = profile.about.length > 260;
@@ -591,50 +592,14 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   {/* Questions Solved Overview */}
                   {solved_breakdown && <QuestionsSolvedSection breakdown={solved_breakdown} />}
 
-                  {/* Quick Coding Profiles Strip */}
-                  {coding_profiles.length > 0 && (
-                    <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-5 sm:p-6 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                          Coding Profiles
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("coding")}
-                          className="text-xs font-bold text-slate-500 dark:text-[#D5FF38] hover:underline cursor-pointer"
-                        >
-                          View details
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {coding_profiles.map((cp) => (
-                          <div
-                            key={cp.platform}
-                            className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                                {cp.label}
-                              </p>
-                              <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate mt-0.5">
-                                {cp.summary || (cp.handle ? `@${cp.handle}` : "Profile linked")}
-                              </p>
-                            </div>
-                            {cp.url && (
-                              <a
-                                href={cp.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`Open ${cp.label}`}
-                                className="p-2 rounded-xl bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#2A2C34] text-slate-700 dark:text-white hover:border-[#D5FF38] shrink-0"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </section>
+                  {/* Peer Aptitude, Reasoning & Verbal Ability Focus City */}
+                  {(data.is_own_profile || data.privacy.show_practice_stats) && (
+                    <FocusCity
+                      days={focus_days || []}
+                      compact
+                      title="Placement Prep Focus City"
+                      description="Aptitude, Reasoning & Verbal Ability practice"
+                    />
                   )}
                 </div>
               )}
@@ -1034,6 +999,52 @@ export default function PublicProfileShowcase({ identifier }: PublicProfileShowc
                   No skills added yet.
                 </p>
               )}
+            </section>
+          )}
+
+          {/* 4. Compact Coding Profiles Strip below Currently Learning */}
+          {!data.is_locked && coding_profiles.length > 0 && (
+            <section className="rounded-[24px] bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#262830] p-4 sm:p-5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Coding Profiles
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("coding")}
+                  className="text-[11px] font-bold text-slate-500 dark:text-[#D5FF38] hover:underline cursor-pointer"
+                >
+                  View details
+                </button>
+              </div>
+              <div className="space-y-2">
+                {coding_profiles.map((cp) => (
+                  <div
+                    key={cp.platform}
+                    className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#111216] border border-slate-200 dark:border-[#252730] flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                        {cp.label}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate">
+                        {cp.summary || (cp.handle ? `@${cp.handle}` : "Profile linked")}
+                      </p>
+                    </div>
+                    {cp.url && (
+                      <a
+                        href={cp.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${cp.label}`}
+                        className="p-1.5 rounded-lg bg-white dark:bg-[#18191E] border border-slate-200 dark:border-[#2A2C34] text-slate-700 dark:text-white hover:border-[#D5FF38] shrink-0"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
             </section>
           )}
         </aside>
