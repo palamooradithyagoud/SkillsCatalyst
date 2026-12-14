@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
   GraduationCap,
   Search,
@@ -74,69 +75,60 @@ export default function FriendsHubView({ initialTab = "leaderboard" }: { initial
   const { session, isLoading: authLoading } = useAuth();
 
   const [activeTab, setActiveTab] = useState<FriendsTab>(initialTab);
-  const [hub, setHub] = useState<FriendsListResponse | null>(null);
-  const [discoverList, setDiscoverList] = useState<PublicUserSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [scope, setScope] = useState<"all" | "college">("all");
-  const [loadingHub, setLoadingHub] = useState(true);
-  const [loadingDiscover, setLoadingDiscover] = useState(true);
-  const [hubError, setHubError] = useState<string | null>(null);
-  const [discoverError, setDiscoverError] = useState<string | null>(null);
-  const discoverSeqRef = useRef(0);
-
-  const loadHub = useCallback(async () => {
-    if (!session?.user_id) {
-      setHub(null);
-      setHubError(null);
-      setLoadingHub(false);
-      return;
-    }
-    setLoadingHub(true);
-    setHubError(null);
-    try {
-      const res = await withTransientRetry(() => fetchFriendsHub());
-      setHub(res);
-    } catch (err: any) {
-      console.warn("[FriendsHub] Failed loading friends hub:", err?.message || err);
-      setHubError("Unable to reach the server right now. Check connection and try again.");
-    } finally {
-      setLoadingHub(false);
-    }
-  }, [session?.user_id]);
-
-  const loadDiscover = useCallback(async (q: string, sc: "all" | "college") => {
-    const seq = ++discoverSeqRef.current;
-    setLoadingDiscover(true);
-    setDiscoverError(null);
-    try {
-      const res = await withTransientRetry(() => discoverPeers(q, sc, 24));
-      if (seq === discoverSeqRef.current) {
-        setDiscoverList(res.peers);
-      }
-    } catch (err: any) {
-      if (seq === discoverSeqRef.current) {
-        console.warn("[FriendsHub] Failed loading peer discovery:", err?.message || err);
-        setDiscoverError("Unable to load peers right now. Please retry.");
-      }
-    } finally {
-      if (seq === discoverSeqRef.current) {
-        setLoadingDiscover(false);
-      }
-    }
-  }, []);
+  const trimmedSearch = searchQuery.trim();
+  const [debouncedQuery, setDebouncedQuery] = useState(trimmedSearch);
 
   useEffect(() => {
-    if (!authLoading) {
-      void loadHub();
-    }
-  }, [authLoading, loadHub]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void loadDiscover(searchQuery, scope);
-    }, 240);
+    if (!trimmedSearch) return;
+    const timer = setTimeout(() => setDebouncedQuery(trimmedSearch), 220);
     return () => clearTimeout(timer);
-  }, [searchQuery, scope, loadDiscover]);
+  }, [trimmedSearch]);
+
+  const effectiveQuery = trimmedSearch ? debouncedQuery : "";
+  const hubEnabled = !authLoading && Boolean(session?.user_id);
+
+  const {
+    data: hub = null,
+    isLoading: hubQueryLoading,
+    error: hubQueryError,
+    refetch: refetchHub,
+  } = useQuery<FriendsListResponse>({
+    queryKey: ["friends-hub", session?.user_id || "guest"],
+    queryFn: () => withTransientRetry(() => fetchFriendsHub()),
+    enabled: hubEnabled,
+    staleTime: 45_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const discoverEnabled = activeTab === "discover" || effectiveQuery.length > 0;
+  const {
+    data: discoverData,
+    isLoading: discoverQueryLoading,
+    error: discoverQueryError,
+    refetch: refetchDiscover,
+  } = useQuery({
+    queryKey: ["discover-peers", session?.user_id || "guest", scope, effectiveQuery],
+    queryFn: () => withTransientRetry(() => discoverPeers(effectiveQuery, scope, 24)),
+    enabled: discoverEnabled,
+    staleTime: 45_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const discoverList = discoverData?.peers ?? [];
+  const loadingHub = authLoading || (hubEnabled && hubQueryLoading);
+  const loadingDiscover = discoverEnabled && discoverQueryLoading;
+  const hubError = hubQueryError
+    ? "Unable to reach the server right now. Check connection and try again."
+    : null;
+  const discoverError = discoverQueryError
+    ? "Unable to load peers right now. Please retry."
+    : null;
 
   const renderPeerGrid = (items: PublicUserSummary[], emptyText: string) => {
     if (items.length === 0) {
@@ -272,8 +264,8 @@ export default function FriendsHubView({ initialTab = "leaderboard" }: { initial
           <button
             type="button"
             onClick={() => {
-              void loadHub();
-              void loadDiscover(searchQuery, scope);
+              if (hubEnabled) void refetchHub();
+              if (discoverEnabled) void refetchDiscover();
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D5FF38] hover:bg-[#c5ef2a] text-black text-xs font-extrabold cursor-pointer shrink-0"
           >

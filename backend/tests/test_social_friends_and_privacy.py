@@ -728,3 +728,44 @@ def test_notifications_hydrate_hackathon_images_and_viewer_avatars():
         assert ev_item["metadata"]["is_hackathon"] is True
         pv_item = res["notifications"][1]
         assert pv_item["metadata"]["actor_name"] == "Alex Student"
+
+
+def test_batch_summaries_reuses_prefetched_edges_and_hub_avoids_duplicate_edge_queries():
+    """Prefetched viewer follow sets skip duplicate user_follows queries across summaries and hub."""
+    db = _seed_db()
+    db["user_follows"] = [
+        {"follower_id": UID_B, "following_id": UID_A},
+        {"follower_id": UID_A, "following_id": UID_B},
+    ]
+
+    table_calls: list[str] = []
+
+    class _CountingSupabase(_FakeSupabase):
+        def table(self, name: str):
+            table_calls.append(name)
+            return super().table(name)
+
+    sb = _CountingSupabase(db)
+    summaries = social_service._batch_user_summaries(
+        sb,
+        [db["profiles"][0]],
+        UID_B,
+        viewer_following={UID_A},
+        viewer_followers=set(),
+    )
+    assert len(summaries) == 1
+    assert summaries[0].is_following is True
+    assert summaries[0].follows_you is False
+    assert summaries[0].is_mutual is False
+    assert table_calls.count("user_follows") == 0
+
+    table_calls.clear()
+    with patch.object(social_service, "get_supabase", return_value=sb):
+        hub = social_service.get_friends_hub(UID_B)
+        assert hub.following_count == 1
+        assert hub.followers_count == 1
+        assert hub.mutual_count == 1
+        assert hub.mutual_friends[0].id == UID_A
+        assert len(hub.leaderboard) >= 2
+        # Only one outgoing + one incoming user_follows scan from Stage 1 parallel _fetch_follow_edges
+        assert table_calls.count("user_follows") == 2

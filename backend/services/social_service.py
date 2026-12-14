@@ -41,6 +41,14 @@ from backend.models.social import (
     SolvedBreakdown,
 )
 from backend.services.auth_service import is_valid_uuid
+from backend.services.cache_service import (
+    delete_many,
+    delete_pattern,
+    get_json,
+    log_cache_event,
+    run_singleflight,
+    set_json,
+)
 from backend.services.notification_service import send_notification
 from backend.services.prep_activity_service import (
     aggregate_prep_focus_days,
@@ -55,7 +63,36 @@ from backend.services.validation_service import (
 
 logger = logging.getLogger("skillscatalyst.social")
 
-_SOCIAL_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="social_db")
+_SOCIAL_EXECUTOR = ThreadPoolExecutor(max_workers=24, thread_name_prefix="social_db")
+
+_SOCIAL_HUB_CACHE_TTL = 30
+_SOCIAL_RECS_CACHE_TTL = 60
+_PREP_TAXONOMY_CACHE_TTL = 900
+
+
+def _is_real_supabase(sb) -> bool:
+    """True only for real Supabase clients so in-memory/mock unit tests never bleed Redis state."""
+    return getattr(type(sb), "__module__", "").startswith("supabase")
+
+
+def _invalidate_social_caches(
+    viewer_id: str,
+    target_user_id: Optional[str] = None,
+    clear_public: bool = False,
+) -> None:
+    """Clears user-scoped social Redis caches immediately after follow/privacy mutations."""
+    try:
+        keys = [f"social:hub:v1:{viewer_id}"]
+        if target_user_id:
+            keys.append(f"social:hub:v1:{target_user_id}")
+        delete_many(keys)
+        delete_pattern(f"social:recs:v1:{viewer_id}:*")
+        delete_pattern(f"social:discover:v1:{viewer_id}:*")
+        if clear_public:
+            delete_pattern("social:discover:v1:*")
+            delete_pattern("social:recs:v1:*")
+    except Exception as cache_err:
+        logger.debug(f"[SOCIAL] Cache invalidation skipped safely: {cache_err}")
 
 # Explicit public allowlist for profiles (excludes email, phone, gender, role)
 _PUBLIC_PROFILE_COLS_WITH_PRIVACY = (
@@ -190,8 +227,7 @@ def _fetch_profile_rows_by_filter(
 
 def _fetch_follow_edges(sb, user_ids: Optional[List[str]] = None, limit: int = 1000) -> Tuple[List[str], List[str], Dict[str, Set[str]], Dict[str, Set[str]]]:
     """
-    Fetches follow edges relevant to `user_ids` in batched queries.
-    Returns (all_edges_failed=False) via tuple of edge sets per user.
+    Fetches outgoing and incoming follow edges relevant to `user_ids` in parallel (zero sequential hops).
     """
     following_map: Dict[str, Set[str]] = {}
     followers_map: Dict[str, Set[str]] = {}
@@ -201,31 +237,40 @@ def _fetch_follow_edges(sb, user_ids: Optional[List[str]] = None, limit: int = 1
     if not user_ids:
         return ordered_following, ordered_followers, following_map, followers_map
 
-    try:
-        out_res = (
+    def _fetch_out():
+        return (
             sb.table("user_follows")
             .select("follower_id, following_id, created_at")
             .in_("follower_id", user_ids)
             .order("created_at", desc=True)
             .limit(limit)
             .execute()
+            .data
+            or []
         )
-        for edge in out_res.data or []:
-            fid, tid = edge.get("follower_id"), edge.get("following_id")
-            if fid and tid:
-                following_map.setdefault(fid, set()).add(tid)
-                if len(user_ids) == 1 and fid == user_ids[0]:
-                    ordered_following.append(tid)
 
-        in_res = (
+    def _fetch_in():
+        return (
             sb.table("user_follows")
             .select("follower_id, following_id, created_at")
             .in_("following_id", user_ids)
             .order("created_at", desc=True)
             .limit(limit)
             .execute()
+            .data
+            or []
         )
-        for edge in in_res.data or []:
+
+    try:
+        fetched = _run_parallel({"out": _fetch_out, "in": _fetch_in})
+        for edge in fetched.get("out") or []:
+            fid, tid = edge.get("follower_id"), edge.get("following_id")
+            if fid and tid:
+                following_map.setdefault(fid, set()).add(tid)
+                if len(user_ids) == 1 and fid == user_ids[0]:
+                    ordered_following.append(tid)
+
+        for edge in fetched.get("in") or []:
             fid, tid = edge.get("follower_id"), edge.get("following_id")
             if fid and tid:
                 followers_map.setdefault(tid, set()).add(fid)
@@ -242,6 +287,8 @@ def _batch_user_summaries(
     sb,
     profile_rows: List[Dict[str, Any]],
     viewer_id: Optional[str],
+    viewer_following: Optional[Set[str]] = None,
+    viewer_followers: Optional[Set[str]] = None,
 ) -> List[PublicUserSummary]:
     """Enriches profile rows in bulk with progress stats and viewer follow state (zero N+1)."""
     if not profile_rows:
@@ -298,21 +345,25 @@ def _batch_user_summaries(
         _, _, fg_map, fr_map = _fetch_follow_edges(sb, [viewer_id], limit=1000)
         return fg_map.get(viewer_id, set()), fr_map.get(viewer_id, set())
 
-    fetched = _run_parallel(
-        {
-            "progress": _get_prog,
-            "dsa": _get_dsa,
-            "coding": _get_coding,
-            "topic_prog": _get_topic_prog,
-            "viewer_edges": _get_viewer_edges,
-        }
-    )
+    batch_tasks: Dict[str, Callable[[], Any]] = {
+        "progress": _get_prog,
+        "dsa": _get_dsa,
+        "coding": _get_coding,
+        "topic_prog": _get_topic_prog,
+    }
+    if viewer_following is None or viewer_followers is None:
+        batch_tasks["viewer_edges"] = _get_viewer_edges
+
+    fetched = _run_parallel(batch_tasks)
 
     prog_map: Dict[str, Dict[str, Any]] = fetched.get("progress") or {}
     dsa_map: Dict[str, Dict[str, Any]] = fetched.get("dsa") or {}
     coding_map: Dict[str, Dict[str, Any]] = fetched.get("coding") or {}
     topic_prog_map: Dict[str, int] = fetched.get("topic_prog") or {}
-    viewer_following, viewer_followers = fetched.get("viewer_edges") or (set(), set())
+    if viewer_following is not None and viewer_followers is not None:
+        resolved_following, resolved_followers = viewer_following, viewer_followers
+    else:
+        resolved_following, resolved_followers = fetched.get("viewer_edges") or (set(), set())
 
     summaries: List[PublicUserSummary] = []
     for row in profile_rows:
@@ -327,8 +378,8 @@ def _batch_user_summaries(
             if can_show_solved
             else 0
         )
-        is_fg = uid in viewer_following
-        follows_me = uid in viewer_followers
+        is_fg = uid in resolved_following
+        follows_me = uid in resolved_followers
 
         full_name = (row.get("full_name") or "").strip() or (row.get("username") or "Learner")
         uname = (row.get("username") or "").strip() or None
@@ -556,23 +607,115 @@ def _notify_profile_view(
         logger.debug(f"[SOCIAL] Profile view notification skipped safely: {notify_err}")
 
 
+def _dispatch_profile_view_notification(
+    sb,
+    target_id: str,
+    viewer_id: Optional[str],
+    viewer_row: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Fires profile-view alerts asynchronously on live requests so profile latency stays zero-impact."""
+    if not viewer_id or viewer_id == target_id:
+        return
+    if _is_real_supabase(sb):
+        copied = dict(viewer_row) if viewer_row else None
+        _SOCIAL_EXECUTOR.submit(_notify_profile_view, sb, target_id, viewer_id, copied)
+    else:
+        _notify_profile_view(sb, target_id, viewer_id, viewer_row=viewer_row)
+
+
+def _get_prep_taxonomy_maps(sb) -> Dict[str, Any]:
+    """Caches static category/topic lookup tables in Redis (15m TTL) to eliminate repeated 1s scans."""
+    use_cache = _is_real_supabase(sb)
+    cache_key = "social:prep_taxonomy:v1"
+    if use_cache:
+        cached = get_json(cache_key)
+        if isinstance(cached, dict) and "topic_bucket_by_id" in cached:
+            return cached
+
+    def _compute() -> Dict[str, Any]:
+        tax_data = _run_parallel(
+            {
+                "topics": lambda: sb.table("topics").select("id, category_id, slug, name").limit(200).execute().data,
+                "categories": lambda: sb.table("categories").select("id, slug, name").limit(50).execute().data,
+                "apt_topics": lambda: sb.table("aptitude_topics").select("id, category_id, slug, topic_name").limit(200).execute().data,
+                "apt_categories": lambda: sb.table("aptitude_categories").select("id, slug, category_name").limit(50).execute().data,
+            },
+            timeout=5.0,
+        )
+        cat_bucket_by_id: Dict[str, str] = {}
+        for c in tax_data.get("categories") or []:
+            cid = str(c.get("id") or "")
+            bucket = resolve_prep_category_bucket(c.get("slug") or c.get("name"))
+            if cid and bucket:
+                cat_bucket_by_id[cid] = bucket
+
+        topic_bucket_by_id: Dict[str, str] = {}
+        for t in tax_data.get("topics") or []:
+            tid = str(t.get("id") or "")
+            bucket = cat_bucket_by_id.get(str(t.get("category_id") or ""))
+            if tid and bucket:
+                topic_bucket_by_id[tid] = bucket
+
+        apt_cat_bucket: Dict[str, str] = {}
+        for ac in tax_data.get("apt_categories") or []:
+            aid = ac.get("id")
+            bucket = resolve_prep_category_bucket(ac.get("slug") or ac.get("category_name"))
+            if aid is not None and bucket:
+                apt_cat_bucket[str(aid)] = bucket
+
+        apt_topic_bucket: Dict[str, str] = {}
+        for at in tax_data.get("apt_topics") or []:
+            atid = at.get("id")
+            acid = at.get("category_id")
+            if atid is not None and acid is not None and str(acid) in apt_cat_bucket:
+                apt_topic_bucket[str(atid)] = apt_cat_bucket[str(acid)]
+
+        payload = {
+            "topic_bucket_by_id": topic_bucket_by_id,
+            "apt_topic_bucket": apt_topic_bucket,
+        }
+        if use_cache:
+            set_json(cache_key, payload, ttl_seconds=_PREP_TAXONOMY_CACHE_TTL)
+        return payload
+
+    return run_singleflight(cache_key, _compute) if use_cache else _compute()
+
+
 def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> PublicProfileDetail:
     """Fetches a privacy-aware, allowlisted public/friend profile by username or user ID."""
     sb = _require_supabase()
-    target = _lookup_target_profile(sb, identifier)
-    if not target:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Profile not found.",
+    clean_ident = str(identifier or "").strip()
+
+    if is_valid_uuid(clean_ident):
+        edge_ids = [clean_ident] + ([viewer_id] if viewer_id and viewer_id != clean_ident else [])
+        stage1 = _run_parallel(
+            {
+                "target": lambda: _lookup_target_profile(sb, clean_ident),
+                "edges": lambda: _fetch_follow_edges(sb, edge_ids, limit=1000),
+            }
         )
+        target = stage1.get("target")
+        if not target:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Profile not found.",
+            )
+        target_id = str(target["id"])
+        is_own_profile = bool(viewer_id and viewer_id == target_id)
+        _, _, fg_map, fr_map = stage1.get("edges") or ([], [], {}, {})
+    else:
+        target = _lookup_target_profile(sb, clean_ident)
+        if not target:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Profile not found.",
+            )
+        target_id = str(target["id"])
+        is_own_profile = bool(viewer_id and viewer_id == target_id)
+        edge_ids = [target_id] + ([viewer_id] if viewer_id and viewer_id != target_id else [])
+        _, _, fg_map, fr_map = _fetch_follow_edges(sb, edge_ids, limit=1000)
 
-    target_id = str(target["id"])
-    is_own_profile = bool(viewer_id and viewer_id == target_id)
     privacy = _extract_privacy(target)
-
-    # Fetch relationship edges cleanly first so privacy gate can enforce mutual access
-    edge_ids = [target_id] + ([viewer_id] if viewer_id and viewer_id != target_id else [])
-    _, _, fg_map, fr_map = _fetch_follow_edges(sb, edge_ids, limit=1000)
 
     target_following = fg_map.get(target_id, set())
     target_followers = fr_map.get(target_id, set())
@@ -611,7 +754,7 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
     is_locked = (not privacy.is_public) and (not is_mutual) and (not is_own_profile)
     if is_locked:
         if viewer_id and not is_own_profile:
-            _notify_profile_view(sb, target_id, viewer_id)
+            _dispatch_profile_view_notification(sb, target_id, viewer_id)
         identity.about = ""
         return PublicProfileDetail(
             profile=identity,
@@ -696,12 +839,7 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
             .execute()
             .data
         )
-        tasks["topics"] = lambda: (
-            sb.table("topics").select("id, category_id, slug, name").limit(200).execute().data
-        )
-        tasks["categories"] = lambda: (
-            sb.table("categories").select("id, slug, name").limit(50).execute().data
-        )
+        tasks["taxonomy"] = lambda: _get_prep_taxonomy_maps(sb)
         tasks["question_attempts"] = lambda: (
             sb.table("question_attempts")
             .select("question_id, is_correct, time_taken_seconds, attempted_at")
@@ -718,12 +856,6 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
             .limit(1000)
             .execute()
             .data
-        )
-        tasks["apt_topics"] = lambda: (
-            sb.table("aptitude_topics").select("id, category_id, slug, topic_name").limit(200).execute().data
-        )
-        tasks["apt_categories"] = lambda: (
-            sb.table("aptitude_categories").select("id, slug, category_name").limit(50).execute().data
         )
     if can_view_playlists:
         tasks["playlists"] = lambda: (
@@ -782,40 +914,19 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         dsa_row,
     )
 
-    # Map category ID -> bucket ("aptitude" | "reasoning" | "verbal") for Module 7 topics
-    cat_bucket_by_id: Dict[str, str] = {}
-    for c in data.get("categories") or []:
-        cid = str(c.get("id") or "")
-        bucket = resolve_prep_category_bucket(c.get("slug") or c.get("name"))
-        if cid and bucket:
-            cat_bucket_by_id[cid] = bucket
-
-    topic_bucket_by_id: Dict[str, str] = {}
-    for t in data.get("topics") or []:
-        tid = str(t.get("id") or "")
-        bucket = cat_bucket_by_id.get(str(t.get("category_id") or ""))
-        if tid and bucket:
-            topic_bucket_by_id[tid] = bucket
+    tax_maps = data.get("taxonomy") or {}
+    topic_bucket_by_id: Dict[str, str] = {
+        str(k): str(v) for k, v in (tax_maps.get("topic_bucket_by_id") or {}).items()
+    }
 
     utp_buckets: Dict[str, int] = {"aptitude": 0, "reasoning": 0, "verbal": 0}
     for utp in data.get("topic_progress") or []:
         bucket = topic_bucket_by_id.get(str(utp.get("topic_id") or ""), "aptitude")
         utp_buckets[bucket] += max(0, int(utp.get("solved_count") or 0))
 
-    # Map legacy aptitude_categories / aptitude_topics fallback without double counting
-    apt_cat_bucket: Dict[int, str] = {}
-    for ac in data.get("apt_categories") or []:
-        aid = ac.get("id")
-        bucket = resolve_prep_category_bucket(ac.get("slug") or ac.get("category_name"))
-        if aid is not None and bucket:
-            apt_cat_bucket[int(aid)] = bucket
-
-    apt_topic_bucket: Dict[int, str] = {}
-    for at in data.get("apt_topics") or []:
-        atid = at.get("id")
-        acid = at.get("category_id")
-        if atid is not None and acid is not None and int(acid) in apt_cat_bucket:
-            apt_topic_bucket[int(atid)] = apt_cat_bucket[int(acid)]
+    apt_topic_bucket: Dict[str, str] = {
+        str(k): str(v) for k, v in (tax_maps.get("apt_topic_bucket") or {}).items()
+    }
 
     legacy_qids: Dict[str, Set[Any]] = {"aptitude": set(), "reasoning": set(), "verbal": set()}
     for att in data.get("aptitude_attempts") or []:
@@ -825,7 +936,7 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         if qid is None:
             continue
         tid = att.get("topic_id")
-        bucket = apt_topic_bucket.get(int(tid)) if tid is not None else "aptitude"
+        bucket = apt_topic_bucket.get(str(tid)) if tid is not None else "aptitude"
         legacy_qids[bucket or "aptitude"].add(qid)
 
     focus_days: List[PublicFocusDayItem] = []
@@ -954,7 +1065,7 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         )
     elif viewer_id:
         v_prof = ((data.get("viewer_profile") or [{}]) or [{}])[0] or {}
-        _notify_profile_view(sb, target_id, viewer_id, viewer_row=v_prof)
+        _dispatch_profile_view_notification(sb, target_id, viewer_id, viewer_row=v_prof)
         v_skills = [str(r.get("skill_name") or "").strip() for r in (data.get("viewer_skills") or []) if r.get("skill_name")]
         v_roles = ((data.get("viewer_roles") or [{}]) or [{}])[0].get("target_roles") or []
         vibe_match = _compute_skill_match(
@@ -1022,6 +1133,8 @@ def follow_user(viewer_id: str, target_user_id: str) -> FollowActionResponse:
     _, _, fg_map, fr_map = _fetch_follow_edges(sb, [target_user_id], limit=1000)
     follows_you = viewer_id in fg_map.get(target_user_id, set())
     followers_count = len(fr_map.get(target_user_id, set()))
+    if _is_real_supabase(sb):
+        _invalidate_social_caches(viewer_id, target_user_id)
 
     # Best-effort follow notification without risking follow request reliability
     try:
@@ -1086,6 +1199,8 @@ def unfollow_user(viewer_id: str, target_user_id: str) -> FollowActionResponse:
     _, _, fg_map, fr_map = _fetch_follow_edges(sb, [target_user_id], limit=1000)
     follows_you = viewer_id in fg_map.get(target_user_id, set())
     followers_count = len(fr_map.get(target_user_id, set()))
+    if _is_real_supabase(sb):
+        _invalidate_social_caches(viewer_id, target_user_id)
 
     return FollowActionResponse(
         success=True,
@@ -1098,83 +1213,125 @@ def unfollow_user(viewer_id: str, target_user_id: str) -> FollowActionResponse:
 
 
 def get_friends_hub(viewer_id: str) -> FriendsListResponse:
-    """Returns Mutual Friends, Following, Followers, and a streak leaderboard in batched queries."""
+    """Returns Mutual Friends, Following, Followers, and streak leaderboard in 2 parallel rounds + Redis cache."""
     sb = _require_supabase()
+    use_cache = _is_real_supabase(sb)
+    cache_key = f"social:hub:v1:{viewer_id}"
 
-    viewer_rows = _fetch_profile_rows_by_filter(
-        sb,
-        lambda cols: sb.table("profiles").select(cols).eq("id", viewer_id).limit(1),
-    )
-    viewer_row = viewer_rows[0] if viewer_rows else {}
+    if use_cache:
+        cached = get_json(cache_key)
+        if isinstance(cached, dict):
+            log_cache_event("social_hub", "hit")
+            return FriendsListResponse.model_validate(cached)
+        log_cache_event("social_hub", "miss")
 
-    ordered_following, ordered_followers, fg_map, fr_map = _fetch_follow_edges(sb, [viewer_id], limit=1000)
-    fg_set = fg_map.get(viewer_id, set())
-    fr_set = fr_map.get(viewer_id, set())
-
-    all_peer_ids = list(dict.fromkeys([*ordered_following, *ordered_followers]))[:120]
-    summary_by_id: Dict[str, PublicUserSummary] = {}
-
-    if all_peer_ids:
-        peer_profiles = _fetch_profile_rows_by_filter(
-            sb,
-            lambda cols: sb.table("profiles").select(cols).in_("id", all_peer_ids),
+    def _compute() -> FriendsListResponse:
+        # Round 1: fetch viewer profile, viewer edges, and recent public leaderboard pool concurrently.
+        stage1 = _run_parallel(
+            {
+                "viewer_rows": lambda: _fetch_profile_rows_by_filter(
+                    sb,
+                    lambda cols: sb.table("profiles").select(cols).eq("id", viewer_id).limit(1),
+                ),
+                "viewer_edges": lambda: _fetch_follow_edges(sb, [viewer_id], limit=1000),
+                "public_rows": lambda: _fetch_profile_rows_by_filter(
+                    sb,
+                    lambda cols: (
+                        sb.table("profiles").select(cols).eq("is_public", True).order("updated_at", desc=True).limit(160)
+                        if "is_public" in cols
+                        else sb.table("profiles").select(cols).order("updated_at", desc=True).limit(160)
+                    ),
+                ),
+            },
+            timeout=6.0,
         )
-        for item in _batch_user_summaries(sb, peer_profiles, viewer_id):
-            summary_by_id[item.id] = item
 
-    following_list = [summary_by_id[uid] for uid in ordered_following if uid in summary_by_id]
-    followers_list = [summary_by_id[uid] for uid in ordered_followers if uid in summary_by_id]
-    mutual_list = [item for item in following_list if item.id in fr_set]
+        viewer_rows = stage1.get("viewer_rows") or []
+        viewer_row = viewer_rows[0] if viewer_rows else {}
+        ordered_following, ordered_followers, fg_map, fr_map = stage1.get("viewer_edges") or ([], [], {}, {})
+        fg_set = fg_map.get(viewer_id, set())
+        fr_set = fr_map.get(viewer_id, set())
 
-    # Leaderboard combines viewer, following peers, and public discoverable learners so
-    # ranks #4+ below the podium always display all other active learners on the board.
-    known_ids: Set[str] = set(summary_by_id.keys()) | {viewer_id}
-    public_rows = _fetch_profile_rows_by_filter(
-        sb,
-        lambda cols: (
-            sb.table("profiles").select(cols).eq("is_public", True).order("updated_at", desc=True).limit(250)
-            if "is_public" in cols
-            else sb.table("profiles").select(cols).order("updated_at", desc=True).limit(250)
-        ),
-    )
-    extra_public_rows = [
-        r
-        for r in public_rows
-        if r.get("id") and str(r["id"]) not in known_ids and bool(r.get("is_public", True))
-    ][:200]
-    if extra_public_rows:
-        for item in _batch_user_summaries(sb, extra_public_rows, viewer_id):
-            summary_by_id[item.id] = item
+        public_rows = stage1.get("public_rows") or []
+        row_by_id: Dict[str, Dict[str, Any]] = {}
+        if viewer_row and viewer_row.get("id"):
+            row_by_id[str(viewer_row["id"])] = viewer_row
+        for pr in public_rows:
+            pid = str(pr.get("id") or "")
+            if pid and pid not in row_by_id:
+                row_by_id[pid] = pr
 
-    if viewer_row:
-        viewer_summary = _batch_user_summaries(sb, [viewer_row], viewer_id)
-        if viewer_summary:
-            summary_by_id[viewer_id] = viewer_summary[0]
+        all_peer_ids = list(dict.fromkeys([*ordered_following, *ordered_followers]))[:120]
+        missing_peer_ids = [pid for pid in all_peer_ids if pid not in row_by_id]
+        if missing_peer_ids:
+            extra_peers = _fetch_profile_rows_by_filter(
+                sb,
+                lambda cols: sb.table("profiles").select(cols).in_("id", missing_peer_ids),
+            )
+            for pr in extra_peers:
+                pid = str(pr.get("id") or "")
+                if pid:
+                    row_by_id[pid] = pr
 
-    leaderboard_candidates: List[PublicUserSummary] = []
-    seen_lb: Set[str] = set()
-    for uid in [*ordered_following, viewer_id, *(str(r["id"]) for r in extra_public_rows)]:
-        if uid in summary_by_id and uid not in seen_lb:
-            seen_lb.add(uid)
-            leaderboard_candidates.append(summary_by_id[uid])
+        # Round 2: Single combined _batch_user_summaries call reusing prefetched viewer edges (zero redundant calls).
+        extra_public_rows = [
+            r
+            for r in public_rows
+            if r.get("id") and str(r["id"]) != viewer_id and bool(r.get("is_public", True))
+        ][:160]
 
-    leaderboard = sorted(
-        leaderboard_candidates,
-        key=lambda u: (u.streak_days, u.problems_solved, u.total_xp),
-        reverse=True,
-    )[:200]
+        combined_ids: List[str] = []
+        seen_combined: Set[str] = set()
+        for uid in [viewer_id, *all_peer_ids, *(str(r["id"]) for r in extra_public_rows)]:
+            if uid in row_by_id and uid not in seen_combined:
+                seen_combined.add(uid)
+                combined_ids.append(uid)
 
-    return FriendsListResponse(
-        viewer_username=viewer_row.get("username") or None,
-        viewer_college=(viewer_row.get("college") or "").strip(),
-        followers_count=len(fr_set),
-        following_count=len(fg_set),
-        mutual_count=len(fg_set & fr_set),
-        mutual_friends=mutual_list,
-        following=following_list,
-        followers=followers_list,
-        leaderboard=leaderboard,
-    )
+        combined_rows = [row_by_id[uid] for uid in combined_ids]
+        summary_by_id: Dict[str, PublicUserSummary] = {
+            item.id: item
+            for item in _batch_user_summaries(
+                sb,
+                combined_rows,
+                viewer_id,
+                viewer_following=fg_set,
+                viewer_followers=fr_set,
+            )
+        }
+
+        following_list = [summary_by_id[uid] for uid in ordered_following if uid in summary_by_id]
+        followers_list = [summary_by_id[uid] for uid in ordered_followers if uid in summary_by_id]
+        mutual_list = [item for item in following_list if item.id in fr_set]
+
+        leaderboard_candidates: List[PublicUserSummary] = []
+        seen_lb: Set[str] = set()
+        for uid in [*ordered_following, viewer_id, *(str(r["id"]) for r in extra_public_rows)]:
+            if uid in summary_by_id and uid not in seen_lb:
+                seen_lb.add(uid)
+                leaderboard_candidates.append(summary_by_id[uid])
+
+        leaderboard = sorted(
+            leaderboard_candidates,
+            key=lambda u: (u.streak_days, u.problems_solved, u.total_xp),
+            reverse=True,
+        )[:160]
+
+        resp = FriendsListResponse(
+            viewer_username=viewer_row.get("username") or None,
+            viewer_college=(viewer_row.get("college") or "").strip(),
+            followers_count=len(fr_set),
+            following_count=len(fg_set),
+            mutual_count=len(fg_set & fr_set),
+            mutual_friends=mutual_list,
+            following=following_list,
+            followers=followers_list,
+            leaderboard=leaderboard,
+        )
+        if use_cache:
+            set_json(cache_key, resp.model_dump(), ttl_seconds=_SOCIAL_HUB_CACHE_TTL)
+        return resp
+
+    return run_singleflight(cache_key, _compute) if use_cache else _compute()
 
 
 def discover_peers(
@@ -1188,234 +1345,302 @@ def discover_peers(
     clean_q = str(query or "").strip()[:60]
     safe_limit = max(1, min(30, int(limit)))
     normalized_scope = "college" if scope == "college" else "all"
+    use_cache = _is_real_supabase(sb) and not clean_q
+    cache_key = f"social:discover:v1:{viewer_id or 'anon'}:{normalized_scope}:{safe_limit}"
 
-    viewer_college = ""
-    if normalized_scope == "college" and viewer_id:
-        v_rows = _fetch_profile_rows_by_filter(
-            sb,
-            lambda cols: sb.table("profiles").select("college").eq("id", viewer_id).limit(1),
-        )
-        if v_rows:
-            viewer_college = (v_rows[0].get("college") or "").strip()
+    if use_cache:
+        cached = get_json(cache_key)
+        if isinstance(cached, dict):
+            log_cache_event("social_discover", "hit")
+            return DiscoverPeersResponse.model_validate(cached)
+        log_cache_event("social_discover", "miss")
 
-    def _build_discover_query(cols: str):
-        q = sb.table("profiles").select(cols)
-        if "is_public" in cols:
-            q = q.eq("is_public", True)
+    def _compute() -> DiscoverPeersResponse:
+        viewer_college = ""
+
+        def _build_discover_query(cols: str):
+            q = sb.table("profiles").select(cols)
+            if "is_public" in cols:
+                q = q.eq("is_public", True)
+            if viewer_id:
+                q = q.neq("id", viewer_id)
+            if normalized_scope == "college" and viewer_college:
+                q = q.ilike("college", f"%{_escape_ilike(viewer_college)}%")
+            if clean_q:
+                esc = _escape_ilike(clean_q)
+                q = q.or_(
+                    f"username.ilike.%{esc}%,full_name.ilike.%{esc}%,college.ilike.%{esc}%,headline.ilike.%{esc}%"
+                )
+            return q.order("updated_at", desc=True).limit(safe_limit)
+
+        stage1_tasks: Dict[str, Callable[[], Any]] = {}
         if viewer_id:
-            q = q.neq("id", viewer_id)
-        if normalized_scope == "college" and viewer_college:
-            q = q.ilike("college", f"%{_escape_ilike(viewer_college)}%")
-        if clean_q:
-            esc = _escape_ilike(clean_q)
-            q = q.or_(f"username.ilike.%{esc}%,full_name.ilike.%{esc}%,college.ilike.%{esc}%,headline.ilike.%{esc}%")
-        return q.order("updated_at", desc=True).limit(safe_limit)
+            stage1_tasks["viewer_edges"] = lambda: _fetch_follow_edges(sb, [viewer_id], limit=1000)
+        if normalized_scope == "college" and viewer_id:
+            stage1_tasks["viewer_profile"] = lambda: _fetch_profile_rows_by_filter(
+                sb,
+                lambda cols: sb.table("profiles").select("college").eq("id", viewer_id).limit(1),
+            )
+        else:
+            stage1_tasks["rows"] = lambda: _fetch_profile_rows_by_filter(sb, _build_discover_query)
 
-    rows = _fetch_profile_rows_by_filter(sb, _build_discover_query)
-    peers = _batch_user_summaries(sb, rows, viewer_id)
-    peers.sort(key=lambda p: (bool(p.username), p.streak_days, p.total_xp), reverse=True)
+        stage1 = _run_parallel(stage1_tasks) if stage1_tasks else {}
+        if normalized_scope == "college" and viewer_id:
+            v_rows = stage1.get("viewer_profile") or []
+            if v_rows:
+                viewer_college = (v_rows[0].get("college") or "").strip()
+            rows = _fetch_profile_rows_by_filter(sb, _build_discover_query)
+        else:
+            rows = stage1.get("rows") or []
 
-    return DiscoverPeersResponse(
-        query=clean_q,
-        scope=normalized_scope,
-        total=len(peers),
-        peers=peers,
-    )
+        fg_set: Optional[Set[str]] = None
+        fr_set: Optional[Set[str]] = None
+        edges = stage1.get("viewer_edges")
+        if viewer_id and isinstance(edges, tuple) and len(edges) >= 4:
+            fg_set = edges[2].get(viewer_id, set())
+            fr_set = edges[3].get(viewer_id, set())
+
+        peers = _batch_user_summaries(
+            sb,
+            rows,
+            viewer_id,
+            viewer_following=fg_set,
+            viewer_followers=fr_set,
+        )
+        peers.sort(key=lambda p: (bool(p.username), p.streak_days, p.total_xp), reverse=True)
+
+        resp = DiscoverPeersResponse(
+            query=clean_q,
+            scope=normalized_scope,
+            total=len(peers),
+            peers=peers,
+        )
+        if use_cache:
+            set_json(cache_key, resp.model_dump(), ttl_seconds=_SOCIAL_HUB_CACHE_TTL)
+        return resp
+
+    return run_singleflight(cache_key, _compute) if use_cache else _compute()
 
 
 def get_recommended_peers(viewer_id: Optional[str], limit: int = 8) -> RecommendedPeersResponse:
     """Recommends non-followed public learners ranked by shared skills, target roles, and campus."""
     sb = _require_supabase()
     safe_limit = max(1, min(16, int(limit)))
+    use_cache = _is_real_supabase(sb)
+    cache_key = f"social:recs:v1:{viewer_id or 'anon'}:{safe_limit}"
 
-    def _public_profiles_query():
-        return _fetch_profile_rows_by_filter(
-            sb,
-            lambda cols: (
-                sb.table("profiles").select(cols).eq("is_public", True).order("updated_at", desc=True).limit(80)
-                if "is_public" in cols
-                else sb.table("profiles").select(cols).order("updated_at", desc=True).limit(80)
-            ),
-        )
+    if use_cache:
+        cached = get_json(cache_key)
+        if isinstance(cached, dict):
+            log_cache_event("social_recs", "hit")
+            return RecommendedPeersResponse.model_validate(cached)
+        log_cache_event("social_recs", "miss")
 
-    base_tasks: Dict[str, Callable[[], Any]] = {
-        "public_profiles": _public_profiles_query,
-    }
-    if viewer_id:
-        base_tasks["viewer_profile"] = lambda: (
-            _fetch_profile_rows_by_filter(
+    def _compute() -> RecommendedPeersResponse:
+        def _public_profiles_query():
+            return _fetch_profile_rows_by_filter(
                 sb,
-                lambda cols: sb.table("profiles").select("college").eq("id", viewer_id).limit(1),
+                lambda cols: (
+                    sb.table("profiles").select(cols).eq("is_public", True).order("updated_at", desc=True).limit(60)
+                    if "is_public" in cols
+                    else sb.table("profiles").select(cols).order("updated_at", desc=True).limit(60)
+                ),
             )
-        )
-        base_tasks["viewer_skills"] = lambda: (
-            sb.table("user_skills").select("skill_name").eq("user_id", viewer_id).limit(40).execute().data
-        )
-        base_tasks["viewer_roles"] = lambda: (
-            sb.table("career_preferences").select("target_roles").eq("user_id", viewer_id).limit(1).execute().data
-        )
-        base_tasks["viewer_playlists"] = lambda: (
-            sb.table("saved_playlists").select("skill_query").eq("user_id", viewer_id).limit(20).execute().data
-        )
-        base_tasks["viewer_edges"] = lambda: _fetch_follow_edges(sb, [viewer_id], limit=1000)
 
-    base = _run_parallel(base_tasks)
-    viewer_college = ""
-    viewer_skills: List[str] = []
-    viewer_roles: List[str] = []
-    following_set: Set[str] = set()
-
-    if viewer_id:
-        vp = (base.get("viewer_profile") or [{}])[0] or {}
-        viewer_college = (vp.get("college") or "").strip().lower()
-        viewer_skills.extend(
-            str(r.get("skill_name") or "").strip()
-            for r in (base.get("viewer_skills") or [])
-            if r.get("skill_name")
-        )
-        viewer_skills.extend(
-            str(r.get("skill_query") or "").strip()
-            for r in (base.get("viewer_playlists") or [])
-            if r.get("skill_query")
-        )
-        vr_row = (base.get("viewer_roles") or [{}])[0] or {}
-        viewer_roles = [str(r or "").strip() for r in (vr_row.get("target_roles") or []) if r]
-        edges = base.get("viewer_edges")
-        if isinstance(edges, tuple) and len(edges) >= 3:
-            following_set = edges[2].get(viewer_id, set())
-
-    all_public = [
-        r
-        for r in (base.get("public_profiles") or [])
-        if r.get("id") and str(r["id"]) != (viewer_id or "") and bool(r.get("is_public", True))
-    ]
-    unfollowed = [r for r in all_public if str(r["id"]) not in following_set]
-    candidate_rows = (unfollowed if unfollowed else all_public)[:60]
-    candidate_ids = [str(r["id"]) for r in candidate_rows]
-    if not candidate_ids:
-        return RecommendedPeersResponse(viewer_skills_count=len(viewer_skills), peers=[])
-
-    detail_tasks: Dict[str, Callable[[], Any]] = {
-        "summaries": lambda: _batch_user_summaries(sb, candidate_rows, viewer_id),
-        "skills": lambda: sb.table("user_skills").select("user_id, skill_name").in_("user_id", candidate_ids).limit(600).execute().data,
-        "roles": lambda: sb.table("career_preferences").select("user_id, target_roles").in_("user_id", candidate_ids).limit(200).execute().data,
-        "playlists": lambda: sb.table("saved_playlists").select("user_id, skill_query").in_("user_id", candidate_ids).limit(300).execute().data,
-    }
-    if viewer_id:
-        detail_tasks["cand_edges"] = lambda: _fetch_follow_edges(sb, candidate_ids, limit=1500)
-    detail = _run_parallel(detail_tasks)
-
-    cand_fg: Dict[str, Set[str]] = {}
-    cand_fr: Dict[str, Set[str]] = {}
-    cand_edges = detail.get("cand_edges")
-    if isinstance(cand_edges, tuple) and len(cand_edges) >= 4:
-        cand_fg = cand_edges[2]
-        cand_fr = cand_edges[3]
-
-    cand_skills_map: Dict[str, List[str]] = {}
-    cand_roles_map: Dict[str, List[str]] = {}
-    for row in detail.get("skills") or []:
-        uid = str(row.get("user_id") or "")
-        sk = str(row.get("skill_name") or "").strip()
-        if uid and sk:
-            cand_skills_map.setdefault(uid, []).append(sk)
-    for row in detail.get("playlists") or []:
-        uid = str(row.get("user_id") or "")
-        sk = str(row.get("skill_query") or "").strip()
-        if uid and sk:
-            cand_skills_map.setdefault(uid, []).append(sk)
-    for row in detail.get("roles") or []:
-        uid = str(row.get("user_id") or "")
-        if uid:
-            cand_roles_map[uid] = [str(r or "").strip() for r in (row.get("target_roles") or []) if r]
-
-    scored: List[Tuple[tuple, RecommendedPeerItem, List[str]]] = []
-    for summary in detail.get("summaries") or []:
-        dedup_skills: List[str] = []
-        seen_sk: Set[str] = set()
-        for sk in cand_skills_map.get(summary.id, []):
-            low = sk.lower()
-            if low not in seen_sk:
-                seen_sk.add(low)
-                dedup_skills.append(sk)
-
-        match = (
-            _compute_skill_match(
-                viewer_skills=viewer_skills,
-                viewer_roles=viewer_roles,
-                target_skills=dedup_skills,
-                target_roles=cand_roles_map.get(summary.id, []),
-                viewer_avatar="",
-                viewer_name="",
+        base_tasks: Dict[str, Callable[[], Any]] = {
+            "public_profiles": _public_profiles_query,
+        }
+        if viewer_id:
+            base_tasks["viewer_profile"] = lambda: (
+                _fetch_profile_rows_by_filter(
+                    sb,
+                    lambda cols: sb.table("profiles").select("college").eq("id", viewer_id).limit(1),
+                )
             )
-            if viewer_id
-            else SkillMatchSummary(match_percent=0, match_label="Active Peer")
-        )
-        mutual_ids: List[str] = []
-        if viewer_id and following_set:
-            cand_net = cand_fg.get(summary.id, set()) | cand_fr.get(summary.id, set())
-            mutual_ids = sorted((following_set & cand_net) - {viewer_id, summary.id})
-        same_college = bool(viewer_college and summary.college and summary.college.lower() == viewer_college)
-        label = (
-            match.match_label
-            if match.match_percent > 0
-            else ("Same Campus" if same_college else "Active Peer")
-        )
-        item = RecommendedPeerItem(
-            **summary.model_dump(),
-            match_percent=match.match_percent,
-            match_label=label,
-            shared_skills=match.shared_skills[:4],
-            top_skills=dedup_skills[:4],
-            mutual_count=len(mutual_ids),
-        )
-        sort_key = (
-            match.match_percent,
-            len(mutual_ids),
-            1 if same_college else 0,
-            len(dedup_skills),
-            summary.streak_days,
-            summary.problems_solved,
-            summary.total_xp,
-        )
-        scored.append((sort_key, item, mutual_ids[:3]))
-
-    scored.sort(key=lambda trio: trio[0], reverse=True)
-    top_entries = scored[:safe_limit]
-
-    all_preview_ids = sorted({mid for _, _, mids in top_entries for mid in mids})
-    preview_map: Dict[str, PublicMutualPreview] = {}
-    if all_preview_ids:
-        try:
-            m_rows = (
-                sb.table("profiles")
-                .select("id, full_name, avatar_url")
-                .in_("id", all_preview_ids)
-                .execute()
-                .data
-                or []
+            base_tasks["viewer_skills"] = lambda: (
+                sb.table("user_skills").select("skill_name").eq("user_id", viewer_id).limit(40).execute().data
             )
-            for mr in m_rows:
-                mid = str(mr.get("id") or "")
-                if mid:
-                    preview_map[mid] = PublicMutualPreview(
-                        id=mid,
-                        full_name=(mr.get("full_name") or "").strip(),
-                        avatar_url=(mr.get("avatar_url") or "").strip(),
-                    )
-        except Exception as m_err:
-            logger.debug(f"[SOCIAL] Skipping mutual avatar hydration safely: {m_err}")
+            base_tasks["viewer_roles"] = lambda: (
+                sb.table("career_preferences").select("target_roles").eq("user_id", viewer_id).limit(1).execute().data
+            )
+            base_tasks["viewer_playlists"] = lambda: (
+                sb.table("saved_playlists").select("skill_query").eq("user_id", viewer_id).limit(20).execute().data
+            )
+            base_tasks["viewer_edges"] = lambda: _fetch_follow_edges(sb, [viewer_id], limit=1000)
 
-    peers: List[RecommendedPeerItem] = []
-    for _, item, mids in top_entries:
-        if mids:
-            item.mutual_avatars = [preview_map[mid] for mid in mids if mid in preview_map]
-        peers.append(item)
+        base = _run_parallel(base_tasks)
+        viewer_college = ""
+        viewer_skills: List[str] = []
+        viewer_roles: List[str] = []
+        following_set: Set[str] = set()
+        followers_set: Set[str] = set()
 
-    return RecommendedPeersResponse(
-        viewer_skills_count=len(viewer_skills),
-        peers=peers,
-    )
+        if viewer_id:
+            vp = (base.get("viewer_profile") or [{}])[0] or {}
+            viewer_college = (vp.get("college") or "").strip().lower()
+            viewer_skills.extend(
+                str(r.get("skill_name") or "").strip()
+                for r in (base.get("viewer_skills") or [])
+                if r.get("skill_name")
+            )
+            viewer_skills.extend(
+                str(r.get("skill_query") or "").strip()
+                for r in (base.get("viewer_playlists") or [])
+                if r.get("skill_query")
+            )
+            vr_row = (base.get("viewer_roles") or [{}])[0] or {}
+            viewer_roles = [str(r or "").strip() for r in (vr_row.get("target_roles") or []) if r]
+            edges = base.get("viewer_edges")
+            if isinstance(edges, tuple) and len(edges) >= 4:
+                following_set = edges[2].get(viewer_id, set())
+                followers_set = edges[3].get(viewer_id, set())
+
+        all_public = [
+            r
+            for r in (base.get("public_profiles") or [])
+            if r.get("id") and str(r["id"]) != (viewer_id or "") and bool(r.get("is_public", True))
+        ]
+        unfollowed = [r for r in all_public if str(r["id"]) not in following_set]
+        candidate_rows = (unfollowed if unfollowed else all_public)[:36]
+        candidate_ids = [str(r["id"]) for r in candidate_rows]
+        if not candidate_ids:
+            empty_resp = RecommendedPeersResponse(viewer_skills_count=len(viewer_skills), peers=[])
+            if use_cache:
+                set_json(cache_key, empty_resp.model_dump(), ttl_seconds=_SOCIAL_RECS_CACHE_TTL)
+            return empty_resp
+
+        detail_tasks: Dict[str, Callable[[], Any]] = {
+            "summaries": lambda: _batch_user_summaries(
+                sb,
+                candidate_rows,
+                viewer_id,
+                viewer_following=following_set if viewer_id else None,
+                viewer_followers=followers_set if viewer_id else None,
+            ),
+            "skills": lambda: sb.table("user_skills").select("user_id, skill_name").in_("user_id", candidate_ids).limit(600).execute().data,
+            "roles": lambda: sb.table("career_preferences").select("user_id, target_roles").in_("user_id", candidate_ids).limit(200).execute().data,
+            "playlists": lambda: sb.table("saved_playlists").select("user_id, skill_query").in_("user_id", candidate_ids).limit(300).execute().data,
+        }
+        if viewer_id:
+            detail_tasks["cand_edges"] = lambda: _fetch_follow_edges(sb, candidate_ids, limit=1500)
+        detail = _run_parallel(detail_tasks)
+
+        cand_fg: Dict[str, Set[str]] = {}
+        cand_fr: Dict[str, Set[str]] = {}
+        cand_edges = detail.get("cand_edges")
+        if isinstance(cand_edges, tuple) and len(cand_edges) >= 4:
+            cand_fg = cand_edges[2]
+            cand_fr = cand_edges[3]
+
+        cand_skills_map: Dict[str, List[str]] = {}
+        cand_roles_map: Dict[str, List[str]] = {}
+        for row in detail.get("skills") or []:
+            uid = str(row.get("user_id") or "")
+            sk = str(row.get("skill_name") or "").strip()
+            if uid and sk:
+                cand_skills_map.setdefault(uid, []).append(sk)
+        for row in detail.get("playlists") or []:
+            uid = str(row.get("user_id") or "")
+            sk = str(row.get("skill_query") or "").strip()
+            if uid and sk:
+                cand_skills_map.setdefault(uid, []).append(sk)
+        for row in detail.get("roles") or []:
+            uid = str(row.get("user_id") or "")
+            if uid:
+                cand_roles_map[uid] = [str(r or "").strip() for r in (row.get("target_roles") or []) if r]
+
+        scored: List[Tuple[tuple, RecommendedPeerItem, List[str]]] = []
+        for summary in detail.get("summaries") or []:
+            dedup_skills: List[str] = []
+            seen_sk: Set[str] = set()
+            for sk in cand_skills_map.get(summary.id, []):
+                low = sk.lower()
+                if low not in seen_sk:
+                    seen_sk.add(low)
+                    dedup_skills.append(sk)
+
+            match = (
+                _compute_skill_match(
+                    viewer_skills=viewer_skills,
+                    viewer_roles=viewer_roles,
+                    target_skills=dedup_skills,
+                    target_roles=cand_roles_map.get(summary.id, []),
+                    viewer_avatar="",
+                    viewer_name="",
+                )
+                if viewer_id
+                else SkillMatchSummary(match_percent=0, match_label="Active Peer")
+            )
+            mutual_ids: List[str] = []
+            if viewer_id and following_set:
+                cand_net = cand_fg.get(summary.id, set()) | cand_fr.get(summary.id, set())
+                mutual_ids = sorted((following_set & cand_net) - {viewer_id, summary.id})
+            same_college = bool(viewer_college and summary.college and summary.college.lower() == viewer_college)
+            label = (
+                match.match_label
+                if match.match_percent > 0
+                else ("Same Campus" if same_college else "Active Peer")
+            )
+            item = RecommendedPeerItem(
+                **summary.model_dump(),
+                match_percent=match.match_percent,
+                match_label=label,
+                shared_skills=match.shared_skills[:4],
+                top_skills=dedup_skills[:4],
+                mutual_count=len(mutual_ids),
+            )
+            sort_key = (
+                match.match_percent,
+                len(mutual_ids),
+                1 if same_college else 0,
+                len(dedup_skills),
+                summary.streak_days,
+                summary.problems_solved,
+                summary.total_xp,
+            )
+            scored.append((sort_key, item, mutual_ids[:3]))
+
+        scored.sort(key=lambda trio: trio[0], reverse=True)
+        top_entries = scored[:safe_limit]
+
+        all_preview_ids = sorted({mid for _, _, mids in top_entries for mid in mids})
+        preview_map: Dict[str, PublicMutualPreview] = {}
+        if all_preview_ids:
+            try:
+                m_rows = (
+                    sb.table("profiles")
+                    .select("id, full_name, avatar_url")
+                    .in_("id", all_preview_ids)
+                    .execute()
+                    .data
+                    or []
+                )
+                for mr in m_rows:
+                    mid = str(mr.get("id") or "")
+                    if mid:
+                        preview_map[mid] = PublicMutualPreview(
+                            id=mid,
+                            full_name=(mr.get("full_name") or "").strip(),
+                            avatar_url=(mr.get("avatar_url") or "").strip(),
+                        )
+            except Exception as m_err:
+                logger.debug(f"[SOCIAL] Skipping mutual avatar hydration safely: {m_err}")
+
+        peers: List[RecommendedPeerItem] = []
+        for _, item, mids in top_entries:
+            if mids:
+                item.mutual_avatars = [preview_map[mid] for mid in mids if mid in preview_map]
+            peers.append(item)
+
+        resp = RecommendedPeersResponse(
+            viewer_skills_count=len(viewer_skills),
+            peers=peers,
+        )
+        if use_cache:
+            set_json(cache_key, resp.model_dump(), ttl_seconds=_SOCIAL_RECS_CACHE_TTL)
+        return resp
+
+    return run_singleflight(cache_key, _compute) if use_cache else _compute()
 
 
 def nudge_friend(viewer_id: str, target_user_id: str) -> NudgeResponse:
@@ -1519,6 +1744,8 @@ def update_privacy_settings(user_id: str, payload: SocialPrivacyUpdateRequest) -
     try:
         res = sb.table("profiles").update(updates).eq("id", user_id).execute()
         row = (res.data or [{}])[0] or updates
+        if _is_real_supabase(sb):
+            _invalidate_social_caches(user_id, clear_public=True)
         return _extract_privacy(row)
     except Exception as err:
         if _is_schema_missing_err(err):

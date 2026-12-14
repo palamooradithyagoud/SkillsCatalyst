@@ -136,13 +136,26 @@ describe("Social Friends, Public Profile (/u/[username]) & Privacy Controls", ()
     const appShellSrc = fs.readFileSync(appShellPath, "utf-8");
     assert.ok(appShellSrc.includes("overflow-x-clip") && !appShellSrc.includes("overflow-y-auto overflow-x-hidden"), "AppShell main container must use overflow-x-clip so sticky leaderboard ID card pins on scroll");
 
-    for (const feature of ["#F5B301", "#B4BBC6", "#D08A4E", "Solved Qs", "Total XP", "InteractiveIdCard", "IntersectionObserver", "Scroll to top", "useReducedMotion", "scaleY"]) {
+    for (const feature of ["#F5B301", "#B4BBC6", "#D08A4E", "Solved Qs", "InteractiveIdCard", "IntersectionObserver", "Scroll to top", "useReducedMotion", "scaleY"]) {
       assert.ok(leaderboardSrc.includes(feature), `LeaderboardBoard must include Podium, Auto-Paging, Sticky Card & InteractiveIdCard feature ${feature}`);
     }
+    assert.ok(
+      !leaderboardSrc.includes("Total XP") &&
+        !leaderboardSrc.includes("Level ") &&
+        !idCardSrc.includes("XP") &&
+        !idCardSrc.includes("Level "),
+      "LeaderboardBoard and InteractiveIdCard must omit XP and Level displays until redesigned"
+    );
     for (const feature of ["dragSnapToOrigin", "rotateY", "Flip ID", "Open Public Card"]) {
       assert.ok(idCardSrc.includes(feature), `InteractiveIdCard must implement 3D lanyard physics/flip feature ${feature}`);
     }
     assert.ok(showcaseSrc.includes("deriveDisplayHandle"), "PublicProfileShowcase must always resolve display handle under full name");
+    assert.ok(
+      !showcaseSrc.includes('id: "projects"') &&
+        !showcaseSrc.includes("Projects Showcase") &&
+        !showcaseSrc.includes(">Message<"),
+      "PublicProfileShowcase must omit Projects tab/section and Message button in Friends view"
+    );
 
     const sidebarSrc = fs.readFileSync(sidebarPath, "utf-8");
     const mobileNavSrc = fs.readFileSync(mobileNavPath, "utf-8");

@@ -10,13 +10,11 @@ import {
 } from "framer-motion";
 import {
   ArrowRight,
-  Award,
   Flame,
   RotateCw,
   ShieldCheck,
   Target,
   Trophy,
-  Zap,
 } from "lucide-react";
 
 import { deriveDisplayHandle, publicProfilePath } from "@/lib/validation";
@@ -26,11 +24,9 @@ import PeerAvatar from "./PeerAvatar";
 export interface InteractiveIdCardProps {
   entry: PublicUserSummary | null;
   rank: number | null;
-  level: number;
   metricRanks: {
     streak: number | null;
     solved: number | null;
-    xp: number | null;
   };
   socialCounts?: {
     mutual: number;
@@ -46,7 +42,6 @@ const BARCODE_BARS = [3, 1, 2, 1, 3, 2, 1, 1, 3, 1, 2, 3, 1, 2, 1, 1, 2, 3, 1, 2
 export default function InteractiveIdCard({
   entry,
   rank,
-  level,
   metricRanks,
   socialCounts,
   isGuestPreview = false,
@@ -93,9 +88,6 @@ export default function InteractiveIdCard({
   }
 
   const handle = deriveDisplayHandle(entry.username, entry.full_name, entry.id, entry.handle);
-  const totalXp = Math.max(0, entry.total_xp || 0);
-  const xpWithinLevel = totalXp % 100;
-  const xpToNext = 100 - xpWithinLevel;
   const passCode = `SC-${entry.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase()}`;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -258,11 +250,6 @@ export default function InteractiveIdCard({
                 <p className="text-xs font-mono font-bold text-[#D5FF38] w-full truncate mt-0.5">
                   @{handle}
                 </p>
-
-                <span className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#1C2029] border border-[#2F3443] text-[10.5px] font-bold text-neutral-200">
-                  <Zap className="w-3 h-3 text-[#D5FF38]" />
-                  <span>Level {level}</span>
-                </span>
               </div>
 
               {/* Bottom Badge Telemetry + Barcode */}
@@ -280,9 +267,9 @@ export default function InteractiveIdCard({
                   </div>
                   <div>
                     <p className="text-xs font-black text-[#D5FF38] tabular-nums">
-                      {totalXp.toLocaleString()}
+                      {rank ? `#${rank}` : "—"}
                     </p>
-                    <p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">XP</p>
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">Rank</p>
                   </div>
                 </div>
 
@@ -322,33 +309,15 @@ export default function InteractiveIdCard({
                     Leaderboard Dossier
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-[#1E2411] border border-[#3E4C1B] text-[10px] font-bold text-[#D5FF38]">
-                    LVL {level}
+                    {rank ? `RANK #${rank}` : "MEMBER"}
                   </span>
                 </div>
 
-                {/* Live Level Progress */}
-                <div className="space-y-1.5 rounded-xl bg-[#0D0E13] border border-[#252834] p-3">
-                  <div className="flex items-center justify-between text-[10px] font-bold">
-                    <span className="uppercase tracking-wider text-neutral-400">Level {level} Progress</span>
-                    <span className="text-[#D5FF38] tabular-nums">{xpWithinLevel}%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-[#1C1E26] overflow-hidden">
-                    <div
-                      style={{ width: `${Math.max(4, xpWithinLevel)}%` }}
-                      className="h-full rounded-full bg-[#D5FF38]"
-                    />
-                  </div>
-                  <p className="text-[10px] font-medium text-neutral-400 tabular-nums">
-                    {xpToNext} XP remaining to Level {level + 1}
-                  </p>
-                </div>
-
-                {/* Standings Across All 3 Metrics */}
-                <div className="space-y-1.5">
+                {/* Standings Across Active Metrics */}
+                <div className="space-y-2">
                   {[
                     { icon: Flame, label: "Streak Rank", rankVal: metricRanks.streak, stat: `${entry.streak_days}d`, tone: "text-amber-400" },
                     { icon: Target, label: "Solved Rank", rankVal: metricRanks.solved, stat: `${entry.problems_solved} Qs`, tone: "text-emerald-400" },
-                    { icon: Award, label: "Total XP Rank", rankVal: metricRanks.xp, stat: `${totalXp.toLocaleString()} XP`, tone: "text-[#D5FF38]" },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (

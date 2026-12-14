@@ -3,14 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowUp, Crown, Flame, Target, Trophy, Zap } from "lucide-react";
+import { ArrowUp, Crown, Flame, Target, Trophy } from "lucide-react";
 
 import { deriveDisplayHandle, publicProfilePath } from "@/lib/validation";
 import type { PublicUserSummary } from "@/types/social";
 import PeerAvatar from "./PeerAvatar";
 import InteractiveIdCard from "./InteractiveIdCard";
 
-export type LeaderboardMetric = "streak" | "solved" | "xp";
+export type LeaderboardMetric = "streak" | "solved";
 
 interface MetricConfig {
   id: LeaderboardMetric;
@@ -26,7 +26,7 @@ const METRICS: MetricConfig[] = [
     label: "Streak",
     readScore: (e) => Math.max(0, e.streak_days || 0),
     formatValue: (v) => `${v.toLocaleString()}d`,
-    secondaryValue: (e) => `${(e.total_xp || 0).toLocaleString()} XP`,
+    secondaryValue: (e) => `${Math.max(0, e.problems_solved || 0).toLocaleString()} Qs`,
   },
   {
     id: "solved",
@@ -34,13 +34,6 @@ const METRICS: MetricConfig[] = [
     readScore: (e) => Math.max(0, e.problems_solved || 0),
     formatValue: (v) => `${v.toLocaleString()} Qs`,
     secondaryValue: (e) => `${Math.max(0, e.streak_days || 0)}d streak`,
-  },
-  {
-    id: "xp",
-    label: "Total XP",
-    readScore: (e) => Math.max(0, e.total_xp || 0),
-    formatValue: (v) => `${v.toLocaleString()} XP`,
-    secondaryValue: (e) => `${Math.max(0, e.problems_solved || 0)} Qs`,
   },
 ];
 
@@ -76,11 +69,6 @@ const PODIUM_STYLES: Record<
   },
 };
 
-function resolveLevel(entry: PublicUserSummary): number {
-  const fromXp = Math.floor(Math.max(0, entry.total_xp || 0) / 100);
-  return Math.max(1, entry.level || fromXp || 1);
-}
-
 function rankEntries(
   entries: PublicUserSummary[],
   metricCfg: MetricConfig
@@ -92,7 +80,6 @@ function rankEntries(
       (a, b) =>
         b.score - a.score ||
         (b.entry.problems_solved || 0) - (a.entry.problems_solved || 0) ||
-        (b.entry.total_xp || 0) - (a.entry.total_xp || 0) ||
         (b.entry.streak_days || 0) - (a.entry.streak_days || 0) ||
         a.idx - b.idx
     );
@@ -106,8 +93,7 @@ function rankEntries(
 
 function MetricIcon({ metric, className = "w-3.5 h-3.5" }: { metric: LeaderboardMetric; className?: string }) {
   if (metric === "streak") return <Flame className={className} />;
-  if (metric === "solved") return <Target className={className} />;
-  return <Zap className={className} />;
+  return <Target className={className} />;
 }
 
 interface LeaderboardBoardProps {
@@ -191,13 +177,12 @@ export default function LeaderboardBoard({
   const cardTargetId = cardTarget?.entry.id || null;
 
   const allMetricRanks = useMemo(() => {
-    if (!cardTargetId) return { streak: null, solved: null, xp: null };
+    if (!cardTargetId) return { streak: null, solved: null };
     const findRank = (cfg: MetricConfig) =>
       rankEntries(entries, cfg).find((r) => r.entry.id === cardTargetId)?.rank ?? null;
     return {
       streak: findRank(METRICS[0]),
       solved: findRank(METRICS[1]),
-      xp: findRank(METRICS[2]),
     };
   }, [entries, cardTargetId]);
 
@@ -207,7 +192,7 @@ export default function LeaderboardBoard({
         <Trophy className="w-7 h-7 mx-auto text-[#D5FF38]" />
         <p className="text-sm font-bold text-slate-900 dark:text-white">No leaderboard rankings yet</p>
         <p className="text-xs text-slate-500 dark:text-neutral-400">
-          Sign in and follow peers to compare streaks, solved questions, and XP on the podium.
+          Sign in and follow peers to compare streaks and solved questions on the podium.
         </p>
       </section>
     );
@@ -368,7 +353,6 @@ export default function LeaderboardBoard({
                 const { entry, score, rank } = item;
                 const isSelf = viewerUserId === entry.id;
                 const handle = deriveDisplayHandle(entry.username, entry.full_name, entry.id, entry.handle);
-                const level = resolveLevel(entry);
                 const rowDelay = shouldReduceMotion ? 0 : Math.min(0.88, 0.48 + (rowIdx % PAGE_SIZE) * 0.04);
 
                 return (
@@ -408,7 +392,7 @@ export default function LeaderboardBoard({
                             )}
                           </div>
                           <p className="text-[11px] font-medium text-slate-500 dark:text-neutral-400 truncate">
-                            @{handle} · Level {level}
+                            @{handle}
                           </p>
                         </div>
                       </div>
@@ -446,7 +430,6 @@ export default function LeaderboardBoard({
           <InteractiveIdCard
             entry={cardTarget?.entry || null}
             rank={cardTarget?.rank || null}
-            level={cardTarget ? resolveLevel(cardTarget.entry) : 1}
             metricRanks={allMetricRanks}
             socialCounts={socialCounts}
             isGuestPreview={!viewerRanked && Boolean(cardTarget)}
