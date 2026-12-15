@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Play, Bookmark } from "lucide-react";
 import { Playlist } from "@/lib/api";
 import { extractPlaylistId } from "@/lib/learning/searchValidation";
+import { CourseThumbnail } from "./CourseThumbnail";
 import SmoothReveal from "@/components/landing/SmoothReveal";
 
 export function PlaylistCard({
@@ -26,7 +27,6 @@ export function PlaylistCard({
   delay?: number;
 }) {
   const isSaved = savedIds?.has(pl.id);
-  const [imgError, setImgError] = useState(false);
 
   // ── Calculate Real Dynamic Progress from Supabase / Backend Activity ──
   const plId = pl.id || (pl as any).playlist_id;
@@ -46,14 +46,6 @@ export function PlaylistCard({
   // ── Clean Dynamic Video Count Label ──
   const videoCountText = rawNum ? `${rawNum} Videos` : (pl.video_count || "Videos");
 
-  // ── Dynamic Thumbnail Source with Fallback ──
-  const thumbnailSrc =
-    !imgError && pl.thumbnail
-      ? pl.thumbnail
-      : cleanId
-      ? `https://i.ytimg.com/vi/${cleanId}/hqdefault.jpg`
-      : null;
-
   return (
     <SmoothReveal
       y={26}
@@ -65,37 +57,17 @@ export function PlaylistCard({
     >
       <div className="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/70 dark:bg-[#121318] border border-slate-200/80 dark:border-[#24271F] flex flex-col justify-between gap-2 sm:gap-3 hover:border-slate-300 dark:hover:border-neutral-600 transition-colors group h-full shadow-none">
         <div className="space-y-1.5 sm:space-y-2">
-          {/* 1. Dynamic Video Thumbnail with 16:9 Aspect Ratio matching Reference Image 2 */}
-          <div className="relative aspect-video rounded-lg sm:rounded-xl overflow-hidden bg-black/40">
-            {thumbnailSrc ? (
-              <img
-                src={thumbnailSrc}
-                alt={pl.title || "Course thumbnail"}
-                loading="lazy"
-                onError={() => setImgError(true)}
-                className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-              />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-900 text-neutral-400">
-                <Play className="w-7 h-7 sm:w-8 sm:h-8 opacity-40 mb-1" />
-                <span className="text-[10px] font-bold uppercase tracking-wider line-clamp-1 px-2 text-center">
-                  {pl.channel || "Course"}
-                </span>
-              </div>
-            )}
-
-            {/* Video Count Badge in Bottom-Right Corner */}
-            <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] sm:text-[10px] font-bold text-white backdrop-blur-xs">
-              {videoCountText}
-            </div>
-
-            {/* Rank Badge in Top-Left Corner */}
-            {typeof rank === "number" && (
-              <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 text-[9px] sm:text-[10px] font-black text-white border border-white/20 backdrop-blur-xs">
-                #{rank}
-              </div>
-            )}
-          </div>
+          {/* 1. Dynamic Video Thumbnail with 16:9 Aspect Ratio */}
+          <CourseThumbnail
+            id={pl.id}
+            playlist_id={(pl as any).playlist_id}
+            playlist_url={pl.playlist_url}
+            thumbnail={pl.thumbnail}
+            title={pl.title}
+            channel={pl.channel}
+            badgeText={videoCountText}
+            rank={rank}
+          />
 
           {/* 2. Dynamic Course Title */}
           <h3

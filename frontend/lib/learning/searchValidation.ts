@@ -187,6 +187,9 @@ export function getLevelStyle(level: string): string {
   return "text-purple-700 bg-purple-50 border-purple-200/90 dark:text-[#C084FC] dark:bg-purple-950/60 dark:border-purple-800/60 font-bold shadow-xs";
 }
 
+const YOUTUBE_VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+const PLAYLIST_PREFIX_RE = /^(PL|UU|FL|RD|OLAK5uy_)/;
+
 export function extractPlaylistId(url: string): string | null {
   if (!url) return null;
   const listMatch = url.match(/[?&]list=([^&]+)/);
@@ -197,5 +200,67 @@ export function extractPlaylistId(url: string): string | null {
   if (shortMatch) return shortMatch[1];
   const embedMatch = url.match(/\/embed\/([^?&]+)/);
   if (embedMatch) return embedMatch[1];
+  return null;
+}
+
+/**
+ * Extracts a strict 11-character YouTube video ID from a URL or raw ID.
+ * Returns null for YouTube playlist IDs (PL..., UU..., FL..., RD..., OLAK5uy_...).
+ */
+export function extractVideoId(urlOrId: string): string | null {
+  if (!urlOrId) return null;
+  const clean = urlOrId.trim();
+  const vMatch = clean.match(/[?&]v=([a-zA-Z0-9_-]{11})(?:[&#]|$)/);
+  if (vMatch) return vMatch[1];
+  const shortMatch = clean.match(/youtu\.be\/([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/);
+  if (shortMatch) return shortMatch[1];
+  const embedMatch = clean.match(/\/embed\/([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/);
+  if (embedMatch) return embedMatch[1];
+  if (YOUTUBE_VIDEO_ID_RE.test(clean) && !PLAYLIST_PREFIX_RE.test(clean)) {
+    return clean;
+  }
+  return null;
+}
+
+/**
+ * Guards against empty URLs, YouTube's placeholder image, /vi/PL... playlist 404s,
+ * and the legacy rfscVS0vtbw Python placeholder applied to unrelated playlists.
+ */
+export function isUsablePlaylistThumbnail(
+  thumb: string | null | undefined,
+  canonicalId?: string | null
+): boolean {
+  if (!thumb) return false;
+  const clean = thumb.trim();
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  if (lower.includes("no_thumbnail")) return false;
+  if (/\/vi\/(PL|UU|FL|RD|OLAK5uy_)/.test(clean)) return false;
+  if (canonicalId && lower.includes("rfscvs0vtbw") && canonicalId !== "rfscVS0vtbw") {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Resolves the primary or single-video fallback thumbnail URL for a playlist/video card.
+ * Never constructs /vi/<playlistId>/ URLs because i.ytimg.com only serves 11-char video IDs.
+ */
+export function resolvePlaylistThumbnailUrl(
+  pl: { id?: string; playlist_id?: string; playlist_url?: string; thumbnail?: string | null },
+  useVideoFallback = false
+): string | null {
+  const videoId =
+    extractVideoId(pl.playlist_url || "") ||
+    extractVideoId(pl.id || "") ||
+    extractVideoId(pl.playlist_id || "");
+  const canonicalId = videoId || extractPlaylistId(pl.playlist_url || "") || pl.id || pl.playlist_id || null;
+
+  if (!useVideoFallback && isUsablePlaylistThumbnail(pl.thumbnail, canonicalId)) {
+    return pl.thumbnail!.trim();
+  }
+  if (videoId) {
+    return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+  }
   return null;
 }

@@ -22,6 +22,7 @@ export interface YTPlayerOptions {
   events?: {
     onReady?: (event: { target: YTPlayer }) => void;
     onStateChange?: (event: { data: number; target: YTPlayer }) => void;
+    onError?: (event: { data: number; target: YTPlayer }) => void;
   };
 }
 
@@ -53,6 +54,7 @@ declare global {
     _ytApiLoading: boolean;
     _ytApiReady: boolean;
     _ytReadyCallbacks: Array<() => void>;
+    _ytErrorCallbacks: Array<() => void>;
   }
 }
 
@@ -64,35 +66,62 @@ export const YT_BUFFERING = 3;
 
 /**
  * Global singleton loader for the YouTube IFrame API.
- * Ensures the <script> tag is injected only once and multiple hook mounts are queued safely.
+ * Ensures the <script> tag is injected only once, queues multiple hook mounts
+ * safely, and surfaces script load failures instead of silently stalling.
  */
-export function loadYTApi(onReady: () => void): void {
+export function loadYTApi(onReady: () => void, onError?: () => void): void {
   if (typeof window === "undefined") return;
 
-  // Already fully loaded
-  if (window._ytApiReady && window.YT?.Player) {
+  // Already fully loaded (even if initialized outside _ytApiReady flag)
+  if (window.YT?.Player) {
+    window._ytApiReady = true;
     onReady();
     return;
   }
 
-  // Queue the callback
+  // Queue ready & error callbacks
   if (!window._ytReadyCallbacks) window._ytReadyCallbacks = [];
   window._ytReadyCallbacks.push(onReady);
 
-  // Patch onYouTubeIframeAPIReady so multiple hooks are safe
-  if (!window.onYouTubeIframeAPIReady) {
+  if (onError) {
+    if (!window._ytErrorCallbacks) window._ytErrorCallbacks = [];
+    window._ytErrorCallbacks.push(onError);
+  }
+
+  // Patch global callback safely across multiple consumers
+  const prevReady = window.onYouTubeIframeAPIReady;
+  if (!window.onYouTubeIframeAPIReady || !window._ytApiLoading) {
     window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === "function" && prevReady !== window.onYouTubeIframeAPIReady) {
+        try {
+          prevReady();
+        } catch {}
+      }
       window._ytApiReady = true;
-      (window._ytReadyCallbacks ?? []).forEach((cb) => cb());
+      window._ytApiLoading = false;
+      const callbacks = window._ytReadyCallbacks ?? [];
       window._ytReadyCallbacks = [];
+      window._ytErrorCallbacks = [];
+      callbacks.forEach((cb) => cb());
     };
   }
 
-  // Only inject script once
+  // Only inject script once per active attempt
   if (!window._ytApiLoading) {
     window._ytApiLoading = true;
     const tag = document.createElement("script");
     tag.src = "https://www.youtube.com/iframe_api";
+    tag.async = true;
+    tag.onerror = () => {
+      window._ytApiLoading = false;
+      try {
+        tag.remove();
+      } catch {}
+      const errCallbacks = window._ytErrorCallbacks ?? [];
+      window._ytReadyCallbacks = [];
+      window._ytErrorCallbacks = [];
+      errCallbacks.forEach((cb) => cb());
+    };
     document.head.appendChild(tag);
   }
 }

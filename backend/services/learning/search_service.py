@@ -13,13 +13,19 @@ import os
 import csv
 import re
 import time
+import asyncio
 import httpx
 import logging
 from typing import Optional
 from fastapi import HTTPException
 
 from backend.config import YOUTUBE_API_KEY
-from backend.services.cache_service import get_cached_youtube_search, cache_youtube_search
+from backend.services.cache_service import (
+    get_cached_youtube_search,
+    cache_youtube_search,
+    get_json,
+    set_json,
+)
 from backend.services.observability import record_youtube_call, record_learning_search
 from backend.services.learning.content_guard import (
     _extract_youtube_ids,
@@ -287,7 +293,11 @@ def _parse_csv(abs_path: str) -> list[dict]:
                         lang_val = raw_lang.strip()
 
                     vid_for_thumb = ids.get("video_id")
-                    thumb_url = f"https://img.youtube.com/vi/{vid_for_thumb}/hqdefault.jpg" if vid_for_thumb else "https://img.youtube.com/vi/rfscVS0vtbw/hqdefault.jpg"
+                    thumb_url = (
+                        f"https://i.ytimg.com/vi/{vid_for_thumb}/mqdefault.jpg"
+                        if vid_for_thumb and re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid_for_thumb)
+                        else ""
+                    )
 
                     results.append({
                         "id":           pl_id,
@@ -350,7 +360,11 @@ def _parse_csv(abs_path: str) -> list[dict]:
                         lang_val = raw_lang.strip()
 
                     vid_for_thumb = ids.get("video_id")
-                    thumb_url = f"https://img.youtube.com/vi/{vid_for_thumb}/hqdefault.jpg" if vid_for_thumb else "https://img.youtube.com/vi/rfscVS0vtbw/hqdefault.jpg"
+                    thumb_url = (
+                        f"https://i.ytimg.com/vi/{vid_for_thumb}/mqdefault.jpg"
+                        if vid_for_thumb and re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid_for_thumb)
+                        else ""
+                    )
 
                     results.append({
                         "id":           pl_id,
@@ -509,11 +523,12 @@ async def _search_youtube(
         pl_url  = f"https://www.youtube.com/playlist?list={pl_id}" if pl_id else f"https://www.youtube.com/watch?v={vid_id}"
         item_id = pl_id if pl_id else vid_id
 
-        thumbnail = (
+        raw_thumb = (
             snippet.get("thumbnails", {}).get("medium", {}).get("url")
             or snippet.get("thumbnails", {}).get("default", {}).get("url")
-            or (f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg" if vid_id else "")
+            or (f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg" if vid_id else "")
         )
+        thumbnail = "" if "no_thumbnail" in raw_thumb.lower() else raw_thumb
         results.append({
             "id":           item_id,
             "title":        snippet.get("title", "Untitled"),
@@ -560,6 +575,139 @@ SCORE_ANY_WORD_MATCH         = 15.0
 SCORE_REPUTABLE_CHANNEL      = 25.0
 SCORE_QUALITY_KEYWORD_TITLE  = 15.0
 SCORE_QUALITY_KEYWORD_DESC   = 5.0
+
+
+_PLAYLIST_ID_PREFIXES = ("PL", "UU", "FL", "RD", "OLAK5uy_")
+_THUMB_CACHE_TTL_SEC = 7 * 86400  # 7 days
+_PLACEHOLDER_YT_VID = "rfscVS0vtbw"
+
+
+def _is_valid_video_id(val: Optional[str]) -> bool:
+    return bool(val and re.fullmatch(r"[a-zA-Z0-9_-]{11}", str(val).strip()))
+
+
+def _is_youtube_playlist_id(val: Optional[str]) -> bool:
+    if not val:
+        return False
+    s = str(val).strip()
+    return s.startswith(_PLAYLIST_ID_PREFIXES) and len(s) >= 13
+
+
+def _needs_thumbnail_repair(item: dict) -> bool:
+    """True when thumbnail is empty, a placeholder/no_thumbnail, or points at a playlist ID."""
+    thumb = str(item.get("thumbnail") or "").strip()
+    if not thumb or "no_thumbnail" in thumb.lower():
+        return True
+    ids = _extract_youtube_ids(item.get("playlist_url", ""), str(item.get("id") or ""))
+    vid_id = ids.get("video_id")
+    pl_id = ids.get("playlist_id") or str(item.get("id") or "")
+    # Repair the legacy hardcoded freeCodeCamp Python fallback when item is not that video
+    if _PLACEHOLDER_YT_VID in thumb and vid_id != _PLACEHOLDER_YT_VID and item.get("id") != _PLACEHOLDER_YT_VID:
+        return True
+    if any(f"/vi/{prefix}" in thumb for prefix in _PLAYLIST_ID_PREFIXES):
+        return True
+    if _is_youtube_playlist_id(pl_id) and f"/vi/{pl_id}" in thumb:
+        return True
+    return False
+
+
+async def _fetch_oembed_playlist_thumb(client: httpx.AsyncClient, playlist_id: str) -> str:
+    """Keyless YouTube oEmbed fallback for resolving a playlist's first-video thumbnail."""
+    try:
+        resp = await client.get(
+            "https://www.youtube.com/oembed",
+            params={"url": f"https://www.youtube.com/playlist?list={playlist_id}", "format": "json"},
+        )
+        if resp.is_success:
+            url = str(resp.json().get("thumbnail_url") or "").strip()
+            if url and "no_thumbnail" not in url.lower():
+                return url
+    except Exception:
+        pass
+    return ""
+
+
+async def resolve_playlist_thumbnails(items: list[dict]) -> None:
+    """
+    Populate accurate YouTube thumbnails in-place for playlists missing thumbnails
+    or carrying stale placeholders (using Redis cache + single batched playlists API call
+    + keyless oEmbed fallback).
+    """
+    if not items:
+        return
+
+    need_playlist_fetch: dict[str, list[dict]] = {}
+    for item in items:
+        if not isinstance(item, dict) or not _needs_thumbnail_repair(item):
+            continue
+        ids = _extract_youtube_ids(item.get("playlist_url", ""), str(item.get("id") or item.get("playlist_id") or ""))
+        vid_id = ids.get("video_id")
+        if _is_valid_video_id(vid_id):
+            item["thumbnail"] = f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg"
+            continue
+
+        # Avoid keeping a stale wrong thumbnail if resolution fails
+        item["thumbnail"] = ""
+        pid = (ids.get("playlist_id") or "").strip()
+        if _is_youtube_playlist_id(pid):
+            need_playlist_fetch.setdefault(pid, []).append(item)
+
+    if not need_playlist_fetch:
+        return
+
+    missing_pids: list[str] = []
+    for pid, targets in need_playlist_fetch.items():
+        cached = get_json(f"learning:thumb:v1:{pid}")
+        if isinstance(cached, dict) and cached.get("url"):
+            url = str(cached["url"])
+            for item in targets:
+                item["thumbnail"] = url
+        else:
+            missing_pids.append(pid)
+
+    if not missing_pids:
+        return
+
+    resolved_map: dict[str, str] = {}
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        # 1. Batch YouTube Data API v3 playlists?part=snippet (1 quota unit per 50 IDs)
+        if YOUTUBE_API_KEY:
+            for idx in range(0, len(missing_pids), 50):
+                batch = missing_pids[idx: idx + 50]
+                try:
+                    resp = await client.get(
+                        "https://www.googleapis.com/youtube/v3/playlists",
+                        params={"part": "snippet", "id": ",".join(batch), "key": YOUTUBE_API_KEY},
+                    )
+                    if resp.is_success:
+                        for entry in resp.json().get("items", []):
+                            pid = entry.get("id", "")
+                            thumbs = entry.get("snippet", {}).get("thumbnails", {})
+                            thumb_url = (
+                                thumbs.get("medium", {}).get("url")
+                                or thumbs.get("high", {}).get("url")
+                                or thumbs.get("default", {}).get("url")
+                                or ""
+                            )
+                            if pid and thumb_url and "no_thumbnail" not in thumb_url.lower():
+                                resolved_map[pid] = thumb_url
+                except Exception as exc:
+                    logger.warning(f"Batch playlist thumbnail fetch failed: {type(exc).__name__}")
+
+        # 2. Keyless oEmbed fallback for any playlists not resolved via Data API
+        unresolved = [pid for pid in missing_pids if pid not in resolved_map]
+        if unresolved:
+            oembed_urls = await asyncio.gather(
+                *[_fetch_oembed_playlist_thumb(client, pid) for pid in unresolved]
+            )
+            for pid, url in zip(unresolved, oembed_urls):
+                if url:
+                    resolved_map[pid] = url
+
+    for pid, thumb_url in resolved_map.items():
+        set_json(f"learning:thumb:v1:{pid}", {"url": thumb_url}, ttl_seconds=_THUMB_CACHE_TTL_SEC)
+        for item in need_playlist_fetch.get(pid, []):
+            item["thumbnail"] = thumb_url
 
 
 def _score_and_rank_playlists(results: list[dict], query: str, level: str = "all", language: str = "english") -> list[dict]:
@@ -727,6 +875,8 @@ async def search_learning_content(
             top_10 = ranked[:limit]
             if top_10:
                 cache_youtube_search(sanitised, effective_lang, top_10)
+
+    await resolve_playlist_thumbnails(top_10)
 
     elapsed_ms = round((time.time() - search_start) * 1000, 2)
     record_learning_search(source=source_used, language=effective_lang, cache_hit=cache_hit, latency_ms=elapsed_ms)

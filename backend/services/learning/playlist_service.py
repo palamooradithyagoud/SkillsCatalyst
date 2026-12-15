@@ -28,7 +28,11 @@ from backend.services.learning.content_guard import (
     _extract_youtube_ids,
     _extract_playlist_id,
 )
-from backend.services.learning.search_service import _parse_csv
+from backend.services.learning.search_service import (
+    _parse_csv,
+    _needs_thumbnail_repair,
+    resolve_playlist_thumbnails,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +302,17 @@ async def save_playlist(
                         },
                     )
 
+        resolved_thumb = req.thumbnail or ""
+        temp_thumb_item = {
+            "id": clean_pid,
+            "playlist_id": clean_pid,
+            "playlist_url": req.playlist_url or f"https://www.youtube.com/playlist?list={clean_pid}",
+            "thumbnail": resolved_thumb,
+        }
+        if _needs_thumbnail_repair(temp_thumb_item):
+            await resolve_playlist_thumbnails([temp_thumb_item])
+            resolved_thumb = temp_thumb_item.get("thumbnail") or ""
+
         res_data = None
         if _is_uuid(user_id):
             data = {
@@ -309,7 +324,7 @@ async def save_playlist(
                 "video_count":  video_count or "?",
                 "duration":     req.duration or "?",
                 "playlist_url": req.playlist_url or f"https://www.youtube.com/playlist?list={clean_pid}",
-                "thumbnail":    req.thumbnail or "",
+                "thumbnail":    resolved_thumb,
                 "source":       req.source or "youtube",
                 "skill_query":  req.skill_query or "",
                 "user_id":      user_id,
@@ -357,7 +372,7 @@ async def save_playlist(
                 "video_count": video_count or "?",
                 "duration": req.duration or "?",
                 "playlist_url": req.playlist_url or f"https://www.youtube.com/playlist?list={clean_pid}",
-                "thumbnail": req.thumbnail or "",
+                "thumbnail": resolved_thumb,
                 "source": req.source or "youtube",
                 "skill_query": req.skill_query or "",
                 "completed": False,
@@ -592,6 +607,9 @@ async def get_saved_playlists(user_id: str, sb=None) -> dict:
                         p["total_videos"] = int(m.group()) if m else None
                         p["progress_pct"] = None
                         p["last_watched_at"] = None
+
+        # Repair missing or legacy placeholder thumbnails before returning saved courses
+        await resolve_playlist_thumbnails(remapped)
 
         return {"saved": remapped, "count": len(remapped)}
     except Exception as e:

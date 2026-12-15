@@ -32,6 +32,7 @@ import { SearchResults } from "@/components/learning/SearchResults";
 import { FullPlayerView } from "@/components/learning/FullPlayerView";
 import { PopularSkillPills } from "@/components/learning/PopularSkillPills";
 import { LearningSkillsBanner } from "@/components/learning/LearningSkillsBanner";
+import { CourseThumbnail } from "@/components/learning/CourseThumbnail";
 import SmoothReveal from "@/components/landing/SmoothReveal";
 import { useLearningSearch } from "@/hooks/useLearningSearch";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -524,18 +525,15 @@ export default function LearningPage() {
                       className="h-full p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/70 dark:bg-[#121318] border border-slate-200/80 dark:border-[#24271F] flex flex-col justify-between gap-2 sm:gap-3 hover:border-slate-300 dark:hover:border-neutral-600 transition-colors group"
                     >
                       <div className="space-y-1.5 sm:space-y-2">
-                        {pl.thumbnail && (
-                          <div className="relative aspect-video rounded-lg sm:rounded-xl overflow-hidden bg-black/40">
-                            <img
-                              src={pl.thumbnail}
-                              alt={pl.title}
-                              className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-                            />
-                            <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] sm:text-[10px] font-bold text-white">
-                              {pl.video_count || 0} Videos
-                            </div>
-                          </div>
-                        )}
+                        <CourseThumbnail
+                          id={pl.id}
+                          playlist_id={(pl as any).playlist_id}
+                          playlist_url={pl.playlist_url}
+                          thumbnail={pl.thumbnail}
+                          title={pl.title}
+                          channel={pl.channel}
+                          badgeText={`${pl.video_count || 0} Videos`}
+                        />
 
                         <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white line-clamp-2 leading-tight sm:leading-snug group-hover:text-black dark:group-hover:text-[#D5FF38] transition-colors">
                           {pl.title}

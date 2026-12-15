@@ -8,8 +8,7 @@
  *  - Corrects autoplay zero-reset via hasResumedRef check on first PLAYING/BUFFERING
  *  - Anti-cheat cumulative watchTime computation via useVideoProgress
  *  - Immediate LocalStorage write & remote sync on PAUSED, lesson change, and unmount
- *  - Fires onComplete when threshold met
- *  - Fires onProgressUpdate every 250 ms (for live progress bar)
+ *  - Fires onComplete when threshold met, and surfaces onReady / onFallback / onPlaybackError
  */
 
 "use client";
@@ -40,7 +39,15 @@ export interface UseYouTubePlayerOptions {
   onProgressUpdate?: (pct: number) => void;
   /** Called once when threshold is genuinely watched */
   onComplete?: (watchedSeconds: number) => void;
+  /** Called once YT IFrame player is mounted and ready */
+  onReady?: () => void;
+  /** Called if the YT JS IFrame API script is blocked or times out so UI can fall back to plain embed iframe */
+  onFallback?: () => void;
+  /** Called if YouTube rejects embedding/playback for this video ID */
+  onPlaybackError?: (code: number) => void;
 }
+
+const YT_API_FALLBACK_TIMEOUT_MS = 6000;
 
 export function useYouTubePlayer({
   containerId,
@@ -50,6 +57,9 @@ export function useYouTubePlayer({
   playlistId,
   onProgressUpdate,
   onComplete,
+  onReady,
+  onFallback,
+  onPlaybackError,
 }: UseYouTubePlayerOptions): void {
   const playerRef = useRef<YTPlayer | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -97,6 +107,15 @@ export function useYouTubePlayer({
   const flushRef = useRef(flush);
   useEffect(() => { flushRef.current = flush; }, [flush]);
 
+  const onReadyRef = useRef(onReady);
+  useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
+
+  const onFallbackRef = useRef(onFallback);
+  useEffect(() => { onFallbackRef.current = onFallback; }, [onFallback]);
+
+  const onPlaybackErrorRef = useRef(onPlaybackError);
+  useEffect(() => { onPlaybackErrorRef.current = onPlaybackError; }, [onPlaybackError]);
+
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
@@ -115,13 +134,51 @@ export function useYouTubePlayer({
         if (typeof cur === "number" && !isNaN(cur)) {
           tickRef.current(cur, dur || 0);
         }
-      } catch (_) {}
+      } catch {}
     }, 500);
   }, []);
 
   useEffect(() => {
     let isMounted = true;
+    let readyFired = false;
     hasResumedRef.current = false;
+
+    const markReady = () => {
+      if (!isMounted || readyFired) return;
+      readyFired = true;
+      clearTimeout(fallbackTimer);
+      clearTimeout(iframeReadyCheckTimer);
+      onReadyRef.current?.();
+    };
+
+    const triggerFallback = () => {
+      if (!isMounted || readyFired) return;
+      readyFired = true;
+      clearTimeout(fallbackTimer);
+      clearTimeout(iframeReadyCheckTimer);
+      onFallbackRef.current?.();
+    };
+
+    // Once the YouTube iframe element exists, clear the loading spinner promptly so it never dims playback
+    const iframeReadyCheckTimer = setTimeout(() => {
+      if (!isMounted || readyFired) return;
+      const el = document.getElementById(containerId);
+      const iframe =
+        el?.tagName === "IFRAME" ? el : (el?.querySelector?.("iframe") as HTMLIFrameElement | null);
+      if (iframe) {
+        markReady();
+      }
+    }, 1200);
+
+    const fallbackTimer = setTimeout(() => {
+      const el = document.getElementById(containerId);
+      const hasIframe = el?.tagName === "IFRAME" || Boolean(el?.querySelector?.("iframe"));
+      if (hasIframe) {
+        markReady();
+      } else if (!readyFired) {
+        triggerFallback();
+      }
+    }, YT_API_FALLBACK_TIMEOUT_MS);
 
     const initPlayer = () => {
       if (!isMounted) return;
@@ -135,35 +192,51 @@ export function useYouTubePlayer({
       const startSeconds = Math.max(0, Math.floor(startSecondsRef.current));
 
       try {
+        const playerVars: Record<string, string | number> = {
+          autoplay: 1,
+          rel: 0,
+          modestbranding: 1,
+          enablejsapi: 1,
+          playsinline: 1,
+          start: startSeconds,
+        };
+        if (typeof window !== "undefined" && window.location?.origin) {
+          playerVars.origin = window.location.origin;
+        }
+
         playerRef.current = new window.YT.Player(containerId, {
           videoId: safeVideoId,
           width: "100%",
           height: "100%",
-          playerVars: {
-            autoplay: 1,
-            rel: 0,
-            modestbranding: 1,
-            enablejsapi: 1,
-            start: startSeconds,
-          },
+          playerVars,
           events: {
             onReady: ({ target }) => {
               if (!isMounted) return;
+              markReady();
               // Seek to resume position once player is ready
               if (startSeconds > 0) {
                 try {
                   target.seekTo(startSeconds, true);
-                } catch (_) {}
+                } catch {}
               }
+            },
+            onError: ({ data }) => {
+              if (!isMounted) return;
+              readyFired = true;
+              clearTimeout(fallbackTimer);
+              clearTimeout(iframeReadyCheckTimer);
+              onPlaybackErrorRef.current?.(data);
             },
             onStateChange: ({ data, target }) => {
               if (!isMounted) return;
+              // Always dismiss loading state as soon as YT reports any playback state
+              markReady();
 
               const player = playerRef.current || target;
               let currentTime = 0;
               try {
                 currentTime = player?.getCurrentTime ? player.getCurrentTime() : 0;
-              } catch (_) {}
+              } catch {}
 
               // YouTube autoplay zero-reset correction on first PLAYING or BUFFERING
               if (
@@ -173,7 +246,7 @@ export function useYouTubePlayer({
                 if (startSeconds > 1 && currentTime < 1) {
                   try {
                     player.seekTo(startSeconds, true);
-                  } catch (_) {}
+                  } catch {}
                 }
                 hasResumedRef.current = true;
               }
@@ -195,13 +268,16 @@ export function useYouTubePlayer({
         });
       } catch (err) {
         console.warn("YouTube player init error:", err);
+        triggerFallback();
       }
     };
 
-    loadYTApi(initPlayer);
+    loadYTApi(initPlayer, triggerFallback);
 
     return () => {
       isMounted = false;
+      clearTimeout(fallbackTimer);
+      clearTimeout(iframeReadyCheckTimer);
       stopPolling();
       if (playerRef.current) {
         try {
@@ -210,7 +286,7 @@ export function useYouTubePlayer({
             flushRef.current(cur);
           }
           playerRef.current.destroy();
-        } catch (_) {}
+        } catch {}
         playerRef.current = null;
       }
     };

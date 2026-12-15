@@ -33,7 +33,7 @@ const connectSrcList = [
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${!isProd ? " 'unsafe-eval'" : ""} https://www.gstatic.com https://accounts.google.com https://*.mux.com`,
+  `script-src 'self' 'unsafe-inline'${!isProd ? " 'unsafe-eval'" : ""} https://www.gstatic.com https://accounts.google.com https://*.mux.com https://www.youtube.com https://www.youtube-nocookie.com https://s.ytimg.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
