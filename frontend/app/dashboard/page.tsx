@@ -345,9 +345,8 @@ export default function DashboardPage() {
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#3A3C46] dark:text-[#4A4D58] leading-[1.2]">
             Built for students.
           </h2>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#3A3C46] dark:text-[#4A4D58] leading-[1.2] flex items-center gap-1.5 mt-0.5">
-            <span>Made for their dreams</span>
-            <span className="text-xl sm:text-2xl leading-none">💖</span>
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#3A3C46] dark:text-[#4A4D58] leading-[1.2] mt-0.5">
+            Made for their dreams
           </h2>
         </div>
 

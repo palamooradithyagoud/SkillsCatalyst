@@ -60,5 +60,9 @@ describe("Dashboard Removed Widgets Regression", () => {
       !src.includes('showOnly="trending-skills"') && !src.includes("<MetricCards"),
       "Dashboard must omit hardcoded Trending Skills widget"
     );
+    assert.ok(
+      !src.includes("💖"),
+      "Dashboard footer must not render the heart emoji"
+    );
   });
 });
