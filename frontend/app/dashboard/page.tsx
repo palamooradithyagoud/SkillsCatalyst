@@ -7,6 +7,7 @@ import { TechNewsStories } from "@/components/tech-news/TechNewsStories";
 import RecommendedFriendsStrip from "@/components/social/RecommendedFriendsStrip";
 import StreakCoinsXpStrip from "@/components/dashboard/StreakCoinsXpStrip";
 import FeaturedCoursesStrip from "@/components/dashboard/FeaturedCoursesStrip";
+import AiCatalystBanner from "@/components/dashboard/AiCatalystBanner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchDashboardData, getCachedDailyTotalXp, getLocalCalendarDateStr, syncDailyLoginStreak } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -334,6 +335,11 @@ export default function DashboardPage() {
       {/* ── Gradient-Banner Courses Strip Below Main Grid ── */}
       <motion.div variants={itemVariants} className="w-full pt-1">
         <FeaturedCoursesStrip />
+      </motion.div>
+
+      {/* ── Horizontal Acid Lime Spotlight Card Below Courses ── */}
+      <motion.div variants={itemVariants} className="w-full">
+        <AiCatalystBanner />
       </motion.div>
 
       {/* ── Downside Brand Signature (Techsnap-Style Mobile Footer) ── */}

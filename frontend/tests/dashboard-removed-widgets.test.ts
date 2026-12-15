@@ -64,5 +64,36 @@ describe("Dashboard Removed Widgets Regression", () => {
       !src.includes("💖"),
       "Dashboard footer must not render the heart emoji"
     );
+    assert.ok(src.includes("<AiCatalystBanner"), "Dashboard must render AiCatalystBanner below FeaturedCoursesStrip");
+
+    const coursesIdx = src.indexOf("<FeaturedCoursesStrip");
+    const aiBannerIdx = src.indexOf("<AiCatalystBanner");
+    assert.ok(coursesIdx !== -1 && aiBannerIdx > coursesIdx, "AiCatalystBanner must render below FeaturedCoursesStrip");
+
+    const aiBannerPath = path.resolve(__dirname, "../components/dashboard/AiCatalystBanner.tsx");
+    assert.ok(fs.existsSync(aiBannerPath), "AiCatalystBanner component must exist");
+    const aiBannerSrc = fs.readFileSync(aiBannerPath, "utf-8");
+    const butterflyPath = path.resolve(__dirname, "../components/dashboard/DreamcoreButterfly.tsx");
+    assert.ok(fs.existsSync(butterflyPath), "DreamcoreButterfly component must exist");
+    const butterflySrc = fs.readFileSync(butterflyPath, "utf-8");
+    assert.ok(
+      aiBannerSrc.includes("linear-gradient(90deg") &&
+        aiBannerSrc.includes("#1B1C20") &&
+        aiBannerSrc.includes("<DreamcoreButterfly") &&
+        aiBannerSrc.includes("PRICING_PLANS_CONFIG") &&
+        aiBannerSrc.includes('href="/pro"') &&
+        !aiBannerSrc.includes("AI Catalyst") &&
+        !aiBannerSrc.includes("Ask AI Catalyst") &&
+        !aiBannerSrc.includes("border-[#"),
+      "AiCatalystBanner must render the dark charcoal to Acid Lime gradient, DreamcoreButterfly, and Pro 70% OFF discount link without AI Catalyst text or border stroke"
+    );
+    assert.ok(
+      butterflySrc.includes("rgb(232, 180, 240)") &&
+        butterflySrc.includes("rgb(184, 232, 252)") &&
+        butterflySrc.includes("pointermove") &&
+        butterflySrc.includes("pointerleave") &&
+        aiBannerSrc.includes("containerRef={cardRef}"),
+      "DreamcoreButterfly must preserve its Morpho palette and scope cursor movement strictly to the banner card container"
+    );
   });
 });
