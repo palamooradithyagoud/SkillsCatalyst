@@ -71,7 +71,7 @@ export default function LandingHeroStage({
   return (
     <div
       data-testid="landing-hero-ShowcaseStage"
-      className="scHeroPhoneStage relative w-full max-w-[1160px] mx-auto flex items-end justify-center pt-5 sm:pt-8 pb-4 sm:pb-6 select-none"
+      className="scHeroPhoneStage relative w-full max-w-[1160px] mx-auto flex items-end justify-center pt-10 sm:pt-14 lg:pt-16 pb-4 sm:pb-6 select-none"
     >
       {/* ── Frosted Glass Containment Frame Behind Phone ── */}
       <div
@@ -102,7 +102,7 @@ export default function LandingHeroStage({
               ? undefined
               : { ...GPU_LAYER_STYLE, z: 0, x: leftCardsScrollX, y: cardsScrollY }
           }
-          className="absolute -top-[4%] sm:top-[2%] -left-[60px] sm:-left-[184px] md:-left-[220px] lg:-left-[244px] z-10 pointer-events-auto"
+          className="absolute top-0 sm:top-[5%] -left-[60px] sm:-left-[184px] md:-left-[220px] lg:-left-[244px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={
@@ -250,7 +250,7 @@ export default function LandingHeroStage({
               ? undefined
               : { ...GPU_LAYER_STYLE, z: 0, y: phoneParallaxY }
           }
-          className="relative z-20 w-full -mt-7 sm:-mt-11 lg:-mt-14"
+          className="relative z-20 w-full -mt-2 sm:-mt-3 lg:-mt-4"
         >
           <motion.div
             data-testid="hero-phone-mockup"
@@ -265,7 +265,7 @@ export default function LandingHeroStage({
             className="scHeroPhoneFrame relative w-full rounded-t-[36px] sm:rounded-t-[44px] lg:rounded-t-[48px] p-[6px] sm:p-[8px] pb-0 overflow-hidden"
           >
             {/* Inner OLED Bezel */}
-            <div className="relative w-full h-[clamp(325px,46vh,375px)] sm:h-[clamp(375px,55vh,520px)] rounded-t-[30px] sm:rounded-t-[37px] lg:rounded-t-[40px] bg-[#000000] overflow-hidden">
+            <div className="relative w-full h-[clamp(275px,40vh,340px)] sm:h-[clamp(285px,44vh,460px)] rounded-t-[30px] sm:rounded-t-[37px] lg:rounded-t-[40px] bg-[#000000] overflow-hidden">
               {/* Top Dynamic Island Pill */}
               <div className="pointer-events-none absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center px-3.5 sm:px-4 py-1 rounded-full bg-[#090B07] border border-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.85)]">
                 <span className="text-[8.5px] sm:text-[9.5px] font-bold tracking-[0.06em] text-white/95 whitespace-nowrap">
@@ -304,7 +304,7 @@ export default function LandingHeroStage({
               ? undefined
               : { ...GPU_LAYER_STYLE, z: 0, x: rightCardsScrollX, y: cardsScrollY }
           }
-          className="hidden sm:block absolute -top-[2%] md:-top-[2%] -right-[136px] md:-right-[168px] lg:-right-[190px] z-10 pointer-events-auto"
+          className="hidden sm:block absolute top-[2%] md:top-[2%] -right-[136px] md:-right-[168px] lg:-right-[190px] z-10 pointer-events-auto"
         >
           <motion.div
             initial={

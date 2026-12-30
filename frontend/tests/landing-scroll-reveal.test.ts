@@ -18,6 +18,10 @@ import {
   COMPANY_TECH_STORIES_FALLBACK,
   mergeLiveCompanyChannels,
 } from "@/components/landing/TechStoriesShowcaseSection";
+import {
+  computeInertialStep,
+  normalizeWheelDelta,
+} from "@/components/landing/DesktopInertialScroll";
 
 const FRONTEND_DIR = process.cwd();
 
@@ -377,5 +381,32 @@ describe("Landing page smooth scroll reveal system", () => {
 
     const mobileDashAsset = path.join(FRONTEND_DIR, "public", "images", "landing", "mobile-dashboard-hero.jpg");
     assert.ok(fs.existsSync(mobileDashAsset), `Missing mobile dashboard hero image on disk: ${mobileDashAsset}`);
+  });
+
+  it("provides desktop-only inertial smooth wheel scrolling wired into SkillsCatalystLanding", () => {
+    const landingSrc = readLandingFile("components/landing/SkillsCatalystLanding.tsx");
+    const scrollSrc = readLandingFile("components/landing/DesktopInertialScroll.tsx");
+
+    assert.ok(
+      landingSrc.includes("<DesktopInertialScroll"),
+      "SkillsCatalystLanding must mount DesktopInertialScroll"
+    );
+    assert.ok(
+      scrollSrc.includes("min-width: 1024px") &&
+        scrollSrc.includes("any-pointer: fine") &&
+        scrollSrc.includes("prefers-reduced-motion: reduce"),
+      "DesktopInertialScroll must only activate on desktop fine pointers and respect reduced motion"
+    );
+
+    assert.strictEqual(normalizeWheelDelta(100, 0, 900), 100);
+    assert.strictEqual(normalizeWheelDelta(3, 1, 900), 108);
+    assert.strictEqual(normalizeWheelDelta(1, 2, 1000), 850);
+
+    const step = computeInertialStep(0, 500, 1 / 60);
+    assert.ok(step.nextY > 0 && step.nextY < 500 && !step.settled);
+
+    const settled = computeInertialStep(499.9, 500, 1 / 60);
+    assert.strictEqual(settled.nextY, 500);
+    assert.strictEqual(settled.settled, true);
   });
 });

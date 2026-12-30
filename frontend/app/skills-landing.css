@@ -164,86 +164,206 @@
 .scDesktopNav {
   pointer-events: auto;
   position: relative;
-  width: 100%;
-  max-width: 100%;
-  height: 84px;
-  background-color: transparent !important;
-  background: transparent !important;
-  border: none !important;
-  border-bottom: none !important;
-  border-radius: 0 !important;
-  padding: 0 40px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-sizing: border-box !important;
-  overflow: visible !important;
-  transform: translate3d(0, 0, 0);
+  width: min(1240px, calc(100% - 20px));
+  height: 52px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr);
+  align-items: center;
+  margin: 0 auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  box-sizing: border-box;
+  overflow: visible;
+  transform: translate3d(0, 10px, 0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  will-change: transform, opacity, background-color;
-  transition: max-width 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-              width 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-              height 0.48s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-              padding 0.48s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.42s ease,
-              border-radius 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.35s ease,
-              box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Scrolled state: Odette 980x62 Pill (Width: 980px, Height: 62px, Radius: 9999px, Offset: translateY(16px), Padding: 0 7px 0 26px, Fill: #121212, Blur: 10px, Border: 1px rgba(255,255,255,0.12), Shadow: 0 10px 30px rgba(0,0,0,0.5)) */
-.scDesktopNav.scDesktopNavScrolled {
-  width: calc(100% - 32px) !important;
-  max-width: 980px !important;
-  height: 62px !important;
-  transform: translate3d(0, 16px, 0) !important;
-  padding: 0 7px 0 26px !important;
-  background-color: rgba(18, 18, 18, 0.94) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
-  border-radius: 9999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
-}
-
-/* Flat dark charcoal navbar state (no backdrop glass, no drop-shadow glow) */
-.scDesktopNav.scDesktopNavFlatCharcoal {
-  width: 100% !important;
-  max-width: 100% !important;
-  height: 76px !important;
-  transform: none !important;
-  padding: 0 40px !important;
-  background-color: #121418 !important;
-  background: #121418 !important;
-  border-radius: 0 !important;
-  border-bottom: 1px solid #262A33 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-@media (max-width: 860px) {
+@media (min-width: 480px) {
   .scDesktopNav {
-    padding: 0 20px !important;
-    height: 72px !important;
-    border: none !important;
-    border-bottom: none !important;
+    width: min(1240px, calc(100% - 32px));
+    grid-template-columns: minmax(0, 1fr) 186px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .scDesktopNav {
+    width: min(1240px, calc(100% - 48px));
+    height: 58px;
+    grid-template-columns: minmax(0, 1fr) 224px minmax(0, 1fr);
+    transform: translate3d(0, 12px, 0);
   }
 
-  .scDesktopNav.scDesktopNavScrolled {
-    width: calc(100% - 24px) !important;
-    max-width: 100% !important;
-    height: 58px !important;
-    transform: translateY(12px) !important;
-    padding: 0 6px 0 16px !important;
-    border-radius: 9999px !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  .scDesktopNav.scDesktopNavHeroConnected {
+    width: min(1160px, calc(100% - 108px));
+    transform: translate3d(0, 12px, 0);
   }
+}
+
+@media (min-width: 1060px) {
+  .scDesktopNav {
+    grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr);
+  }
+
+  .scDesktopNav.scDesktopNavHeroConnected {
+    width: min(1160px, calc(100% - 176px));
+  }
+}
+
+.scDesktopNav.scDesktopNavScrolled {
+  transform: translate3d(0, 8px, 0);
+}
+
+@media (min-width: 960px) {
+  .scDesktopNav.scDesktopNavScrolled {
+    transform: translate3d(0, 10px, 0);
+  }
+
+  .scDesktopNav.scDesktopNavHeroConnected.scDesktopNavScrolled {
+    transform: translate3d(0, 10px, 0);
+  }
+}
+
+/* Flat dark charcoal variant (zero drop-shadow glow / glass blur) */
+.scDesktopNav.scDesktopNavFlatCharcoal {
+  transform: translate3d(0, 10px, 0);
+}
+
+/* ── Sculpted SVG Silhouette & Detailing (Image 2 Reference) ── */
+.scSculptedSvgWrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  overflow: visible;
+  z-index: 1;
+}
+
+.scSculptedSvg {
+  position: relative;
+  left: -2px;
+  top: -2px;
+  display: block;
+  overflow: visible;
+}
+
+.scSculptedSvgElevated {
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.22))
+    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.14));
+}
+
+.scSculptedSvgFlat {
+  filter: none;
+}
+
+.scNavCenterCradle {
+  grid-column: 2;
+  align-self: start;
+  height: 67px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  position: relative;
+  z-index: 15;
+}
+
+@media (min-width: 960px) {
+  .scNavCenterCradle {
+    height: 78px;
+  }
+}
+
+/* Recessed Miniature Architectural Doorway / Portal Inside CTA Button */
+.scNestedPortalBay {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+  perspective: 110px;
+}
+
+.scPortalThresholdSlit {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 5px;
+  width: 5px;
+  border-radius: 1.5px;
+  background: linear-gradient(180deg, #ebff8a 0%, #d5ff38 55%, #84b80d 100%);
+  opacity: 0.78;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scPortalDoorLeaf {
+  position: relative;
+  width: 12px;
+  height: 21px;
+  border-radius: 2px 1.5px 1.5px 2px;
+  background: linear-gradient(180deg, #1b2119 0%, #10130f 100%);
+  border: 1px solid rgba(213, 255, 56, 0.75);
+  transform-origin: left center;
+  transform: rotateY(-22deg) translateX(-1px);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 2px;
+}
+
+.scPortalDoorInset {
+  position: absolute;
+  inset: 3px 3px 4px 2.5px;
+  border: 0.75px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.scPortalDoorKnob {
+  width: 2.25px;
+  height: 2.25px;
+  border-radius: 9999px;
+  background-color: #d5ff38;
+  flex-shrink: 0;
+}
+
+.scNestedPortalBtn:hover .scPortalDoorLeaf,
+.scNestedPortalBtn:focus-visible .scPortalDoorLeaf {
+  transform: rotateY(-46deg) translateX(-1.5px);
+  border-color: #d5ff38;
+}
+
+.scNestedPortalBtn:hover .scPortalThresholdSlit,
+.scNestedPortalBtn:focus-visible .scPortalThresholdSlit {
+  opacity: 1;
+  width: 6.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scPortalDoorLeaf,
+  .scPortalThresholdSlit {
+    transition: none;
+  }
+}
+
+.scFeaturesMegaAnchor {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(800px, 95vw);
+  padding-top: 22px;
+  z-index: 200;
+  pointer-events: auto;
+}
+
+.scFeaturesMegaAnchor .scFeaturesMegaMenu {
+  position: relative;
+  top: 0;
+  left: 0;
+  transform: none;
+  width: 100%;
 }
 
 /* ── Uiverse.io Button by KINGFRESS (Zero Glow, Zero Border) ── */
@@ -736,7 +856,7 @@
 /* Dropdown Menu on hover/active */
 .scNavDropdown {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 14px);
   left: 50%;
   transform: translateX(-50%);
   width: 290px;
@@ -751,6 +871,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+}
+
+.scNavDropdown::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  height: 18px;
 }
 
 /* ── Features Rich Mega Menu Dropdown (Dark Charcoal + Acid Lime Hover/Active) ── */
@@ -1155,35 +1284,49 @@
   border-bottom-left-radius: 34px;
 }
 
-/* ── Grand Fullscreen Hero Section (Acid Lime Gradient + Black Showcase) ── */
+/* ── Framed #F5F5EB Outer Margin Container Connected Seamlessly Into NotchNavbar Bezel (Zero Glow) ── */
+.scHeroOuterFrame {
+  width: 100%;
+  background-color: #f5f5eb;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 16px 12px;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .scHeroOuterFrame {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 24px 16px;
+  }
+}
+
+/* ── Grand Framed Hero Section (Olive-Lime Radial Gradient & Dark Showcase Inside Rounded Frame) ── */
 .scDesktopHeroCard {
   position: relative;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100vh - 26px);
+  min-height: calc(100dvh - 26px);
   margin: 0;
-  border-radius: 0;
+  border-radius: 28px;
   border: none;
-  background-color: #000000;
+  background-color: #050505;
   overflow: hidden;
   contain: layout paint style;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding: calc(4.5rem + env(safe-area-inset-top, 0px)) 1.5rem calc(clamp(1.25rem, 3.2vh, 2.5rem) + env(safe-area-inset-bottom, 0px)) 1.5rem;
+  padding: 8.25rem 1.25rem calc(clamp(1.25rem, 3vh, 2.25rem) + env(safe-area-inset-bottom, 0px)) 1.25rem;
   box-shadow: none;
   box-sizing: border-box;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   .scDesktopHeroCard {
-    padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(clamp(1.35rem, 3.4vh, 2.75rem) + env(safe-area-inset-bottom, 0px));
+    border-radius: 34px;
+    padding: 9.25rem 1.5rem calc(clamp(1.35rem, 3.2vh, 2.5rem) + env(safe-area-inset-bottom, 0px)) 1.5rem;
   }
 }
 
-/* Layered Radial Acid Lime & Black Atmospheric Aurora */
+/* Layered Radial Atmospheric Hero Backdrop */
 .scHeroAcidLimeAtmosphere {
   position: absolute;
   inset: 0;
@@ -1194,11 +1337,14 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   background:
-    radial-gradient(36% 36% at 50% 42%, rgba(213, 255, 56, 0.72) 0%, rgba(196, 250, 42, 0.38) 38%, rgba(114, 168, 12, 0.14) 68%, rgba(0, 0, 0, 0) 100%),
-    radial-gradient(46% 38% at 22% 28%, rgba(213, 255, 56, 0.24) 0%, rgba(114, 166, 12, 0.09) 48%, rgba(0, 0, 0, 0) 80%),
-    radial-gradient(46% 38% at 78% 26%, rgba(213, 255, 56, 0.26) 0%, rgba(112, 162, 12, 0.09) 46%, rgba(0, 0, 0, 0) 78%),
-    linear-gradient(122deg, rgba(0, 0, 0, 0) 16%, rgba(213, 255, 56, 0.22) 45%, rgba(232, 255, 118, 0.24) 52%, rgba(0, 0, 0, 0) 76%),
-    linear-gradient(180deg, #000000 0%, #091003 34%, #020301 76%, #000000 100%);
+    radial-gradient(
+      ellipse at 50% 28%,
+      #46551C 0%,
+      #283514 25%,
+      #151B0C 45%,
+      #0A0A0A 72%,
+      #050505 100%
+    );
 }
 
 /* Translucent Glass Panel Behind Center Phone (GPU-only, zero blur thrash) */
@@ -1296,10 +1442,10 @@
   backface-visibility: hidden;
   background: linear-gradient(
     180deg,
-    rgba(0, 0, 0, 0) 0%,
-    rgba(6, 8, 4, 0.72) 34%,
-    rgba(0, 0, 0, 0.96) 68%,
-    #000000 100%
+    rgba(5, 5, 5, 0) 0%,
+    rgba(10, 10, 10, 0.72) 34%,
+    rgba(5, 5, 5, 0.96) 68%,
+    #050505 100%
   );
 }
 
@@ -2330,18 +2476,18 @@
   .scDesktopHeroCard {
     width: 100% !important;
     max-width: 100% !important;
-    min-height: 100vh !important;
-    min-height: 100dvh !important;
+    min-height: calc(100vh - 26px) !important;
+    min-height: calc(100dvh - 26px) !important;
     margin: 0 !important;
-    border-radius: 0 !important;
+    border-radius: 28px !important;
     border: none !important;
-    padding: calc(4.6rem + env(safe-area-inset-top, 0px)) 0.75rem calc(2rem + env(safe-area-inset-bottom, 0px)) 0.75rem !important;
+    padding: 7.75rem 0.75rem calc(1.75rem + env(safe-area-inset-bottom, 0px)) 0.75rem !important;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-end !important;
     align-items: center !important;
-    background: #000000 !important;
+    background: #050505 !important;
     overflow: hidden !important;
   }
 
