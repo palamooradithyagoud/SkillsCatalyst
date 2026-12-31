@@ -1709,6 +1709,51 @@ export async function sendWelcomeEmail(payload: {
 
 // ── Daily Login Streak & Dynamic Level Engine ────────────────────────────────
 
+export const STREAK_UPDATED_EVENT = "sc-streak-updated";
+
+export interface StreakSyncResult {
+  streak_days: number;
+  last_login_date: string;
+  server_today: string;
+  xp_awarded: number;
+  total_xp: number | null;
+  level: number | null;
+  diamonds: number;
+  diamonds_awarded: number;
+  streak_freezes: number;
+  streak_freeze_used: boolean;
+  active_dates: string[];
+}
+
+export interface StreakSnapshot {
+  streakDays: number;
+  totalXp: number | null;
+  diamonds: number;
+  streakFreezes: number;
+  streakFreezeUsed: boolean;
+  activeDates: string[];
+  lastLoginDate: string | null;
+}
+
+const _inflightStreakSync = new Map<string, Promise<StreakSyncResult>>();
+
+/** Canonical IST (Asia/Kolkata) calendar date YYYY-MM-DD matching backend/Postgres streaks. */
+export function getIstCalendarDateStr(d: Date = new Date()): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
+      return formatted;
+    }
+  } catch {}
+  const istMs = d.getTime() + 330 * 60 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
+}
+
 export function getLocalCalendarDateStr(d: Date = new Date()): string {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -1728,89 +1773,308 @@ export function getCachedDailyTotalXp(userId: string): number | null {
   }
 }
 
-export async function syncDailyLoginStreak(userId: string): Promise<number> {
-  if (!userId) return 0;
-
-  const todayStr = getLocalCalendarDateStr(new Date());
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterdayStr = getLocalCalendarDateStr(yesterdayDate);
-
-  const LS_STREAK = `sc_daily_streak_${userId}`;
-  const LS_LAST_LOGIN = `sc_last_login_date_${userId}`;
-  const LS_TOTAL_XP = `sc_total_xp_v2_${userId}`;
-  const LS_DAILY_XP_DATE = `sc_daily_xp_date_v2_${userId}`;
-
-  let currentStreak = 0;
-  let lastLoginDate: string | null = null;
-  let dailyXpSyncedDate: string | null = null;
-
+export function getCachedStreakSnapshot(userId: string): StreakSnapshot {
+  const empty: StreakSnapshot = {
+    streakDays: 0,
+    totalXp: null,
+    diamonds: 0,
+    streakFreezes: 0,
+    streakFreezeUsed: false,
+    activeDates: [],
+    lastLoginDate: null,
+  };
+  if (!userId || typeof window === "undefined") return empty;
   try {
-    const cachedStreak = localStorage.getItem(LS_STREAK);
-    const cachedDate = localStorage.getItem(LS_LAST_LOGIN);
-    dailyXpSyncedDate = localStorage.getItem(LS_DAILY_XP_DATE);
-    if (cachedStreak) currentStreak = parseInt(cachedStreak, 10) || 0;
-    if (cachedDate) lastLoginDate = cachedDate;
-  } catch {}
-
-  // Fast return if already synced today for this user (prevents redundant SELECT + UPSERT storm on mounts)
-  if (lastLoginDate === todayStr && currentStreak > 0) {
-    if (dailyXpSyncedDate === todayStr) {
-      return currentStreak;
-    }
-  }
-
-  try {
-    const { token } = await ensureFreshSession();
-    if (token) {
-      const res = await fetch(`${API_BASE}/api/auth/sync-streak`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({ sync_level: false }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const authoritativeStreak = Number(data?.streak_days || 0);
-        const authoritativeTotalXp =
-          typeof data?.total_xp === "number" ? data.total_xp : null;
-        if (authoritativeStreak > 0) {
-          try {
-            localStorage.setItem(LS_STREAK, String(authoritativeStreak));
-            localStorage.setItem(LS_LAST_LOGIN, todayStr);
-            localStorage.setItem(LS_DAILY_XP_DATE, todayStr);
-            if (authoritativeTotalXp !== null) {
-              localStorage.setItem(LS_TOTAL_XP, String(authoritativeTotalXp));
-            }
-          } catch {}
-          return authoritativeStreak;
-        }
+    const rawStreak = parseInt(localStorage.getItem(`sc_daily_streak_${userId}`) || "0", 10);
+    const rawDiamonds = parseInt(localStorage.getItem(`sc_diamonds_${userId}`) || "0", 10);
+    const rawFreezes = parseInt(localStorage.getItem(`sc_streak_freezes_${userId}`) || "0", 10);
+    const freezeUsed = sessionStorage.getItem(`sc_streak_freeze_used_${userId}`) === "true";
+    const lastLoginDate = localStorage.getItem(`sc_last_login_date_${userId}`);
+    let activeDates: string[] = [];
+    const rawDates = localStorage.getItem(`sc_active_dates_${userId}`);
+    if (rawDates) {
+      const parsed = JSON.parse(rawDates);
+      if (Array.isArray(parsed)) {
+        activeDates = parsed.filter((x) => typeof x === "string");
       }
     }
+    return {
+      streakDays: Number.isFinite(rawStreak) && rawStreak > 0 ? rawStreak : 0,
+      totalXp: getCachedDailyTotalXp(userId),
+      diamonds: Number.isFinite(rawDiamonds) && rawDiamonds >= 0 ? rawDiamonds : 0,
+      streakFreezes: Number.isFinite(rawFreezes) && rawFreezes >= 0 ? rawFreezes : 0,
+      streakFreezeUsed: freezeUsed,
+      activeDates,
+      lastLoginDate,
+    };
+  } catch {
+    return empty;
+  }
+}
 
-    // Fallback calculation ONLY for guest/offline state (never writes privileged fields via PostgREST)
-    let nextStreak = currentStreak;
-    if (lastLoginDate === todayStr) {
-      nextStreak = Math.max(1, currentStreak);
-    } else if (lastLoginDate === yesterdayStr) {
-      nextStreak = (currentStreak > 0 ? currentStreak : 0) + 1;
-    } else {
-      nextStreak = 1;
+function dispatchStreakUpdated(userId: string, snapshot: StreakSnapshot): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(STREAK_UPDATED_EVENT, {
+        detail: { userId, ...snapshot },
+      })
+    );
+  } catch {}
+}
+
+export async function syncDailyLoginStreakDetailed(
+  userId: string,
+  options?: { syncLevel?: boolean; forceRefresh?: boolean }
+): Promise<StreakSyncResult> {
+  const todayStr = getIstCalendarDateStr(new Date());
+  const emptyResult: StreakSyncResult = {
+    streak_days: 0,
+    last_login_date: todayStr,
+    server_today: todayStr,
+    xp_awarded: 0,
+    total_xp: null,
+    level: null,
+    diamonds: 0,
+    diamonds_awarded: 0,
+    streak_freezes: 0,
+    streak_freeze_used: false,
+    active_dates: [],
+  };
+  if (!userId) return emptyResult;
+
+  const syncLevel = Boolean(options?.syncLevel);
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const inflightKey = `${userId}:${syncLevel ? "1" : "0"}`;
+  const existingReq = _inflightStreakSync.get(inflightKey);
+  if (existingReq) return existingReq;
+
+  const promise = (async (): Promise<StreakSyncResult> => {
+    const yesterdayMs = Date.now() - 24 * 60 * 60 * 1000;
+    const yesterdayStr = getIstCalendarDateStr(new Date(yesterdayMs));
+
+    const LS_STREAK = `sc_daily_streak_${userId}`;
+    const LS_LAST_LOGIN = `sc_last_login_date_${userId}`;
+    const LS_TOTAL_XP = `sc_total_xp_v2_${userId}`;
+    const LS_DAILY_XP_DATE = `sc_daily_xp_date_v2_${userId}`;
+    const LS_DIAMONDS = `sc_diamonds_${userId}`;
+    const LS_FREEZES = `sc_streak_freezes_${userId}`;
+    const LS_ACTIVE_DATES = `sc_active_dates_${userId}`;
+    const LS_LEVEL_SYNC_DATE = `sc_level_sync_date_${userId}`;
+
+    const cached = getCachedStreakSnapshot(userId);
+    let dailyXpSyncedDate: string | null = null;
+    let levelSyncedDate: string | null = null;
+
+    try {
+      dailyXpSyncedDate = localStorage.getItem(LS_DAILY_XP_DATE);
+      levelSyncedDate = localStorage.getItem(LS_LEVEL_SYNC_DATE);
+    } catch {}
+
+    // Fast return if already synced for the current canonical IST day (avoid multi-mount request storms)
+    if (
+      !forceRefresh &&
+      cached.lastLoginDate === todayStr &&
+      cached.streakDays > 0 &&
+      dailyXpSyncedDate === todayStr &&
+      (!syncLevel || levelSyncedDate === todayStr)
+    ) {
+      return {
+        streak_days: cached.streakDays,
+        last_login_date: todayStr,
+        server_today: todayStr,
+        xp_awarded: 0,
+        total_xp: cached.totalXp,
+        level: cached.totalXp !== null ? Math.floor(cached.totalXp / 100) : null,
+        diamonds: cached.diamonds,
+        diamonds_awarded: 0,
+        streak_freezes: cached.streakFreezes,
+        streak_freeze_used: cached.streakFreezeUsed,
+        active_dates: cached.activeDates.length > 0 ? cached.activeDates : [todayStr],
+      };
     }
 
     try {
-      localStorage.setItem(LS_STREAK, String(nextStreak));
-      localStorage.setItem(LS_LAST_LOGIN, todayStr);
-    } catch {}
+      const { token } = await ensureFreshSession();
+      if (token) {
+        const res = await fetch(`${API_BASE}/api/auth/sync-streak`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`,
+          },
+          body: JSON.stringify({ sync_level: syncLevel }),
+        });
 
-    return nextStreak;
-  } catch (err) {
-    console.warn("Error syncing daily login streak:", err);
-    return Math.max(0, currentStreak);
+        if (res.ok) {
+          const data = await res.json();
+          const authoritativeStreak = Math.max(0, Number(data?.streak_days || 0));
+          const serverToday =
+            typeof data?.server_today === "string" && data.server_today
+              ? data.server_today
+              : todayStr;
+          const authoritativeTotalXp =
+            typeof data?.total_xp === "number" ? data.total_xp : cached.totalXp;
+          const authoritativeDiamonds =
+            typeof data?.diamonds === "number" ? Math.max(0, data.diamonds) : cached.diamonds;
+          const authoritativeFreezes =
+            typeof data?.streak_freezes === "number"
+              ? Math.max(0, data.streak_freezes)
+              : cached.streakFreezes;
+          const freezeUsed = Boolean(data?.streak_freeze_used);
+          const activeDates: string[] = Array.isArray(data?.active_dates)
+            ? data.active_dates.filter((x: unknown) => typeof x === "string")
+            : [serverToday];
+
+          if (authoritativeStreak > 0) {
+            try {
+              localStorage.setItem(LS_STREAK, String(authoritativeStreak));
+              localStorage.setItem(LS_LAST_LOGIN, serverToday);
+              localStorage.setItem(LS_DAILY_XP_DATE, serverToday);
+              localStorage.setItem(LS_DIAMONDS, String(authoritativeDiamonds));
+              localStorage.setItem(LS_FREEZES, String(authoritativeFreezes));
+              localStorage.setItem(LS_ACTIVE_DATES, JSON.stringify(activeDates));
+              if (syncLevel) {
+                localStorage.setItem(LS_LEVEL_SYNC_DATE, serverToday);
+              }
+              if (authoritativeTotalXp !== null) {
+                localStorage.setItem(LS_TOTAL_XP, String(authoritativeTotalXp));
+              }
+              sessionStorage.setItem("sc_celebration_streak", String(authoritativeStreak));
+              if (freezeUsed) {
+                sessionStorage.setItem(`sc_streak_freeze_used_${userId}`, "true");
+              }
+            } catch {}
+
+            dispatchStreakUpdated(userId, {
+              streakDays: authoritativeStreak,
+              totalXp: authoritativeTotalXp,
+              diamonds: authoritativeDiamonds,
+              streakFreezes: authoritativeFreezes,
+              streakFreezeUsed: freezeUsed,
+              activeDates,
+              lastLoginDate: serverToday,
+            });
+          }
+
+          return {
+            streak_days: authoritativeStreak,
+            last_login_date: String(data?.last_login_date || serverToday),
+            server_today: serverToday,
+            xp_awarded: Number(data?.xp_awarded || 0),
+            total_xp: authoritativeTotalXp,
+            level: typeof data?.level === "number" ? data.level : null,
+            diamonds: authoritativeDiamonds,
+            diamonds_awarded: Number(data?.diamonds_awarded || 0),
+            streak_freezes: authoritativeFreezes,
+            streak_freeze_used: freezeUsed,
+            active_dates: activeDates,
+          };
+        }
+      }
+
+      // Fallback calculation ONLY for guest/offline state (never writes privileged fields via PostgREST)
+      let nextStreak = cached.streakDays;
+      if (cached.lastLoginDate === todayStr) {
+        nextStreak = Math.max(1, cached.streakDays);
+      } else if (cached.lastLoginDate === yesterdayStr) {
+        nextStreak = (cached.streakDays > 0 ? cached.streakDays : 0) + 1;
+      } else {
+        nextStreak = 1;
+      }
+
+      try {
+        localStorage.setItem(LS_STREAK, String(nextStreak));
+        localStorage.setItem(LS_LAST_LOGIN, todayStr);
+      } catch {}
+
+      return {
+        ...emptyResult,
+        streak_days: nextStreak,
+        active_dates: [todayStr],
+      };
+    } catch (err) {
+      console.warn("Error syncing daily login streak:", err);
+      return {
+        ...emptyResult,
+        streak_days: Math.max(0, cached.streakDays),
+        total_xp: cached.totalXp,
+        diamonds: cached.diamonds,
+        streak_freezes: cached.streakFreezes,
+        active_dates: cached.activeDates,
+      };
+    } finally {
+      _inflightStreakSync.delete(inflightKey);
+    }
+  })();
+
+  _inflightStreakSync.set(inflightKey, promise);
+  return promise;
+}
+
+export async function syncDailyLoginStreak(userId: string): Promise<number> {
+  const result = await syncDailyLoginStreakDetailed(userId);
+  return result.streak_days;
+}
+
+export async function purchaseStreakFreeze(userId?: string): Promise<{
+  success: boolean;
+  purchased: boolean;
+  message: string;
+  diamonds: number;
+  streak_freezes: number;
+}> {
+  const { token, userId: sessionUid } = await ensureFreshSession();
+  const effectiveUid = userId || sessionUid || "";
+  if (!token) {
+    return {
+      success: false,
+      purchased: false,
+      message: "Please sign in to equip a Streak Freeze.",
+      diamonds: 0,
+      streak_freezes: 0,
+    };
   }
+  const res = await fetch(`${API_BASE}/api/auth/streak-freeze`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`,
+    },
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      success: false,
+      purchased: false,
+      message: String(payload?.detail || "Could not equip Streak Freeze."),
+      diamonds: 0,
+      streak_freezes: 0,
+    };
+  }
+
+  const diamonds = Math.max(0, Number(payload?.diamonds || 0));
+  const freezes = Math.max(0, Number(payload?.streak_freezes || 0));
+  if (effectiveUid) {
+    try {
+      localStorage.setItem(`sc_diamonds_${effectiveUid}`, String(diamonds));
+      localStorage.setItem(`sc_streak_freezes_${effectiveUid}`, String(freezes));
+    } catch {}
+    const snap = getCachedStreakSnapshot(effectiveUid);
+    dispatchStreakUpdated(effectiveUid, {
+      ...snap,
+      diamonds,
+      streakFreezes: freezes,
+    });
+  }
+
+  return {
+    success: Boolean(payload?.success),
+    purchased: Boolean(payload?.purchased),
+    message: String(payload?.message || ""),
+    diamonds,
+    streak_freezes: freezes,
+  };
 }
 
 export interface BadgeItem {
@@ -1927,33 +2191,13 @@ export async function fetchUserProgressStats(
 
   const completedRoadmaps = Math.max(dbRoadmaps, localRoadmaps);
 
-  const streakDays = await syncDailyLoginStreak(userId);
-
-  let totalXP = getCachedDailyTotalXp(userId) ?? 0;
-
-  // Fresh XP model: authoritative backend total_xp starting from 0 baseline
-  try {
-    const { token } = await ensureFreshSession();
-    if (token) {
-      const syncRes = await fetch(`${API_BASE}/api/auth/sync-streak`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({ sync_level: true }),
-      }).catch(() => null);
-      if (syncRes && syncRes.ok) {
-        const syncData = await syncRes.json().catch(() => null);
-        if (typeof syncData?.total_xp === "number") {
-          totalXP = Math.max(0, syncData.total_xp);
-          try {
-            localStorage.setItem(`sc_total_xp_v2_${userId}`, String(totalXP));
-          } catch {}
-        }
-      }
-    }
-  } catch {}
+  // Single authoritative sync call for streak & fresh total_xp (avoids duplicate /sync-streak call)
+  const syncRes = await syncDailyLoginStreakDetailed(userId, { syncLevel: true });
+  const streakDays = syncRes.streak_days;
+  const totalXP =
+    syncRes.total_xp !== null
+      ? Math.max(0, syncRes.total_xp)
+      : (getCachedDailyTotalXp(userId) ?? 0);
 
   const XP_PER_LEVEL = 100;
   const level = Math.floor(totalXP / XP_PER_LEVEL);

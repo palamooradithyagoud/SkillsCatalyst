@@ -15,16 +15,24 @@ from typing import Dict, Any, List, Optional, Tuple
 from backend.services.supabase_service import get_supabase
 from backend.services.web_push_service import send_web_push, is_vapid_configured
 from backend.services.cache_service import get_redis_client
+from backend.services.streak_service import (
+    CANONICAL_TIMEZONE as DEFAULT_TIMEZONE,
+    evaluate_streak_reminder_state,
+    get_ist_date_str,
+    is_missing_schema_column_error,
+    parse_calendar_date,
+)
 from backend.models.notification import NotificationType
 
 logger = logging.getLogger("skillscatalyst.notifications")
 
-DEFAULT_TIMEZONE = "Asia/Kolkata"
 STREAK_MILESTONES = {7, 14, 30, 50, 100}
 
 
 def get_current_date_str(tz_name: str = DEFAULT_TIMEZONE) -> str:
     """Returns today's date string (YYYY-MM-DD) for the given timezone."""
+    if tz_name == DEFAULT_TIMEZONE:
+        return get_ist_date_str()
     try:
         tz = ZoneInfo(tz_name)
     except Exception:
@@ -229,19 +237,26 @@ def send_notification(
                 return None
 
         elif notification_type == NotificationType.STREAK.value:
+            source_type = str(meta.get("source_type") or "").strip()
             if streak_date:
                 existing = (
                     sb.table("notifications")
-                    .select("id")
+                    .select("id, metadata")
                     .eq("user_id", user_id)
                     .eq("type", notification_type)
                     .filter("metadata->>streak_date", "eq", str(streak_date))
-                    .limit(1)
+                    .limit(5)
                     .execute()
                 )
-                if existing.data and len(existing.data) > 0:
-                    logger.info(f"Deduplication: Streak reminder already sent to user {user_id} on {streak_date}. Skipping.")
-                    return None
+                rows = existing.data or []
+                for row in rows:
+                    row_meta = row.get("metadata") if isinstance(row, dict) else None
+                    if not isinstance(row_meta, dict) or not source_type:
+                        logger.info(f"Deduplication: Streak reminder already sent to user {user_id} on {streak_date}. Skipping.")
+                        return None
+                    if str(row_meta.get("source_type") or "").strip() == source_type:
+                        logger.info(f"Deduplication: {source_type} notification already sent to user {user_id} on {streak_date}. Skipping.")
+                        return None
 
             if milestone_day:
                 existing = (
@@ -929,10 +944,6 @@ def process_streak_reminders(target_date_str: Optional[str] = None) -> Dict[str,
     3. Identifies milestone achievements (e.g. 7, 14, 30, 50, 100 days).
     4. Sends Web Push and in-app notifications with deduplication.
     """
-    sb = get_supabase()
-    if not sb:
-        return {"status": "error", "message": "Supabase client unavailable"}
-
     today_str = target_date_str or get_current_date_str()
     redis_client = get_redis_client()
 
@@ -940,36 +951,59 @@ def process_streak_reminders(target_date_str: Optional[str] = None) -> Dict[str,
     lock_key = f"lock:streak_scheduler:{today_str}"
     if redis_client:
         try:
-            # Set lock with 2-hour TTL
-            acquired = redis_client.set(lock_key, "running", nx=True, ex=7200)
+            # Lock for 20 hours so scheduled workers only fire once per IST day
+            acquired = redis_client.set(lock_key, "running", nx=True, ex=72000)
             if not acquired:
                 logger.info(f"Streak scheduler for {today_str} is already running or ran recently. Skipping duplicate execution.")
                 return {"status": "skipped", "message": f"Job already ran for {today_str}"}
         except Exception as e:
             logger.warning(f"Redis lock attempt failed: {e}. Proceeding with DB checks.")
 
+    sb = get_supabase()
+    if not sb:
+        return {"status": "error", "message": "Supabase client unavailable"}
+
     reminders_sent = 0
     milestones_sent = 0
+    today_date = parse_calendar_date(today_str)
 
     try:
-        # Fetch users with active streak
-        progress_res = sb.table("user_progress").select("user_id, streak_days, last_login_date").gt("streak_days", 0).execute()
-        learners = progress_res.data or []
+        # Fetch users with active streak (schema-resilient across extended & base user_progress)
+        learners = []
+        for cols in (
+            "user_id, streak_days, last_login_date, streak_freezes, last_freeze_date",
+            "user_id, streak_days, last_login_date",
+        ):
+            try:
+                progress_res = sb.table("user_progress").select(cols).gt("streak_days", 0).execute()
+                learners = progress_res.data or []
+                break
+            except Exception as col_err:
+                if "streak_freezes" in cols and is_missing_schema_column_error(col_err):
+                    continue
+                raise
 
         for learner in learners:
             user_id = learner.get("user_id")
             streak_days = int(learner.get("streak_days") or 0)
             last_login = str(learner.get("last_login_date") or "").strip()
 
-            if not user_id:
+            if not user_id or streak_days <= 0:
                 continue
 
-            # If user already completed learning goal today, do NOT notify
-            if last_login == today_str:
+            state = evaluate_streak_reminder_state(
+                streak_days=streak_days,
+                last_login_date=last_login,
+                streak_freezes=learner.get("streak_freezes"),
+                last_freeze_date=learner.get("last_freeze_date"),
+                today=today_date,
+            )
+
+            if state == "completed_today":
                 # Check for milestone congratulations if completed today
                 if streak_days in STREAK_MILESTONES:
                     m_title = f"{streak_days}-Day Streak!"
-                    m_body = f"You've completed your learning goal for {streak_days} consecutive days."
+                    m_body = f"You've checked in and maintained your streak for {streak_days} consecutive days."
                     res = send_notification(
                         user_id=user_id,
                         notification_type=NotificationType.STREAK.value,
@@ -987,9 +1021,16 @@ def process_streak_reminders(target_date_str: Optional[str] = None) -> Dict[str,
                         milestones_sent += 1
                 continue
 
-            # User has NOT completed today's goal yet -> Streak is at risk!
-            title = f"Your {streak_days}-day streak is at risk"
-            body = "Complete today's learning goal before the day ends to keep your streak alive."
+            if state == "expired":
+                continue
+
+            if state == "freeze_protected":
+                title = f"Streak Freeze protecting your {streak_days}-day streak"
+                body = "You missed yesterday — check in today to keep your streak alive!"
+            else:
+                title = f"Your {streak_days}-day streak is at risk"
+                body = "Check in today before midnight IST to keep your streak alive."
+
             res = send_notification(
                 user_id=user_id,
                 notification_type=NotificationType.STREAK.value,

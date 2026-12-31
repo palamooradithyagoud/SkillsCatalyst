@@ -87,6 +87,26 @@ describe("Streak Celebration Modal (Img 1 -> Img 3 Code Mascot) Suite", () => {
     assert.strictEqual(partial.days[2].isCompleted, false);
     assert.strictEqual(partial.days[3].isCompleted, true);
     assert.strictEqual(partial.days[4].isCompleted, true);
+
+    // Explicit activeDates overrides contiguous fallback when a freeze bridged a missed day (Tue skipped, Mon/Wed/Thu/Fri active)
+    const freezeBridged = buildWeeklyStreakCalendar(4, new Date(2026, 10, 27), [
+      "2026-11-23",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+    ]);
+    assert.strictEqual(freezeBridged.days[0].isCompleted, true);
+    assert.strictEqual(freezeBridged.days[1].isCompleted, false);
+    assert.strictEqual(freezeBridged.days[2].isCompleted, true);
+    assert.strictEqual(freezeBridged.days[3].isCompleted, true);
+    assert.strictEqual(freezeBridged.days[4].isCompleted, true);
+    assert.strictEqual(freezeBridged.streakStartCol, 2);
+    assert.strictEqual(freezeBridged.streakSpan, 3);
+
+    // Zero streak -> no active connector span
+    const zeroCal = buildWeeklyStreakCalendar(0, new Date(2026, 10, 27));
+    assert.strictEqual(zeroCal.streakSpan, 0);
+    assert.strictEqual(zeroCal.days[4].isCompleted, false);
   });
 
   it("verifies login page integrates StreakCelebrationModal upon successful login", () => {
@@ -120,13 +140,36 @@ describe("Streak Celebration Modal (Img 1 -> Img 3 Code Mascot) Suite", () => {
     assert.ok(authContent.includes("sc_pending_streak_modal"), "AuthContext must inspect sc_pending_streak_modal session key");
   });
 
-  it("verifies TopNavbar renders the small streak mascot icon in desktop view", () => {
+  it("verifies TopNavbar defaults streak to 0, renders MiniFlameMascot, and MobileNav exposes mobile streak modal trigger", () => {
     const topNavPath = path.join(process.cwd(), "components", "TopNavbar.tsx");
     assert.ok(fs.existsSync(topNavPath), "TopNavbar.tsx must exist on disk");
     const topNavContent = fs.readFileSync(topNavPath, "utf-8");
 
     assert.ok(topNavContent.includes("MiniFlameMascot"), "TopNavbar must import and render MiniFlameMascot");
-    assert.ok(topNavContent.includes("streakDays"), "TopNavbar must display streakDays count");
+    assert.ok(topNavContent.includes("useState<number>(0)"), "TopNavbar must default streakDays to 0 before auth sync");
+    assert.ok(!topNavContent.includes("sc_current_streak_days"), "TopNavbar must not read unscoped global sc_current_streak_days");
+    assert.ok(topNavContent.includes("STREAK_UPDATED_EVENT"), "TopNavbar must subscribe to same-tab streak updates");
     assert.ok(topNavContent.includes("StreakCelebrationModal"), "TopNavbar must integrate StreakCelebrationModal");
+
+    const mobileNavPath = path.join(process.cwd(), "components", "MobileNav.tsx");
+    assert.ok(fs.existsSync(mobileNavPath), "MobileNav.tsx must exist on disk");
+    const mobileNavContent = fs.readFileSync(mobileNavPath, "utf-8");
+    assert.ok(mobileNavContent.includes("mobile-streak-button"), "MobileNav must render compact mobile streak pill");
+    assert.ok(mobileNavContent.includes("<StreakCelebrationModal"), "MobileNav must render StreakCelebrationModal");
+  });
+
+  it("verifies login and dashboard align on IST dates and user-scoped celebration keys to avoid double popups", () => {
+    const loginContent = fs.readFileSync(path.join(process.cwd(), "app", "login", "page.tsx"), "utf-8");
+    const dashboardContent = fs.readFileSync(path.join(process.cwd(), "app", "dashboard", "page.tsx"), "utf-8");
+
+    assert.ok(loginContent.includes("getIstCalendarDateStr"), "login page must use IST calendar date");
+    assert.ok(loginContent.includes("sc_streak_celebrated_${signedInUserId}_"), "login page must mark user-scoped celebration key");
+    // Email/password sign-in shows the modal on /login directly and must not re-trigger it on /dashboard;
+    // only Google OAuth (handleGoogleSignIn) leaves /login before rendering the modal.
+    const setCelebrationMatches = loginContent.match(/sessionStorage\.setItem\("sc_show_streak_celebration",\s*"true"\)/g) || [];
+    assert.strictEqual(setCelebrationMatches.length, 1, "Only Google OAuth flow should defer celebration modal to /dashboard");
+
+    assert.ok(dashboardContent.includes("getIstCalendarDateStr"), "dashboard page must use IST calendar date");
+    assert.ok(dashboardContent.includes("STREAK_UPDATED_EVENT"), "dashboard page must react to same-tab streak/freeze updates");
   });
 });

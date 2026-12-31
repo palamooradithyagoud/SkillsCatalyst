@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
-import { sendWelcomeEmail, syncDailyLoginStreak } from "@/lib/api";
+import { getIstCalendarDateStr, sendWelcomeEmail, syncDailyLoginStreak } from "@/lib/api";
 
 const SESSION_KEY = "skillscatalyst_user_session";
 
@@ -140,8 +140,7 @@ async function syncUserToSupabase(
     }).catch((err) => console.warn("Welcome email notice:", err));
   }
 
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const todayStr = getIstCalendarDateStr();
   const dailySyncKey = `sc_profile_synced_${userId}_${todayStr}`;
   if (!forceSignup) {
     if (_profileSyncedToday.has(dailySyncKey)) {

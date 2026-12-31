@@ -16,7 +16,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchDashboardData, checkUsernameAvailability, syncDailyLoginStreak } from "@/lib/api";
+import {
+  fetchDashboardData,
+  checkUsernameAvailability,
+  getIstCalendarDateStr,
+  purchaseStreakFreeze,
+  syncDailyLoginStreakDetailed,
+} from "@/lib/api";
 import { validateUsername, validateFullName, normalizeUsername, validateEmail, validatePassword } from "@/lib/validation";
 import AuthOnboardingHero from "@/components/auth/AuthOnboardingHero";
 import AnimatedFaceEyes from "@/components/auth/AnimatedFaceEyes";
@@ -41,14 +47,22 @@ export default function LoginPage() {
 
   // ── Streak Celebration Modal State ──
   const [showStreakCelebration, setShowStreakCelebration] = useState(false);
+  const [signedInUserId, setSignedInUserId] = useState<string | null>(null);
   const [celebrationStreak, setCelebrationStreak] = useState(1);
+  const [celebrationDiamonds, setCelebrationDiamonds] = useState(0);
+  const [celebrationFreezes, setCelebrationFreezes] = useState(0);
+  const [celebrationFreezeUsed, setCelebrationFreezeUsed] = useState(false);
+  const [celebrationActiveDates, setCelebrationActiveDates] = useState<string[]>([]);
 
   const handleContinueToDashboard = () => {
     try {
       sessionStorage.removeItem("sc_pending_streak_modal");
       sessionStorage.removeItem("sc_streak_showing");
       sessionStorage.removeItem("sc_show_streak_celebration");
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getIstCalendarDateStr();
+      if (signedInUserId) {
+        localStorage.setItem(`sc_streak_celebrated_${signedInUserId}_${todayStr}`, "true");
+      }
       localStorage.setItem("sc_streak_celebrated_today", todayStr);
     } catch {}
     setShowStreakCelebration(false);
@@ -409,18 +423,31 @@ export default function LoginPage() {
           return;
         }
 
-        // 1. Sync daily login streak to obtain the exact current streak
+        // 1. Sync daily login streak to obtain the exact current streak, diamonds & freeze state
+        setSignedInUserId(data.user.id);
         let streak = 1;
+        let diamonds = 0;
+        let streakFreezes = 0;
+        let streakFreezeUsed = false;
+        let activeDates: string[] = [];
         try {
-          streak = await syncDailyLoginStreak(data.user.id);
+          const synced = await syncDailyLoginStreakDetailed(data.user.id);
+          streak = synced.streak_days || 1;
+          diamonds = synced.diamonds ?? 0;
+          streakFreezes = synced.streak_freezes ?? 0;
+          streakFreezeUsed = Boolean(synced.streak_freeze_used);
+          activeDates = Array.isArray(synced.active_dates) ? synced.active_dates : [];
         } catch {
           // fallback to 1 if network error
         }
         setCelebrationStreak(streak || 1);
+        setCelebrationDiamonds(diamonds);
+        setCelebrationFreezes(streakFreezes);
+        setCelebrationFreezeUsed(streakFreezeUsed);
+        setCelebrationActiveDates(activeDates);
 
         if (typeof window !== "undefined") {
           sessionStorage.setItem("sc_streak_showing", "true");
-          sessionStorage.setItem("sc_show_streak_celebration", "true");
           sessionStorage.setItem("sc_celebration_streak", String(streak || 1));
         }
 
@@ -595,6 +622,20 @@ export default function LoginPage() {
         streakDays={celebrationStreak}
         isOpen={showStreakCelebration}
         onContinue={handleContinueToDashboard}
+        diamonds={celebrationDiamonds}
+        streakFreezes={celebrationFreezes}
+        streakFreezeUsed={celebrationFreezeUsed}
+        activeDates={celebrationActiveDates}
+        onPurchaseFreeze={
+          signedInUserId
+            ? async () => {
+                const res = await purchaseStreakFreeze(signedInUserId);
+                setCelebrationDiamonds(res.diamonds);
+                setCelebrationFreezes(res.streak_freezes);
+                return res;
+              }
+            : undefined
+        }
       />
 
       {/* ── LEFT HERO: Onboarding Product Features Carousel (Desktop) ── */}

@@ -54,7 +54,33 @@ from backend.services.prep_activity_service import (
     aggregate_prep_focus_days,
     resolve_prep_category_bucket,
 )
+from backend.services.streak_service import (
+    is_missing_schema_column_error,
+    resolve_effective_streak,
+)
 from backend.services.supabase_service import get_supabase
+
+
+def _fetch_single_progress_safe(sb: Any, target_id: str) -> List[Dict[str, Any]]:
+    """Reads user_progress for a single public profile safely across migrated and unmigrated DBs."""
+    for cols in (
+        "streak_days, last_login_date, streak_freezes, last_freeze_date, total_xp, level, problems_solved",
+        "streak_days, last_login_date, total_xp, level, problems_solved",
+    ):
+        try:
+            res = (
+                sb.table("user_progress")
+                .select(cols)
+                .eq("user_id", target_id)
+                .limit(1)
+                .execute()
+            )
+            return res.data or []
+        except Exception as err:
+            if "streak_freezes" in cols and is_missing_schema_column_error(err):
+                continue
+            raise
+    return []
 from backend.services.validation_service import (
     derive_display_handle,
     normalize_username,
@@ -299,13 +325,23 @@ def _batch_user_summaries(
         return []
 
     def _get_prog():
-        res = (
-            sb.table("user_progress")
-            .select("user_id, streak_days, total_xp, level, problems_solved")
-            .in_("user_id", target_ids)
-            .execute()
-        )
-        return {str(r["user_id"]): r for r in (res.data or [])}
+        for cols in (
+            "user_id, streak_days, last_login_date, streak_freezes, last_freeze_date, total_xp, level, problems_solved",
+            "user_id, streak_days, last_login_date, total_xp, level, problems_solved",
+        ):
+            try:
+                res = (
+                    sb.table("user_progress")
+                    .select(cols)
+                    .in_("user_id", target_ids)
+                    .execute()
+                )
+                return {str(r["user_id"]): r for r in (res.data or [])}
+            except Exception as err:
+                if "streak_freezes" in cols and is_missing_schema_column_error(err):
+                    continue
+                raise
+        return {}
 
     def _get_dsa():
         res = (
@@ -394,7 +430,12 @@ def _batch_user_summaries(
                 college=(row.get("college") or "").strip(),
                 city=(row.get("city") or "").strip(),
                 country=(row.get("country") or "").strip(),
-                streak_days=int(prog.get("streak_days") or 0),
+                streak_days=resolve_effective_streak(
+                    prog.get("streak_days"),
+                    prog.get("last_login_date"),
+                    prog.get("streak_freezes"),
+                    prog.get("last_freeze_date"),
+                ),
                 total_xp=int(prog.get("total_xp") or 0),
                 level=max(1, int(prog.get("level") or (int(prog.get("total_xp") or 0) // 100) or 1)),
                 problems_solved=solved_val,
@@ -772,14 +813,7 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
     cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
 
     tasks: Dict[str, Callable[[], Any]] = {
-        "progress": lambda: (
-            sb.table("user_progress")
-            .select("streak_days, total_xp, level, problems_solved")
-            .eq("user_id", target_id)
-            .limit(1)
-            .execute()
-            .data
-        ),
+        "progress": lambda: _fetch_single_progress_safe(sb, target_id),
         "skills": lambda: (
             sb.table("user_skills")
             .select("skill_name")
@@ -987,7 +1021,12 @@ def get_public_profile(identifier: str, viewer_id: Optional[str] = None) -> Publ
         )
 
     stats = PublicStatsSummary(
-        streak_days=int(prog_row.get("streak_days") or 0),
+        streak_days=resolve_effective_streak(
+            prog_row.get("streak_days"),
+            prog_row.get("last_login_date"),
+            prog_row.get("streak_freezes"),
+            prog_row.get("last_freeze_date"),
+        ),
         total_xp=int(prog_row.get("total_xp") or 0),
         level=max(1, int(prog_row.get("level") or 1)),
         badges_count=len(data.get("certs") or []) + len(data.get("achievements") or []),

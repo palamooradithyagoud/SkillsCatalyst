@@ -69,8 +69,13 @@ describe("API Domain Modules & Facade Verification", () => {
     assert.strictEqual(FacadeAPI.saveAcademicProfile, ProfileAPI.saveAcademicProfile);
     assert.strictEqual(FacadeAPI.saveCodingProfiles, ProfileAPI.saveCodingProfiles);
     assert.strictEqual(FacadeAPI.sendWelcomeEmail, ProfileAPI.sendWelcomeEmail);
+    assert.strictEqual(FacadeAPI.STREAK_UPDATED_EVENT, ProfileAPI.STREAK_UPDATED_EVENT);
+    assert.strictEqual(FacadeAPI.getIstCalendarDateStr, ProfileAPI.getIstCalendarDateStr);
     assert.strictEqual(FacadeAPI.getLocalCalendarDateStr, ProfileAPI.getLocalCalendarDateStr);
+    assert.strictEqual(FacadeAPI.getCachedStreakSnapshot, ProfileAPI.getCachedStreakSnapshot);
     assert.strictEqual(FacadeAPI.syncDailyLoginStreak, ProfileAPI.syncDailyLoginStreak);
+    assert.strictEqual(FacadeAPI.syncDailyLoginStreakDetailed, ProfileAPI.syncDailyLoginStreakDetailed);
+    assert.strictEqual(FacadeAPI.purchaseStreakFreeze, ProfileAPI.purchaseStreakFreeze);
     assert.strictEqual(FacadeAPI.fetchUserProgressStats, ProfileAPI.fetchUserProgressStats);
 
     // Events
@@ -111,10 +116,14 @@ describe("API Domain Modules & Facade Verification", () => {
     assert.strictEqual(meta.total, 22);
   });
 
-  it("getLocalCalendarDateStr produces ISO date YYYY-MM-DD", () => {
+  it("getLocalCalendarDateStr and getIstCalendarDateStr produce ISO dates YYYY-MM-DD", () => {
     const date = new Date(2026, 8, 6); // September 6, 2026
     const str = FacadeAPI.getLocalCalendarDateStr(date);
     assert.strictEqual(str, "2026-09-06");
+
+    // 2026-12-31T19:00:00Z is already 2027-01-01 00:30 IST (+05:30)
+    const istNextDay = FacadeAPI.getIstCalendarDateStr(new Date("2026-12-31T19:00:00.000Z"));
+    assert.strictEqual(istNextDay, "2027-01-01");
   });
 
   it("fetchUserProgressStats returns zero-baseline defaults for empty userId", async () => {

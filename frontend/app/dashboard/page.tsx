@@ -9,7 +9,16 @@ import StreakCoinsXpStrip from "@/components/dashboard/StreakCoinsXpStrip";
 import FeaturedCoursesStrip from "@/components/dashboard/FeaturedCoursesStrip";
 import AiCatalystBanner from "@/components/dashboard/AiCatalystBanner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchDashboardData, getCachedDailyTotalXp, getLocalCalendarDateStr, syncDailyLoginStreak } from "@/lib/api";
+import {
+  STREAK_UPDATED_EVENT,
+  fetchDashboardData,
+  getCachedDailyTotalXp,
+  getCachedStreakSnapshot,
+  getIstCalendarDateStr,
+  purchaseStreakFreeze,
+  syncDailyLoginStreakDetailed,
+  type StreakSnapshot,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { usePricingModal } from "@/contexts/PricingModalContext";
@@ -39,8 +48,17 @@ export default function DashboardPage() {
 
   // ── Streak Celebration & Daily XP State ──
   const [showStreakModal, setShowStreakModal] = useState(false);
-  const [celebrationStreakDays, setCelebrationStreakDays] = useState(1);
+  const [celebrationStreakDays, setCelebrationStreakDays] = useState(0);
   const [syncedTotalXp, setSyncedTotalXp] = useState<number | null>(null);
+  const [streakMeta, setStreakMeta] = useState<StreakSnapshot>({
+    streakDays: 0,
+    totalXp: null,
+    diamonds: 0,
+    streakFreezes: 0,
+    streakFreezeUsed: false,
+    activeDates: [],
+    lastLoginDate: null,
+  });
 
   const handleCloseStreakModal = React.useCallback(() => {
     setShowStreakModal(false);
@@ -49,36 +67,65 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (typeof window === "undefined" || !userId) return;
 
+    const refreshFromCache = () => {
+      const snap = getCachedStreakSnapshot(userId);
+      setStreakMeta(snap);
+      if (snap.totalXp !== null) {
+        setSyncedTotalXp(snap.totalXp);
+      }
+      if (snap.streakDays > 0) {
+        setCelebrationStreakDays(snap.streakDays);
+      }
+    };
+
+    refreshFromCache();
+
+    const handleStreakEvent = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && detail.userId === userId) {
+        refreshFromCache();
+      }
+    };
+    window.addEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+
     const cachedXp = getCachedDailyTotalXp(userId);
     if (cachedXp !== null) {
       setSyncedTotalXp(cachedXp);
     }
 
-    const todayStr = getLocalCalendarDateStr(new Date());
+    const todayStr = getIstCalendarDateStr();
     const celebratedKey = `sc_streak_celebrated_${userId}_${todayStr}`;
     const wasCelebratedToday = localStorage.getItem(celebratedKey) === "true";
     const dailyXpSynced = localStorage.getItem(`sc_daily_xp_date_v2_${userId}`) === todayStr;
     const explicitFlag = sessionStorage.getItem("sc_show_streak_celebration") === "true";
-    const storedStreak = sessionStorage.getItem("sc_celebration_streak");
     const shouldShowModal = explicitFlag || !wasCelebratedToday;
 
     if (shouldShowModal) {
       sessionStorage.removeItem("sc_show_streak_celebration");
+      sessionStorage.removeItem("sc_pending_streak_modal");
       localStorage.setItem(celebratedKey, "true");
-
-      const currentStreak = data?.user?.streakDays ?? data?.metrics?.streakDays ?? 1;
-      const initialStreak = storedStreak ? parseInt(storedStreak, 10) : currentStreak;
-      setCelebrationStreakDays(initialStreak > 0 ? initialStreak : 1);
-      setShowStreakModal(true);
     }
 
     if (shouldShowModal || !dailyXpSynced) {
-      syncDailyLoginStreak(userId)
-        .then((realStreak) => {
-          if (realStreak && realStreak > 0) {
-            setCelebrationStreakDays(realStreak);
+      let cancelled = false;
+      syncDailyLoginStreakDetailed(userId)
+        .then((res) => {
+          if (cancelled) return;
+          const realStreak = res.streak_days > 0 ? res.streak_days : 1;
+          setCelebrationStreakDays(realStreak);
+          setStreakMeta({
+            streakDays: realStreak,
+            totalXp: res.total_xp,
+            diamonds: res.diamonds ?? 0,
+            streakFreezes: res.streak_freezes ?? 0,
+            streakFreezeUsed: Boolean(res.streak_freeze_used),
+            activeDates: Array.isArray(res.active_dates) ? res.active_dates : [],
+            lastLoginDate: todayStr,
+          });
+          if (shouldShowModal) {
+            setShowStreakModal(true);
           }
-          const latestXp = getCachedDailyTotalXp(userId);
+          const latestXp = res.total_xp ?? getCachedDailyTotalXp(userId);
           if (latestXp !== null) {
             setSyncedTotalXp(latestXp);
             queryClient.setQueryData<Record<string, unknown>>(
@@ -93,8 +140,14 @@ export default function DashboardPage() {
                   ...prev,
                   user: {
                     ...prevUser,
-                    streakDays: realStreak > 0 ? realStreak : prevUser.streakDays,
+                    streakDays: realStreak,
                     totalXp: latestXp,
+                    diamonds: res.diamonds ?? prevUser.diamonds,
+                    streakFreezes: res.streak_freezes ?? prevUser.streakFreezes,
+                    activeDates:
+                      Array.isArray(res.active_dates) && res.active_dates.length > 0
+                        ? res.active_dates
+                        : prevUser.activeDates,
                   },
                 };
               }
@@ -102,8 +155,23 @@ export default function DashboardPage() {
           }
           queryClient.invalidateQueries({ queryKey: ["dashboard", userId] });
         })
-        .catch(() => {});
+        .catch(() => {
+          if (cancelled || !shouldShowModal) return;
+          const fallbackStreak =
+            data?.user?.streakDays ?? data?.metrics?.streakDays ?? getCachedStreakSnapshot(userId).streakDays;
+          setCelebrationStreakDays(fallbackStreak > 0 ? fallbackStreak : 1);
+          setShowStreakModal(true);
+        });
+
+      return () => {
+        cancelled = true;
+        window.removeEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+      };
     }
+
+    return () => {
+      window.removeEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+    };
   }, [userId, data?.user?.streakDays, data?.metrics?.streakDays, queryClient]);
 
   React.useEffect(() => {
@@ -241,6 +309,19 @@ export default function DashboardPage() {
         streakDays={celebrationStreakDays}
         isOpen={showStreakModal}
         onContinue={handleCloseStreakModal}
+        diamonds={data?.user?.diamonds ?? streakMeta.diamonds}
+        streakFreezes={data?.user?.streakFreezes ?? streakMeta.streakFreezes}
+        streakFreezeUsed={streakMeta.streakFreezeUsed}
+        activeDates={data?.user?.activeDates ?? streakMeta.activeDates}
+        onPurchaseFreeze={
+          userId
+            ? async () => {
+                const res = await purchaseStreakFreeze(userId);
+                queryClient.invalidateQueries({ queryKey: ["dashboard", userId] });
+                return res;
+              }
+            : undefined
+        }
       />
 
       <motion.div
@@ -320,11 +401,12 @@ export default function DashboardPage() {
           <div className="w-full lg:mt-5">
             <StreakCoinsXpStrip
               streakDays={data?.user?.streakDays ?? data?.metrics?.streakDays ?? celebrationStreakDays}
+              diamonds={data?.user?.diamonds ?? streakMeta.diamonds}
               xp={data?.user?.totalXp ?? syncedTotalXp ?? 0}
               onStreakClick={() => {
-                setCelebrationStreakDays(
-                  Math.max(1, data?.user?.streakDays ?? data?.metrics?.streakDays ?? celebrationStreakDays)
-                );
+                const currentStreak =
+                  data?.user?.streakDays ?? data?.metrics?.streakDays ?? celebrationStreakDays;
+                setCelebrationStreakDays(currentStreak > 0 ? currentStreak : 0);
                 setShowStreakModal(true);
               }}
             />

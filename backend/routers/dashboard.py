@@ -6,6 +6,11 @@ from typing import Optional, Tuple, Dict, Any, List
 from fastapi import APIRouter, Depends
 from backend.services.supabase_service import get_supabase
 from backend.services.auth_service import get_current_user_id, is_valid_uuid
+from backend.services.streak_service import (
+    is_missing_schema_column_error,
+    normalize_active_dates,
+    resolve_effective_streak,
+)
 from backend.routers.profile import _clean_handle
 
 logger = logging.getLogger(__name__)
@@ -506,32 +511,62 @@ def _fetch_academic_profile(sb, user_id: str) -> Optional[str]:
     return None
 
 
-def _fetch_user_progress(sb, user_id: str) -> Tuple[float, int, int, int, int]:
-    """Fetches user gamification progress stats (success rate, streak, level, XP, readiness)."""
-    user_success_rate = 0.0
-    user_streak = 0
-    user_level = 0
-    user_total_xp = 0
-    prog_resume_score = 0
-    try:
-        res_user_prog = (
-            sb.table("user_progress")
-            .select("success_rate, resume_readiness_score, streak_days, level, total_xp")
-            .eq("user_id", user_id)
-            .execute()
-        )
-        if res_user_prog.data and len(res_user_prog.data) > 0:
-            prog_row = res_user_prog.data[0]
-            user_success_rate = float(prog_row.get("success_rate") or 0.0)
-            user_streak = int(prog_row.get("streak_days") or 0)
-            user_level = int(prog_row.get("level") or 0)
-            user_total_xp = int(prog_row.get("total_xp") or 0)
-            if prog_row.get("resume_readiness_score"):
-                prog_resume_score = round(float(prog_row.get("resume_readiness_score")))
-    except Exception as e:
-        logger.error(f"Dashboard user progress query error: {type(e).__name__}")
+def _fetch_user_progress(sb, user_id: str) -> Dict[str, Any]:
+    """Fetches user gamification progress stats (success rate, effective streak, level, XP, diamonds, freezes)."""
+    stats: Dict[str, Any] = {
+        "success_rate": 0.0,
+        "streak_days": 0,
+        "level": 0,
+        "total_xp": 0,
+        "diamonds": 0,
+        "streak_freezes": 0,
+        "last_login_date": None,
+        "active_dates": [],
+        "resume_score": 0,
+    }
+    res_user_prog = None
+    for cols in (
+        "success_rate, resume_readiness_score, streak_days, last_login_date, level, total_xp, diamonds, streak_freezes, last_freeze_date, active_dates",
+        "success_rate, resume_readiness_score, streak_days, last_login_date, level, total_xp",
+    ):
+        try:
+            res_user_prog = (
+                sb.table("user_progress")
+                .select(cols)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            break
+        except Exception as e:
+            if "diamonds" in cols and is_missing_schema_column_error(e):
+                continue
+            logger.error(f"Dashboard user progress query error: {type(e).__name__}")
+            return stats
 
-    return user_success_rate, user_streak, user_level, user_total_xp, prog_resume_score
+    if res_user_prog and res_user_prog.data and len(res_user_prog.data) > 0:
+        prog_row = res_user_prog.data[0]
+        raw_last_login = prog_row.get("last_login_date")
+        freezes_val = int(prog_row.get("streak_freezes") or 0) if prog_row.get("streak_freezes") is not None else 0
+        stats["success_rate"] = float(prog_row.get("success_rate") or 0.0)
+        stats["streak_days"] = resolve_effective_streak(
+            prog_row.get("streak_days"),
+            raw_last_login,
+            streak_freezes=freezes_val,
+            last_freeze_date=prog_row.get("last_freeze_date"),
+        )
+        stats["level"] = int(prog_row.get("level") or 0)
+        stats["total_xp"] = int(prog_row.get("total_xp") or 0)
+        stats["diamonds"] = max(0, int(prog_row.get("diamonds") or 0))
+        stats["streak_freezes"] = max(0, freezes_val)
+        stats["last_login_date"] = str(raw_last_login)[:10] if raw_last_login else None
+        stats["active_dates"] = normalize_active_dates(
+            prog_row.get("active_dates"),
+            stats["last_login_date"],
+        )
+        if prog_row.get("resume_readiness_score"):
+            stats["resume_score"] = round(float(prog_row.get("resume_readiness_score")))
+
+    return stats
 
 
 def _fetch_resume_score(sb, user_id: str) -> Optional[int]:
@@ -567,6 +602,10 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
     user_streak = 0
     user_level = 0
     user_total_xp = 0
+    user_diamonds = 0
+    user_streak_freezes = 0
+    user_last_login_date: Optional[str] = None
+    user_active_dates: List[str] = []
     resume_score = 0
     leetcode_easy = 0
     leetcode_med = 0
@@ -617,7 +656,16 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
 
         prog_resume_score = 0
         try:
-            user_success_rate, user_streak, user_level, user_total_xp, prog_resume_score = f_prog.result()
+            prog_stats = f_prog.result()
+            user_success_rate = prog_stats["success_rate"]
+            user_streak = prog_stats["streak_days"]
+            user_level = prog_stats["level"]
+            user_total_xp = prog_stats["total_xp"]
+            user_diamonds = prog_stats["diamonds"]
+            user_streak_freezes = prog_stats["streak_freezes"]
+            user_last_login_date = prog_stats["last_login_date"]
+            user_active_dates = prog_stats["active_dates"]
+            prog_resume_score = prog_stats["resume_score"]
         except Exception as e:
             logger.error(f"Dashboard user progress retrieval error: {type(e).__name__}")
 
@@ -697,6 +745,10 @@ def get_dashboard_data(user_id: str = Depends(get_current_user_id)):
             "streakDays": user_streak,
             "level": user_level,
             "totalXp": user_total_xp,
+            "diamonds": user_diamonds,
+            "streakFreezes": user_streak_freezes,
+            "lastLoginDate": user_last_login_date,
+            "activeDates": user_active_dates,
         },
         "metrics": {
             "personalReadinessIndex": {

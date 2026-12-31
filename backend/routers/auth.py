@@ -262,8 +262,20 @@ def get_auth_me(current_user: dict = Depends(require_authenticated_user)):
     }
 
 
-DAILY_LOGIN_XP = 10
-XP_PER_LEVEL = 100
+from backend.services.streak_service import (
+    CANONICAL_TIMEZONE,
+    DAILY_LOGIN_DIAMONDS,
+    DAILY_LOGIN_XP,
+    MAX_STREAK_FREEZES,
+    MILESTONE_DIAMOND_BONUS,
+    STREAK_FREEZE_COST,
+    XP_PER_LEVEL,
+    get_ist_today,
+    is_missing_schema_column_error,
+    normalize_active_dates,
+    parse_calendar_date,
+    read_user_progress_row,
+)
 
 
 class SyncStreakRequest(BaseModel):
@@ -272,20 +284,7 @@ class SyncStreakRequest(BaseModel):
 
 def _read_user_progress_row(sb: Any, user_id: str) -> Optional[Dict[str, Any]]:
     """Read existing user_progress row safely across live DB and mocks."""
-    try:
-        res = (
-            sb.table("user_progress")
-            .select("streak_days, last_login_date, total_xp, level")
-            .eq("user_id", user_id)
-            .limit(1)
-            .execute()
-        )
-        rows = getattr(res, "data", None)
-        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-            return rows[0]
-    except Exception:
-        pass
-    return None
+    return read_user_progress_row(sb, user_id)
 
 
 def _award_daily_login_xp_if_needed(
@@ -295,7 +294,7 @@ def _award_daily_login_xp_if_needed(
     pre_row: Optional[Dict[str, Any]],
 ) -> Tuple[int, Optional[int], Optional[int]]:
     """
-    Compare-and-set fallback that awards DAILY_LOGIN_XP once per UTC day when
+    Compare-and-set fallback that awards DAILY_LOGIN_XP once per IST day when
     running against an older record_daily_login RPC that lacks xp_awarded.
     """
     post_row = _read_user_progress_row(sb, user_id)
@@ -365,13 +364,18 @@ def sync_daily_streak_endpoint(
 ):
     """
     Authoritative backend endpoint for daily login streak, daily +10 XP reward,
-    and level synchronization (P1-07). Derives user_id exclusively from verified JWT
-    and executes service-role RPCs `record_daily_login` / `recalculate_user_level`.
+    Diamonds, Streak Freezes, and level synchronization (P1-07). Derives user_id
+    exclusively from verified JWT and executes service-role RPCs `record_daily_login`
+    / `recalculate_user_level` using canonical IST calendar days.
     """
     user_id = current_user.get("user_id", "")
     sync_level = bool(payload.sync_level) if payload else False
-    today_d = datetime.now(timezone.utc).date()
+    today_d = get_ist_today()
+    yesterday_d = today_d - timedelta(days=1)
+    two_days_ago_d = today_d - timedelta(days=2)
     today_iso = today_d.isoformat()
+    yesterday_iso = yesterday_d.isoformat()
+    two_days_ago_iso = two_days_ago_d.isoformat()
 
     sb = get_supabase()
     if not sb or not is_valid_uuid(user_id):
@@ -379,7 +383,14 @@ def sync_daily_streak_endpoint(
             "success": True,
             "streak_days": 1,
             "last_login_date": today_iso,
+            "server_today": today_iso,
+            "timezone": CANONICAL_TIMEZONE,
             "xp_awarded": 0,
+            "diamonds": 0,
+            "diamonds_awarded": 0,
+            "streak_freezes": 1,
+            "streak_freeze_used": False,
+            "active_dates": [today_iso],
         }
 
     streak_days = 1
@@ -387,6 +398,11 @@ def sync_daily_streak_endpoint(
     xp_awarded = 0
     total_xp: Optional[int] = None
     level: Optional[int] = None
+    diamonds: Optional[int] = None
+    diamonds_awarded = 0
+    streak_freezes: Optional[int] = None
+    streak_freeze_used = False
+    active_dates: List[str] = [today_iso]
 
     pre_row = _read_user_progress_row(sb, user_id)
 
@@ -398,7 +414,28 @@ def sync_daily_streak_endpoint(
         if isinstance(rpc_data, dict):
             streak_days = max(1, int(rpc_data.get("streak_days") or 1))
             if rpc_data.get("last_login_date"):
-                last_login_date = str(rpc_data["last_login_date"])
+                last_login_date = str(rpc_data["last_login_date"])[:10]
+
+            # Reconcile legacy Postgres CURRENT_DATE (UTC) lag during 00:00-05:30 IST
+            if rpc_data.get("timezone") != CANONICAL_TIMEZONE and last_login_date == yesterday_iso:
+                pre_date_str = str(pre_row.get("last_login_date") or "").strip()[:10] if pre_row else ""
+                pre_streak = int(pre_row.get("streak_days") or 0) if pre_row else 0
+                if pre_date_str == today_iso:
+                    streak_days = max(1, pre_streak)
+                elif pre_date_str == yesterday_iso:
+                    streak_days = max(1, pre_streak) + 1
+                else:
+                    streak_days = 1
+                last_login_date = today_iso
+                try:
+                    sb.table("user_progress").update({
+                        "streak_days": streak_days,
+                        "last_login_date": today_iso,
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    }).eq("user_id", user_id).execute()
+                except Exception:
+                    pass
+
             if "xp_awarded" in rpc_data:
                 xp_awarded = int(rpc_data.get("xp_awarded") or 0)
                 if rpc_data.get("total_xp") is not None:
@@ -409,56 +446,139 @@ def sync_daily_streak_endpoint(
                 xp_awarded, total_xp, level = _award_daily_login_xp_if_needed(
                     sb, user_id, today_iso, pre_row
                 )
+
+            if rpc_data.get("diamonds") is not None:
+                diamonds = max(0, int(rpc_data["diamonds"]))
+            diamonds_awarded = int(rpc_data.get("diamonds_awarded") or 0)
+            if rpc_data.get("streak_freezes") is not None:
+                streak_freezes = max(0, int(rpc_data["streak_freezes"]))
+            streak_freeze_used = bool(rpc_data.get("streak_freeze_used", False))
+            if rpc_data.get("active_dates") is not None:
+                active_dates = normalize_active_dates(rpc_data.get("active_dates"), today_iso)
+            else:
+                active_dates = normalize_active_dates(
+                    pre_row.get("active_dates") if pre_row else None,
+                    last_login_date,
+                )
     except Exception as rpc_err:
         logger.warning(f"record_daily_login RPC fallback for {user_id}: {rpc_err}")
         try:
-            yesterday_iso = (today_d - timedelta(days=1)).isoformat()
             last_login_date = today_iso
             now_iso = datetime.now(timezone.utc).isoformat()
-            existing = _read_user_progress_row(sb, user_id)
+            existing = pre_row or _read_user_progress_row(sb, user_id)
 
             if existing:
                 cur_streak = int(existing.get("streak_days") or 0)
                 prev_date = str(existing.get("last_login_date") or "").strip()[:10]
                 cur_xp = int(existing.get("total_xp") or 0)
+                cur_daily_xp = int(existing.get("daily_login_xp") or 0)
+                last_xp_date = str(existing.get("last_login_xp_date") or "").strip()[:10]
+                cur_diamonds = max(0, int(existing.get("diamonds") or 0))
+                cur_freezes = max(0, int(existing.get("streak_freezes") if existing.get("streak_freezes") is not None else 1))
+                last_freeze = str(existing.get("last_freeze_date") or "").strip()[:10]
 
                 if prev_date == today_iso:
                     streak_days = max(1, cur_streak)
                 elif prev_date == yesterday_iso:
                     streak_days = max(0, cur_streak) + 1
+                elif prev_date == two_days_ago_iso and cur_freezes > 0 and last_freeze != yesterday_iso:
+                    cur_freezes -= 1
+                    last_freeze = yesterday_iso
+                    streak_freeze_used = True
+                    streak_days = max(0, cur_streak) + 1
                 else:
                     streak_days = 1
 
-                if prev_date != today_iso or cur_xp == 0:
+                already_awarded_today = (last_xp_date == today_iso) or (prev_date == today_iso and cur_xp > 0)
+                if not already_awarded_today:
                     xp_awarded = DAILY_LOGIN_XP
+                    cur_daily_xp += DAILY_LOGIN_XP
                     total_xp = cur_xp + DAILY_LOGIN_XP
+                    milestone_bonus = MILESTONE_DIAMOND_BONUS.get(streak_days, 0)
+                    if milestone_bonus > 0 and cur_freezes < MAX_STREAK_FREEZES:
+                        cur_freezes = min(MAX_STREAK_FREEZES, cur_freezes + 1)
+                    diamonds_awarded = DAILY_LOGIN_DIAMONDS + milestone_bonus
+                    diamonds = cur_diamonds + diamonds_awarded
+                    last_xp_date = today_iso
                 else:
                     xp_awarded = 0
+                    diamonds_awarded = 0
                     total_xp = cur_xp
-                level = total_xp // XP_PER_LEVEL
+                    diamonds = cur_diamonds
 
-                sb.table("user_progress").update({
+                streak_freezes = cur_freezes
+                level = total_xp // XP_PER_LEVEL
+                existing_dates = normalize_active_dates(existing.get("active_dates"))
+                if today_iso not in existing_dates:
+                    existing_dates.insert(0, today_iso)
+                active_dates = existing_dates[:60]
+
+                ext_payload = {
                     "streak_days": streak_days,
                     "last_login_date": today_iso,
+                    "daily_login_xp": cur_daily_xp,
+                    "last_login_xp_date": last_xp_date,
                     "total_xp": total_xp,
                     "level": level,
+                    "diamonds": diamonds,
+                    "streak_freezes": streak_freezes,
+                    "last_freeze_date": last_freeze or None,
+                    "active_dates": active_dates,
                     "last_active_at": now_iso,
                     "updated_at": now_iso,
-                }).eq("user_id", user_id).execute()
+                }
+                try:
+                    sb.table("user_progress").update(ext_payload).eq("user_id", user_id).execute()
+                except Exception as col_err:
+                    if is_missing_schema_column_error(col_err):
+                        sb.table("user_progress").update({
+                            "streak_days": streak_days,
+                            "last_login_date": today_iso,
+                            "total_xp": total_xp,
+                            "level": level,
+                            "last_active_at": now_iso,
+                            "updated_at": now_iso,
+                        }).eq("user_id", user_id).execute()
+                    else:
+                        raise
             else:
                 streak_days = 1
                 xp_awarded = DAILY_LOGIN_XP
                 total_xp = DAILY_LOGIN_XP
                 level = total_xp // XP_PER_LEVEL
-                sb.table("user_progress").insert({
+                diamonds_awarded = DAILY_LOGIN_DIAMONDS
+                diamonds = DAILY_LOGIN_DIAMONDS
+                streak_freezes = 1
+                active_dates = [today_iso]
+                ext_insert = {
                     "user_id": user_id,
                     "streak_days": 1,
                     "last_login_date": today_iso,
+                    "daily_login_xp": DAILY_LOGIN_XP,
+                    "last_login_xp_date": today_iso,
                     "total_xp": total_xp,
                     "level": level,
+                    "diamonds": diamonds,
+                    "streak_freezes": 1,
+                    "active_dates": active_dates,
                     "last_active_at": now_iso,
                     "updated_at": now_iso,
-                }).execute()
+                }
+                try:
+                    sb.table("user_progress").insert(ext_insert).execute()
+                except Exception as col_err:
+                    if is_missing_schema_column_error(col_err):
+                        sb.table("user_progress").insert({
+                            "user_id": user_id,
+                            "streak_days": 1,
+                            "last_login_date": today_iso,
+                            "total_xp": total_xp,
+                            "level": level,
+                            "last_active_at": now_iso,
+                            "updated_at": now_iso,
+                        }).execute()
+                    else:
+                        raise
         except Exception as fb_err:
             logger.warning(f"user_progress server fallback failed for {user_id}: {fb_err}")
 
@@ -501,10 +621,110 @@ def sync_daily_streak_endpoint(
         "success": True,
         "streak_days": streak_days,
         "last_login_date": last_login_date,
+        "server_today": today_iso,
+        "timezone": CANONICAL_TIMEZONE,
         "xp_awarded": xp_awarded,
+        "diamonds_awarded": diamonds_awarded,
+        "streak_freeze_used": streak_freeze_used,
+        "active_dates": active_dates,
     }
     if total_xp is not None:
         resp["total_xp"] = total_xp
     if level is not None:
         resp["level"] = level
+    if diamonds is not None:
+        resp["diamonds"] = diamonds
+    elif pre_row and pre_row.get("diamonds") is not None:
+        resp["diamonds"] = max(0, int(pre_row["diamonds"]))
+    if streak_freezes is not None:
+        resp["streak_freezes"] = streak_freezes
+    elif pre_row and pre_row.get("streak_freezes") is not None:
+        resp["streak_freezes"] = max(0, int(pre_row["streak_freezes"]))
     return resp
+
+
+@router.post(
+    "/streak-freeze",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(enforce_rate_limit(max_requests=15))],
+)
+def purchase_streak_freeze_endpoint(
+    current_user: dict = Depends(require_authenticated_user),
+):
+    """Spend 20 Diamonds atomically via RPC to equip an extra Streak Freeze (max 3)."""
+    user_id = current_user.get("user_id", "")
+    sb = get_supabase()
+    if not sb or not is_valid_uuid(user_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Valid authenticated user required.",
+        )
+
+    try:
+        rpc_res = sb.rpc("purchase_streak_freeze", {"p_user_id": user_id}).execute()
+        rpc_data = rpc_res.data
+        if isinstance(rpc_data, list) and rpc_data:
+            rpc_data = rpc_data[0]
+        if isinstance(rpc_data, dict):
+            return {
+                "success": bool(rpc_data.get("success", False)),
+                "purchased": bool(rpc_data.get("purchased", False)),
+                "message": str(rpc_data.get("message") or ""),
+                "diamonds": int(rpc_data.get("diamonds") or 0),
+                "streak_freezes": int(rpc_data.get("streak_freezes") or 0),
+            }
+    except Exception as rpc_err:
+        if not is_missing_schema_column_error(rpc_err):
+            logger.warning(f"purchase_streak_freeze RPC fallback notice: {rpc_err}")
+
+    row = _read_user_progress_row(sb, user_id)
+    if not row:
+        return {
+            "success": False,
+            "purchased": False,
+            "message": "Complete your first daily check-in before purchasing a freeze.",
+            "diamonds": 0,
+            "streak_freezes": 0,
+        }
+
+    cur_diamonds = max(0, int(row.get("diamonds") or 0))
+    cur_freezes = max(0, int(row.get("streak_freezes") or 0))
+    if cur_freezes >= MAX_STREAK_FREEZES:
+        return {
+            "success": True,
+            "purchased": False,
+            "message": f"You already carry the maximum of {MAX_STREAK_FREEZES} Streak Freezes.",
+            "diamonds": cur_diamonds,
+            "streak_freezes": cur_freezes,
+        }
+    if cur_diamonds < STREAK_FREEZE_COST:
+        return {
+            "success": False,
+            "purchased": False,
+            "message": f"You need {STREAK_FREEZE_COST} Diamonds to equip a Streak Freeze (have {cur_diamonds}).",
+            "diamonds": cur_diamonds,
+            "streak_freezes": cur_freezes,
+        }
+
+    new_diamonds = cur_diamonds - STREAK_FREEZE_COST
+    new_freezes = cur_freezes + 1
+    try:
+        sb.table("user_progress").update({
+            "diamonds": new_diamonds,
+            "streak_freezes": new_freezes,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }).eq("user_id", user_id).eq("diamonds", cur_diamonds).execute()
+        return {
+            "success": True,
+            "purchased": True,
+            "message": "Streak Freeze equipped! Your streak is protected if you miss 1 day.",
+            "diamonds": new_diamonds,
+            "streak_freezes": new_freezes,
+        }
+    except Exception as err:
+        if is_missing_schema_column_error(err):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Run migration 20261231_streak_system_hardening.sql to enable Diamonds & Streak Freezes.",
+            )
+        raise HTTPException(status_code=500, detail="Failed to purchase Streak Freeze.")

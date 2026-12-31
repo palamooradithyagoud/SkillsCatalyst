@@ -20,7 +20,13 @@ import { useNotifications } from "@/contexts/NotificationContext";
 import NotificationPanel from "@/components/notifications/NotificationPanel";
 import { MiniFlameMascot } from "@/components/auth/AnimatedFlameMascot";
 import StreakCelebrationModal from "@/components/auth/StreakCelebrationModal";
-import { syncDailyLoginStreak } from "@/lib/api";
+import {
+  STREAK_UPDATED_EVENT,
+  getCachedStreakSnapshot,
+  purchaseStreakFreeze,
+  syncDailyLoginStreakDetailed,
+  type StreakSnapshot,
+} from "@/lib/api";
 
 interface TopNavbarProps {
   onOpenSearch?: () => void;
@@ -35,39 +41,66 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [streakDays, setStreakDays] = useState<number>(1);
+  const [streakDays, setStreakDays] = useState<number>(0);
+  const [streakSnapshot, setStreakSnapshot] = useState<StreakSnapshot>({
+    streakDays: 0,
+    totalXp: null,
+    diamonds: 0,
+    streakFreezes: 0,
+    streakFreezeUsed: false,
+    activeDates: [],
+    lastLoginDate: null,
+  });
   const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
 
+    if (!session?.user_id) {
+      setStreakDays(0);
+      setStreakSnapshot({
+        streakDays: 0,
+        totalXp: null,
+        diamonds: 0,
+        streakFreezes: 0,
+        streakFreezeUsed: false,
+        activeDates: [],
+        lastLoginDate: null,
+      });
+      return;
+    }
+
+    const uid = session.user_id;
     const readStoredStreak = () => {
-      const cached =
-        (session?.user_id && localStorage.getItem(`sc_daily_streak_${session.user_id}`)) ||
-        localStorage.getItem("sc_current_streak_days") ||
-        sessionStorage.getItem("sc_celebration_streak");
-      if (cached) {
-        const val = parseInt(cached, 10);
-        if (val > 0) setStreakDays(val);
-      }
+      const snap = getCachedStreakSnapshot(uid);
+      setStreakSnapshot(snap);
+      setStreakDays(snap.streakDays > 0 ? snap.streakDays : 0);
     };
 
     readStoredStreak();
 
-    if (session?.user_id) {
-      syncDailyLoginStreak(session.user_id)
-        .then((real) => {
-          if (real && real > 0) {
-            setStreakDays(real);
-            localStorage.setItem("sc_current_streak_days", String(real));
-          }
-        })
-        .catch(() => {});
-    }
+    syncDailyLoginStreakDetailed(uid)
+      .then((res) => {
+        if (res.streak_days >= 0) {
+          setStreakDays(res.streak_days);
+        }
+        readStoredStreak();
+      })
+      .catch(() => {});
 
     const handleStorageChange = () => readStoredStreak();
+    const handleStreakEvent = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail?.userId || detail.userId === uid) {
+        readStoredStreak();
+      }
+    };
     window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
+    window.addEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+    };
   }, [session?.user_id]);
 
   const userDisplayName = session?.name || session?.email?.split("@")[0] || (isLoading ? "Loading account..." : "Guest User");
@@ -335,6 +368,15 @@ export default function TopNavbar({ onOpenSearch }: TopNavbarProps) {
         isOpen={isStreakModalOpen}
         streakDays={streakDays}
         onContinue={() => setIsStreakModalOpen(false)}
+        diamonds={streakSnapshot.diamonds}
+        streakFreezes={streakSnapshot.streakFreezes}
+        streakFreezeUsed={streakSnapshot.streakFreezeUsed}
+        activeDates={streakSnapshot.activeDates}
+        onPurchaseFreeze={
+          session?.user_id
+            ? async () => purchaseStreakFreeze(session.user_id)
+            : undefined
+        }
       />
     </header>
   );

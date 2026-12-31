@@ -115,6 +115,31 @@ async def _redis_health_refresher_task(interval_sec: float = 30.0):
         pass
 
 
+async def _streak_reminder_scheduler_task(check_interval_sec: float = 1800.0):
+    """
+    Background scheduler that runs daily IST evening streak reminders (19:00-23:59 IST)
+    off the asyncio event loop. Redis distributed locking ensures single-run idempotency.
+    """
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    from backend.services.notification_service import process_streak_reminders
+    from backend.services.streak_service import CANONICAL_TIMEZONE
+
+    # Wait briefly after boot so readiness probe settles first
+    try:
+        await asyncio.sleep(60.0)
+        while True:
+            try:
+                now_ist = datetime.now(ZoneInfo(CANONICAL_TIMEZONE))
+                if now_ist.hour >= 19:
+                    await asyncio.to_thread(process_streak_reminders, now_ist.date().isoformat())
+            except Exception as sched_err:
+                logger.debug(f"Streak scheduler iteration notice: {sched_err}")
+            await asyncio.sleep(check_interval_sec)
+    except asyncio.CancelledError:
+        pass
+
+
 # ── Lifespan Handler ─────────────────────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -135,10 +160,11 @@ async def lifespan(app: FastAPI):
     await asyncio.to_thread(refresh_cached_redis_status)
     await asyncio.to_thread(probe_database_health_sync)
 
-    # Start background event loop lag monitor and periodic Redis/DB health refreshers
+    # Start background event loop lag monitor, health refreshers, and daily streak scheduler
     lag_task = asyncio.create_task(_event_loop_lag_monitor())
     redis_task = asyncio.create_task(_redis_health_refresher_task())
     db_task = asyncio.create_task(_db_health_refresher_task())
+    streak_task = asyncio.create_task(_streak_reminder_scheduler_task())
 
     try:
         yield
@@ -147,7 +173,8 @@ async def lifespan(app: FastAPI):
         lag_task.cancel()
         redis_task.cancel()
         db_task.cancel()
-        await asyncio.gather(lag_task, redis_task, db_task, return_exceptions=True)
+        streak_task.cancel()
+        await asyncio.gather(lag_task, redis_task, db_task, streak_task, return_exceptions=True)
         for shutdown_fn_path in (
             ("backend.services.supabase_service", "close_supabase_client"),
             ("backend.services.cache_service", "close_redis_pool"),

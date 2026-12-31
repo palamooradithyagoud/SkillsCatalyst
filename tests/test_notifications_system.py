@@ -179,9 +179,9 @@ class TestNotificationDeduplication(unittest.TestCase):
         mock_sb = MagicMock()
         mock_get_sb.return_value = mock_sb
 
-        # Streak reminder already sent on this date
+        # Streak reminder already sent on this date with source_type=streak_at_risk
         mock_sb.table().select().eq().eq().filter().limit().execute.return_value = MagicMock(
-            data=[{"id": "streak-today-notif"}]
+            data=[{"id": "streak-today-notif", "metadata": {"source_type": "streak_at_risk"}}]
         )
 
         result = send_notification(
@@ -192,6 +192,31 @@ class TestNotificationDeduplication(unittest.TestCase):
             metadata={"source_type": "streak_at_risk", "streak_date": "2026-09-25"},
         )
         self.assertIsNone(result, "Duplicate daily streak reminder must be skipped")
+
+    @patch("backend.services.notification_service.get_supabase")
+    @patch("backend.services.notification_service.get_user_preferences")
+    def test_streak_at_risk_does_not_block_milestone_same_day(self, mock_prefs, mock_get_sb):
+        mock_prefs.return_value = {"streak_enabled": True}
+        mock_sb = MagicMock()
+        mock_get_sb.return_value = mock_sb
+
+        # Only streak_at_risk exists so far on this streak_date
+        mock_sb.table().select().eq().eq().filter().limit().execute.return_value = MagicMock(
+            data=[{"id": "risk-today", "metadata": {"source_type": "streak_at_risk"}}]
+        )
+        mock_sb.table().insert().execute.return_value = MagicMock(
+            data=[{"id": "milestone-created", "type": "streak"}]
+        )
+
+        with patch("backend.services.notification_service.send_web_push"):
+            result = send_notification(
+                user_id="user-123",
+                notification_type=NotificationType.STREAK.value,
+                title="🎉 7-Day Streak Milestone!",
+                body="Milestone hit!",
+                metadata={"source_type": "streak_milestone", "streak_date": "2026-09-25"},
+            )
+        self.assertIsNotNone(result, "Milestone notification must not be blocked by same-day at-risk reminder")
 
 
 class TestStreakScheduler(unittest.TestCase):
@@ -213,6 +238,8 @@ class TestStreakScheduler(unittest.TestCase):
                 {"user_id": "u1", "streak_days": 5, "last_login_date": "2026-09-24"},
                 # Learner 2: 3-day streak, logged in today -> NOT at risk!
                 {"user_id": "u2", "streak_days": 3, "last_login_date": "2026-09-25"},
+                # Learner 3: 9-day stale streak from 4 days ago without freeze -> EXPIRED, skip!
+                {"user_id": "u3", "streak_days": 9, "last_login_date": "2026-09-21", "streak_freezes": 0},
             ]
         )
         mock_send.return_value = {"id": "created"}
@@ -221,10 +248,12 @@ class TestStreakScheduler(unittest.TestCase):
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["reminders_sent"], 1)
 
-        # Check that send_notification was called for u1 but NOT for u2 (who completed today's goal)
-        calls = [c for c in mock_send.call_args_list if c.kwargs.get("user_id") == "u1"]
-        self.assertEqual(len(calls), 1)
-        self.assertIn("at risk", calls[0].kwargs["title"])
+        # Check that send_notification was called ONLY for u1 (not u2 today, not expired u3)
+        calls_u1 = [c for c in mock_send.call_args_list if c.kwargs.get("user_id") == "u1"]
+        calls_u3 = [c for c in mock_send.call_args_list if c.kwargs.get("user_id") == "u3"]
+        self.assertEqual(len(calls_u1), 1)
+        self.assertEqual(len(calls_u3), 0)
+        self.assertIn("at risk", calls_u1[0].kwargs["title"])
 
     @patch("backend.services.notification_service.get_redis_client")
     def test_streak_scheduler_redis_lock_prevents_duplicate_runs(self, mock_redis_get):

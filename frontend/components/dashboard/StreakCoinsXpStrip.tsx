@@ -524,7 +524,7 @@ export default function StreakCoinsXpStrip({
           <div className={`${cardShell} group`}>{streakContent}</div>
         )}
 
-        {/* 2. Diamonds Card (Frontend Design Preview — Backend Wiring Pending) */}
+        {/* 2. Diamonds Card */}
         <div
           className={`${cardShell} group`}
           aria-label={`${safeDiamonds.toLocaleString()} diamonds`}
@@ -533,7 +533,7 @@ export default function StreakCoinsXpStrip({
           <DiamondsCornerArt />
         </div>
 
-        {/* 3. XP Card (Frontend Design Preview — Backend Wiring Pending) */}
+        {/* 3. XP Card */}
         <div
           className={`${cardShell} group`}
           aria-label={`${safeXp.toLocaleString()} XP`}

@@ -48,6 +48,15 @@ import DashboardMobileDock from "@/components/dashboard/DashboardMobileDock";
 import ArchedCloseIcon from "@/components/icons/ArchedCloseIcon";
 import { useNotifications } from "@/contexts/NotificationContext";
 import NotificationPanel from "@/components/notifications/NotificationPanel";
+import { MiniFlameMascot } from "@/components/auth/AnimatedFlameMascot";
+import StreakCelebrationModal from "@/components/auth/StreakCelebrationModal";
+import {
+  STREAK_UPDATED_EVENT,
+  getCachedStreakSnapshot,
+  purchaseStreakFreeze,
+  syncDailyLoginStreakDetailed,
+  type StreakSnapshot,
+} from "@/lib/api";
 
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutGrid, desc: "Overview & metrics" },
@@ -109,6 +118,55 @@ function MobileNavContent() {
   const { session, isLoading } = useAuth();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const { unreadCount } = useNotifications();
+  const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
+  const [streakSnapshot, setStreakSnapshot] = useState<StreakSnapshot>({
+    streakDays: 0,
+    totalXp: null,
+    diamonds: 0,
+    streakFreezes: 0,
+    streakFreezeUsed: false,
+    activeDates: [],
+    lastLoginDate: null,
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!session?.user_id) {
+      setStreakSnapshot({
+        streakDays: 0,
+        totalXp: null,
+        diamonds: 0,
+        streakFreezes: 0,
+        streakFreezeUsed: false,
+        activeDates: [],
+        lastLoginDate: null,
+      });
+      return;
+    }
+
+    const uid = session.user_id;
+    const readSnapshot = () => {
+      setStreakSnapshot(getCachedStreakSnapshot(uid));
+    };
+
+    readSnapshot();
+    syncDailyLoginStreakDetailed(uid)
+      .then(() => readSnapshot())
+      .catch(() => {});
+
+    const handleStreakEvent = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail?.userId || detail.userId === uid) {
+        readSnapshot();
+      }
+    };
+    window.addEventListener("storage", readSnapshot);
+    window.addEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+    return () => {
+      window.removeEventListener("storage", readSnapshot);
+      window.removeEventListener(STREAK_UPDATED_EVENT, handleStreakEvent);
+    };
+  }, [session?.user_id]);
   const [isPracticeSubView, setIsPracticeSubView] = useState(false);
   const [isLearningPlayer, setIsLearningPlayer] = useState(false);
   const [isRoadmapDetail, setIsRoadmapDetail] = useState(false);
@@ -404,7 +462,19 @@ function MobileNavContent() {
               </AnimatePresence>
             </div>
 
-          <div className="flex items-center justify-end h-full shrink-0">
+          <div className="flex items-center justify-end h-full shrink-0 gap-1.5">
+            {session?.user_id && !isNotifications && (
+              <button
+                type="button"
+                id="mobile-streak-button"
+                onClick={() => setIsStreakModalOpen(true)}
+                aria-label={`${streakSnapshot.streakDays} Day Streak`}
+                className="inline-flex items-center gap-1 h-8 px-2 rounded-[10px] bg-slate-100 dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 text-slate-900 dark:text-white text-xs font-extrabold tracking-tight transition-transform active:scale-95 cursor-pointer shrink-0"
+              >
+                <MiniFlameMascot size={14} />
+                <span>{streakSnapshot.streakDays}</span>
+              </button>
+            )}
             {/* Notification Bell / Close Button & Dropdown */}
             <div className={`relative ${isNotifications ? "self-end -mb-[1px]" : ""}`}>
               <button
@@ -496,6 +566,22 @@ function MobileNavContent() {
       {!isHideBottomBar && !isCareerGroup && !isProfileGroup && (
         <DashboardMobileDock className="md:hidden" />
       )}
+
+      {/* ── Mobile Streak Celebration & Freeze Modal ── */}
+      <StreakCelebrationModal
+        isOpen={isStreakModalOpen}
+        streakDays={streakSnapshot.streakDays}
+        onContinue={() => setIsStreakModalOpen(false)}
+        diamonds={streakSnapshot.diamonds}
+        streakFreezes={streakSnapshot.streakFreezes}
+        streakFreezeUsed={streakSnapshot.streakFreezeUsed}
+        activeDates={streakSnapshot.activeDates}
+        onPurchaseFreeze={
+          session?.user_id
+            ? async () => purchaseStreakFreeze(session.user_id)
+            : undefined
+        }
+      />
     </>
   );
 }
